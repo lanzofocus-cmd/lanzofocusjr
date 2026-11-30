@@ -81,6 +81,25 @@ else:
     track = track[:at(K)] if len(track) > at(K) else np.concatenate([track, np.zeros((at(K) - len(track), 2), np.float32)])
     track = np.concatenate([track, strong(total - len(track))])
     beats += list(np.arange(K, end, P))
+if len(sys.argv) > 6 and sys.argv[6]:  # silence window "a,b": music fades out, a soft heartbeat plays
+    a, b = (float(v) for v in sys.argv[6].split(","))
+    env = np.ones(len(track), np.float32)
+    ia, ib, rr = at(a), at(b), at(0.25)
+    env[ia:ib] = 0
+    env[max(0, ia - rr):ia] = np.linspace(1, 0, min(rr, ia))
+    env[ib:ib + rr] = np.linspace(0, 1, len(env[ib:ib + rr]))
+    track = track * env[:, None]
+    beat = 0.85
+    tt = np.arange(at(0.35)) / SR
+    thump = (np.sin(2 * np.pi * 52 * tt) * np.exp(-tt * 14)).astype(np.float32) * 0.1
+    k = a + 0.3
+    while k < b - 0.3:
+        for off, g in ((0, 1.0), (0.22, 0.6)):  # lub-dub
+            i0 = at(k + off)
+            seg = track[i0:i0 + len(thump)]
+            seg += (thump[:len(seg)] * g)[:, None]
+        k += beat
+    beats = [x for x in beats if not (a <= x < b)]
 sf.write(out, np.clip(track[:total], -0.98, 0.98), SR)
 json.dump({"beats": [round(float(b), 3) for b in sorted(beats) if b < end], "drop": K, "period": P}, open(beats_out, "w"))
 print(out)

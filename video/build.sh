@@ -15,9 +15,17 @@ if [ -n "$MUSIC" ]; then
   DROP=$(python3 -c "
 import sys,json,importlib.util as u;sys.path.insert(0,'.')
 s=u.spec_from_file_location('s','$PROJ/scenes.py');m=u.module_from_spec(s);s.loader.exec_module(m)
-i=[k for k,it in enumerate(m.SPEC) if len(it)>2 and it[2].get('drop')]
+i=[k for k,it in enumerate(m.SPEC) if len(it)>2 and isinstance(it[2],dict) and it[2].get('drop')]
+i=[m.DROP_LINE] if hasattr(m,'DROP_LINE') else i
 print(json.load(open('$PROJ/timings.json'))['segments'][i[0]][0] if i else -1)")
-  python3 tools_track.py "$MUSIC" "$PROJ/timings.json" "$DROP" "$TMP/music.wav" "$TMP/beats.json"
+  # optional SILENCE = (first_line, last_line): music cuts to silence + heartbeat for those lines
+  SIL=$(python3 -c "
+import sys,json,importlib.util as u;sys.path.insert(0,'.')
+s=u.spec_from_file_location('s','$PROJ/scenes.py');m=u.module_from_spec(s);s.loader.exec_module(m)
+g=json.load(open('$PROJ/timings.json'))['segments']
+a,b=getattr(m,'SILENCE',(None,None))
+print(f'{g[a][0]-0.3:.2f},{g[b+1][0]-0.4:.2f}' if a is not None else '')")
+  python3 tools_track.py "$MUSIC" "$PROJ/timings.json" "$DROP" "$TMP/music.wav" "$TMP/beats.json" $SIL
   TRACK="$TMP/music.wav"; LOOP=""; FADEIN=0.02
 else
   TRACK=assets/music.m4a; LOOP="-stream_loop -1"; FADEIN=1.5

@@ -50,6 +50,7 @@ for i, line in enumerate(lines):
     if i + 1 < len(lines):
         trailing = line.rstrip().endswith(("…", "..."))
         gap = 0.75 if trailing else 0.5
+        gap = getattr(mod, "PAUSES", {}).get(i, gap)  # optional per-line pause (seconds after line i)
         audio.append(np.zeros(int(gap * sr), dtype=s.dtype))
         t += gap
 wav = os.path.join(proj, "voiceover.wav")

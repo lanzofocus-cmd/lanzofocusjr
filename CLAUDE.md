@@ -17,6 +17,9 @@
   (pick the video's strongest realization). Scene cuts snap to beats, frames pulse on every beat, and the drop
   gets a flash + harder pulses. Song data (drop time, BPM, loop length) lives in `SONGS` in tools_track.py:
   two faced drop 27.67 s @ 73.7 BPM; VYZEE first beat 4.41 s @ 102.6 BPM (no build-up, so it uses a one-beat dropout).
+- Story-driven single films (e.g. `projects/s01_miss_your_life`, video 331) use hand-written scenes instead of the kit:
+  SPEC = [(line, scene_fn, accent words)], `DROP_LINE = i` (drop lands on that line), `SILENCE = (i, j)` (music cuts to
+  silence + soft heartbeat for lines i..j), `PAUSES = {i: seconds}` (longer pause after line i, read by tts/speak.py).
 - If the user sends a new audio file, find its drop and BPM (onset/energy analysis), add it to `SONGS`, and use it.
 
 ## Style and format
