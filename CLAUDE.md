@@ -69,3 +69,5 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   `talebros/CHARACTER_BIBLE.md`: read it before writing or producing any TaleBros story, and keep every
   character's identity markers (Rex: red headband + goggles; Theo: round glasses; Jax: backward yellow cap +
   headphones) and personality consistent across videos.
+- `talebros/trio_reference.png` is the official look of the three; match it (and use it as the reference image
+  for any image/video generation). All three appear in every story; add filler characters only when needed.

@@ -18,7 +18,31 @@ circumstances change with the story. **The characters themselves are the brand.*
 
 ## 2. The core trio
 
-Three permanent main characters: **Rex**, **Theo**, **Jax**. Best friends, almost always involved together.
+![Theo, Rex and Jax: official reference](trio_reference.png)
+
+**`trio_reference.png` is the official design reference.** Match it whenever the trio is drawn or generated
+(pass it as the reference image to any image or video model).
+
+**Cast rule: Rex, Theo and Jax appear in EVERY story.** Filler characters (rivals, bosses, guards, teachers,
+strangers…) can be added whenever a story needs more people, but they support the trio and never replace them.
+
+### Exact look from the reference sheet
+
+Shared style: round, pale, nose-less heads with thick black outlines; simple oval eyes under bold eyebrows;
+skinny limbs; dark charcoal cargo pants with side pockets; chunky outlined sneakers or boots; soft cel shading.
+Default line-up: **Theo left, Rex centre, Jax right**, each with a name banner in his colour (cream, red, yellow).
+
+| | **Theo** | **Rex** | **Jax** |
+|---|---|---|---|
+| Hair | messy, shaggy dark brown | dark brown, spiky, sticking up over the headband | short dark brown under the cap |
+| Head | round black glasses, yellow pencil tucked into his hair | red headband, round black/grey goggles on top | backward yellow cap, tan bandage on one cheek |
+| Face | half-lidded skeptical eyes, one brow raised, small frown | narrowed confident eyes, small smirk | raised brow, big toothy grin |
+| Top | beige knee-length coat over a dark sweater, dark brown scarf | red hoodie / track jacket, white stripe down each sleeve | yellow hoodie with drawstrings and a kangaroo pocket |
+| Gear | brown book with a gear emblem, brown shoulder satchel | black backpack | black headphones with a yellow lightning bolt round his neck, black backpack |
+| Shoes | dark brown | dark boots, tan soles | yellow sneakers |
+| Pose | holding the book, other hand in his pocket | arms crossed | hands in his hoodie pocket, leaning back |
+
+Three permanent main characters: **Rex**, **Theo**, **Jax**. Best friends, involved together in every story.
 Personalities stay recognizable in any role. Appearance stays recognizable through faces, hair, signature
 accessories, colours and silhouettes. Clothing changes with the story.
 
@@ -220,8 +244,10 @@ story.
 ## 11. Additional characters
 
 Introduce as needed: rivals, friends, villains, teachers, bosses, soldiers, police, strangers, family,
-competitors, co-workers, historical figures in fictional stories. They must look visually distinct from Rex,
-Theo and Jax and from each other. The trio stays the main recognizable cast.
+competitors, co-workers, historical figures in fictional stories. Draw them in the same simple style, but
+visually distinct from Rex, Theo and Jax and from each other: avoid red headbands, round glasses, yellow caps
+and the trio's signature colours. Filler characters are optional; the trio is mandatory in every story and
+stays the main recognizable cast.
 
 ---
 
