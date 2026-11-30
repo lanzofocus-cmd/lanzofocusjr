@@ -71,3 +71,8 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   headphones) and personality consistent across videos.
 - `talebros/trio_reference.png` is the official look of the three; match it (and use it as the reference image
   for any image/video generation). All three appear in every story; add filler characters only when needed.
+- TaleBros videos are 9:16 cartoon shorts drawn in code with `video/talebros.py` (pycairo: Rex/Theo/Jax with
+  poses + expressions, bills, speech bubbles, captions, ribbons). Example: `video/projects/tb01_vending_machine/`
+  (`voices.py` records lines with Kokoro: narrator af_heart, Rex am_michael, Theo bm_george, Jax am_puck;
+  `film.py` renders + mixes in ~1 min; `film.py --sheet 1.0,5.0,... out.jpg` for a contact sheet).
+  Needs `pip install pycairo` and the fonts in `video/assets/fonts/` copied to `~/.fonts` (then `fc-cache -f`).
