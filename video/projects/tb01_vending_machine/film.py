@@ -617,17 +617,21 @@ def poses(t):
 
 
 def draw_thumb(c, t):
+    """Jax's hand pops out of the pile and waves a fistful of cash."""
     k = back_out((t - T_THUMB) / 0.35, 2.4)
     if t < T_THUMB:
         return
-    base = pile_surface(560, t) + 30
+    base = pile_surface(650, t) + 30
     c.save()
-    c.translate(560, base)
-    c.scale(2.1, 2.1)
-    top = -62 * k
+    c.translate(650, base)
+    c.scale(1.7, 1.7)
+    c.rotate(0.28 * math.sin((t - T_THUMB) * 7))  # waving
+    top = -80 * k
     tb.limb(c, [(0, 0), (0, top + 20)], 34, tb.LOOKS["jax"]["top"])
     tb.limb(c, [(0, top + 40), (0, top + 32)], 36, tb.LOOKS["jax"]["top_sh"], 8)
-    tb.draw_hand(c, 2, top, "thumb", 0.12 * math.sin((t - T_THUMB) * 6))
+    wave = math.sin((t - T_THUMB) * 14)  # one big bill flapping like a flag
+    tb.draw_bill(c, 40, top - 8, -0.15 + 0.2 * wave, 1.35, 2, 0.75 + 0.25 * wave)
+    tb.draw_hand(c, 0, top)
     c.restore()
 
 
