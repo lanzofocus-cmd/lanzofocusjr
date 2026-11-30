@@ -658,7 +658,7 @@ def narr_caption(c, key, t):
             if t < st:
                 x += ww
                 continue
-            pop = back_out((t - st) / 0.18, 2.5)
+            pop = max(0.01, back_out((t - st) / 0.18, 2.5))
             hot = w.strip(".,").startswith(("ANYTHING", "UNLIMITED", "PROBLEMS"))
             col = rgb("#ffd23a") if hot else (1, 1, 1)
             c.save()

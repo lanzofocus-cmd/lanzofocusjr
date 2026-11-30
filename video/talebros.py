@@ -11,6 +11,9 @@ Characters are drawn in a design space where the head radius is 80 px and the fe
   ra, re      right arm (same convention, mirrored)   arms "cross" | "pockets" overrides both arms
   walk        walk-cycle phase (radians) or None  legs   "stand" | "jump"
   hold_l/r    "bill" | "fan" | "book" | None     blink  True closes the eyes
+  looky       vertical pupil offset (- = up)      sweat  number of sweat drops (panic)
+  back        True draws the character from behind (no face)
+  expr also accepts "dizzy" (X eyes, wobbly mouth)
 """
 import math
 import cairo
@@ -151,9 +154,9 @@ def draw_bill(ctx, x, y, rot=0.0, s=1.0, shade=0, flip=1.0):
 
 
 # ---------------------------------------------------------------- face
-def draw_face(ctx, who, expr, look=0.0, talk=0.0, blink=False):
+def draw_face(ctx, who, expr, look=0.0, talk=0.0, blink=False, looky=0.0):
     ctx.set_line_cap(cairo.LINE_CAP_ROUND)
-    ex, ey = 28, 2
+    ex, ey = 28, 2 + looky
     lx = look
     # eyebrows
     brows = {
@@ -166,6 +169,7 @@ def draw_face(ctx, who, expr, look=0.0, talk=0.0, blink=False):
         "angry": ((-46, -38, -12, -22), (12, -22, 46, -38)),
         "deadpan": ((-46, -26, -14, -26), (14, -26, 46, -26)),
         "smile": ((-46, -32, -14, -34), (14, -34, 46, -32)),
+        "dizzy": ((-46, -40, -14, -34), (14, -34, 46, -40)),
     }[expr]
     ctx.set_source_rgb(*INK)
     ctx.set_line_width(9)
@@ -176,7 +180,13 @@ def draw_face(ctx, who, expr, look=0.0, talk=0.0, blink=False):
     # eyes
     for sx in (-1, 1):
         cx = sx * ex + lx
-        if blink or expr == "happy":
+        if expr == "dizzy":
+            ctx.set_line_width(6)
+            for d in (-1, 1):
+                ctx.move_to(cx - 10, ey - 10 * d)
+                ctx.line_to(cx + 10, ey + 10 * d)
+                ctx.stroke()
+        elif blink or expr == "happy":
             ctx.set_line_width(6)
             if expr == "happy":
                 ctx.arc(cx, ey + 6, 10, math.pi * 1.1, math.pi * 1.9)
@@ -254,6 +264,11 @@ def draw_face(ctx, who, expr, look=0.0, talk=0.0, blink=False):
         ctx.move_to(-20, my + 2 + 5 * talk)
         ctx.line_to(20, my + 2 + 5 * talk)
         ctx.set_line_width(3)
+        ctx.stroke()
+    elif expr == "dizzy":
+        ctx.move_to(-18, my)
+        for i in range(1, 7):
+            ctx.line_to(-18 + i * 6, my + (5 if i % 2 else -5))
         ctx.stroke()
     elif expr == "deadpan":
         ctx.move_to(-12, my)
@@ -576,6 +591,11 @@ def draw_bro(ctx, who, p):
     ctx.save()
     ctx.translate(0, -400)
     ctx.rotate(math.radians(p.get("tilt", 0)))
+    if p.get("back"):
+        draw_head_from_behind(ctx, who, L)
+        ctx.restore()
+        ctx.restore()
+        return hands
     head_back(ctx, who, L)
     ctx.arc(0, 0, 80, 0, 2 * math.pi)
     fs(ctx, SKIN, 7)
@@ -587,7 +607,7 @@ def draw_bro(ctx, who, p):
     ctx.set_source_rgba(*SKIN_SH, 0.65)
     ctx.fill()
     ctx.restore()
-    draw_face(ctx, who, expr, p.get("look", 0), p.get("talk", 0), p.get("blink", False))
+    draw_face(ctx, who, expr, p.get("look", 0), p.get("talk", 0), p.get("blink", False), p.get("looky", 0))
     if who == "theo":  # round glasses on top of the eyes
         ctx.set_source_rgb(*INK)
         for gx in (-28, 28):
@@ -605,9 +625,79 @@ def draw_bro(ctx, who, p):
             ctx.line_to(sgn * 78, -8)
             ctx.stroke()
     head_front(ctx, who, L, p)
+    for i in range(p.get("sweat", 0)):  # panic sweat drops
+        sx, sy = (96, -40 + i * 46) if i % 2 == 0 else (-98, -30 + i * 40)
+        ctx.move_to(sx, sy - 22)
+        ctx.curve_to(sx + 14, sy - 2, sx + 12, sy + 12, sx, sy + 12)
+        ctx.curve_to(sx - 12, sy + 12, sx - 14, sy - 2, sx, sy - 22)
+        fs(ctx, rgb("#8fd3ff"), 4)
     ctx.restore()
     ctx.restore()
     return hands
+
+
+def draw_head_from_behind(ctx, who, L):
+    """Back of the head: hair (or cap) instead of a face."""
+    ctx.arc(0, 0, 80, 0, 2 * math.pi)
+    fs(ctx, SKIN, 7)
+    ctx.save()
+    ctx.arc(0, 0, 77, 0, 2 * math.pi)
+    ctx.clip()
+    if who == "jax":
+        ctx.rectangle(-90, -90, 180, 130)
+    else:
+        ctx.rectangle(-90, -90, 180, 150)
+    ctx.set_source_rgb(*L["hair"])
+    ctx.fill()
+    ctx.restore()
+    ctx.arc(0, 0, 80, 0, 2 * math.pi)
+    ctx.set_source_rgb(*INK)
+    ctx.set_line_width(7)
+    ctx.stroke()
+    if who == "rex":
+        poly(ctx, [(-84, -10), (-96, -50), (-70, -60), (-80, -110), (-40, -92), (-20, -140), (8, -100),
+                   (40, -132), (48, -92), (90, -104), (72, -56), (96, -40), (84, -10)])
+        fs(ctx, L["hair"], 6)
+        ctx.save()
+        ctx.arc(0, 0, 85, 0, 2 * math.pi)
+        ctx.clip()
+        ctx.rectangle(-95, -46, 190, 26)
+        fs(ctx, rgb("#d8322a"), 5)
+        ctx.restore()
+        poly(ctx, [(-10, -30), (-40, 10), (-22, 14)])
+        fs(ctx, rgb("#d8322a"), 4)
+        poly(ctx, [(10, -30), (36, 14), (18, 16)])
+        fs(ctx, rgb("#d8322a"), 4)
+        ctx.move_to(-82, -70)
+        ctx.curve_to(-30, -88, 30, -88, 82, -70)
+        ctx.set_source_rgb(*INK)
+        ctx.set_line_width(13)
+        ctx.stroke()
+    elif who == "theo":
+        poly(ctx, [(-86, 30), (-104, -16), (-92, -50), (-110, -76), (-70, -96), (-76, -128), (-36, -110),
+                   (-16, -146), (12, -114), (44, -140), (50, -100), (92, -116), (80, -72), (108, -56),
+                   (92, -20), (100, 20), (60, 52), (20, 40), (-20, 54), (-60, 44)])
+        fs(ctx, L["hair"], 6)
+        ctx.move_to(-78, -6)
+        ctx.line_to(-50, -10)
+        ctx.move_to(78, -6)
+        ctx.line_to(50, -10)
+        ctx.set_source_rgb(*INK)
+        ctx.set_line_width(5)
+        ctx.stroke()
+    else:  # Jax: back of the cap, brim pointing at us
+        ctx.move_to(-88, -10)
+        ctx.curve_to(-86, -124, 86, -124, 88, -10)
+        ctx.curve_to(40, -24, -40, -24, -88, -10)
+        ctx.close_path()
+        fs(ctx, L["top"], 6)
+        ellipse(ctx, 0, -6, 92, 26)
+        fs(ctx, L["top"], 6)
+        ellipse(ctx, 0, -10, 70, 13)
+        ctx.set_source_rgb(*L["top_sh"])
+        ctx.fill()
+        ellipse(ctx, 0, -110, 9, 5)
+        fs(ctx, L["top"], 4)
 
 
 def to_world(p, local):
@@ -665,7 +755,7 @@ def speech_bubble(ctx, text, tx, ty, side=1, prog=1.0, size=54, maxw=520, above=
     cx = tx + side * (bw / 2 - 40)
     cx = max(bw / 2 + 24, min(1080 - bw / 2 - 24, cx))
     cy = ty - above - bh / 2
-    sc = back_out(prog, 2.2)
+    sc = max(0.01, back_out(prog, 2.2))
     ctx.save()
     ctx.translate(tx, ty - 40)
     ctx.scale(sc, sc)
@@ -707,7 +797,7 @@ def ribbon(ctx, text, cx, cy, col, size=96, prog=1.0, txt_col=INK):
         return
     w = text_size(ctx, text, size)[0] + 120
     h = size * 1.25
-    sc = back_out(prog, 2.0)
+    sc = max(0.01, back_out(prog, 2.0))
     ctx.save()
     ctx.translate(cx, cy)
     ctx.scale(sc, sc)
