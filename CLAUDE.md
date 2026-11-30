@@ -75,4 +75,7 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   poses + expressions, bills, speech bubbles, captions, ribbons). Example: `video/projects/tb01_vending_machine/`
   (`voices.py` records lines with Kokoro: narrator af_heart, Rex am_michael, Theo bm_george, Jax am_puck;
   `film.py` renders + mixes in ~1 min; `film.py --sheet 1.0,5.0,... out.jpg` for a contact sheet).
+  Shared plumbing (voices + lip sync, keyed camera, captions, bubbles, end card, render/--sheet, sfx synth)
+  is in `video/tbfilm.py`; `projects/tb03_last_slice/film.py` is the cleanest template for a new episode.
+  Music alternates like LanzoFocus (odd episode = two faced, even = VYZEE), drop on the twist.
   Needs `pip install pycairo` and the fonts in `video/assets/fonts/` copied to `~/.fonts` (then `fc-cache -f`).

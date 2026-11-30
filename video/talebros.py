@@ -436,6 +436,18 @@ def draw_arm(ctx, L, who, sgn, a, e, hold=None, front=True):
     elif hold == "fan":
         for i, r in enumerate((-0.5, -0.15, 0.2, 0.55)):
             draw_bill(ctx, hx + 6 * math.cos(r - 1.2), hy - 22, r - 1.57 + 1.2, 0.85, i % 3)
+    elif hold == "pencil":
+        ctx.save()
+        ctx.translate(hx + 6 * d2[0], hy + 6 * d2[1])
+        ctx.rotate(math.atan2(d2[1], d2[0]) - math.pi / 2)
+        rrect(ctx, -7, 0, 14, 54, 3)
+        fs(ctx, rgb("#f6c42a"), 4)
+        poly(ctx, [(-7, 54), (7, 54), (0, 70)])
+        fs(ctx, rgb("#f2d6ae"), 3.5)
+        ctx.restore()
+    elif isinstance(hold, tuple) and hold[0] == "slice":  # ("slice", size 0..1)
+        if hold[1] > 0.02:
+            draw_slice(ctx, hx + 10 * d2[0], hy + 10 * d2[1] - 20, hold[1] * 0.75, -0.5)
     elif hold == "book":
         ctx.save()
         ctx.translate(hx, hy - 14)
@@ -630,6 +642,13 @@ def draw_bro(ctx, who, p):
             ctx.line_to(sgn * 78, -8)
             ctx.stroke()
     head_front(ctx, who, L, p)
+    if p.get("puff"):  # cheeks stuffed with food
+        for sgn in (-1, 1):
+            ctx.arc(sgn * 64, 34, 30 * p["puff"], 0, 2 * math.pi)
+            fs(ctx, SKIN, 6)
+            ctx.arc(sgn * 64, 34, 14 * p["puff"], 0, 2 * math.pi)
+            ctx.set_source_rgba(0.95, 0.5, 0.45, 0.35)
+            ctx.fill()
     for i in range(p.get("sweat", 0)):  # panic sweat drops
         sx, sy = (96, -40 + i * 46) if i % 2 == 0 else (-98, -30 + i * 40)
         ctx.move_to(sx, sy - 22)
@@ -824,4 +843,52 @@ def ribbon(ctx, text, cx, cy, col, size=96, prog=1.0, txt_col=INK):
     ctx.move_to(-tw / 2, size * 0.36)
     ctx.set_source_rgb(*txt_col)
     ctx.show_text(text)
+    ctx.restore()
+
+
+def draw_bro_arm(ctx, who, p, sgn):
+    """Redraw one arm (sgn -1 = left, +1 = right) of a posed character on top of the scene,
+    e.g. reaching over a table that hides the rest of the body."""
+    L = LOOKS[who]
+    s = p.get("s", 1.0)
+    ctx.save()
+    ctx.translate(p.get("x", 0), p.get("y", 0) - p.get("bob", 0))
+    ctx.rotate(math.radians(p.get("lean", 0)))
+    ctx.scale(s, s)
+    k = "l" if sgn < 0 else "r"
+    hand = draw_arm(ctx, L, who, sgn, p.get(k + "a", 8), p.get(k + "e", 6), p.get("hold_" + k))
+    ctx.restore()
+    return hand
+
+
+def draw_slice(ctx, x, y, s=1.0, rot=0.0, bites=0):
+    """A pizza slice, tip pointing down, centred near (x, y)."""
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(rot)
+    ctx.scale(s, s)
+    ctx.move_to(-62, -70)
+    ctx.curve_to(-20, -86, 20, -86, 62, -70)
+    ctx.line_to(0, 90)
+    ctx.close_path()
+    fs(ctx, rgb("#f7c548"), 6)
+    ctx.move_to(-64, -72)
+    ctx.curve_to(-20, -92, 20, -92, 64, -72)
+    ctx.set_source_rgb(*rgb("#c98a3a"))
+    ctx.set_line_width(20)
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    ctx.stroke()
+    ctx.move_to(-64, -72)
+    ctx.curve_to(-20, -92, 20, -92, 64, -72)
+    ctx.set_source_rgb(*INK)
+    ctx.set_line_width(4)
+    ctx.stroke()
+    for px, py, r in ((-24, -40, 14), (22, -36, 13), (0, 10, 12), (-6, 52, 8)):
+        ctx.arc(px, py, r, 0, 2 * math.pi)
+        fs(ctx, rgb("#d6402e"), 3.5)
+    ctx.move_to(-30, -10)
+    ctx.curve_to(-26, 20, -18, 30, -20, 46)
+    ctx.set_source_rgba(1, 0.92, 0.6, 0.9)
+    ctx.set_line_width(6)
+    ctx.stroke()
     ctx.restore()
