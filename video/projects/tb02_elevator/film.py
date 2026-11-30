@@ -72,7 +72,7 @@ def seg(t, a, b):
 
 # ------------------------------------------------------------------ camera: keyframes (t, cx, cy, zoom); a repeated t = hard cut
 KEYS = [
-    (0.0, 540, 980, 1.0), (2.45, 540, 1000, 1.04), (3.55, 872, 1240, 3.0),
+    (0.0, 540, 1110, 2.6), (2.1, 540, 1000, 1.04), (2.45, 540, 1000, 1.04), (3.55, 872, 1240, 3.0),
     (3.55, 640, 1180, 1.45), (4.15, 690, 1220, 1.6),
     (4.15, 540, 1100, 1.12), (5.25, 540, 1110, 1.2),
     (6.2, 540, 1090, 1.15), (7.25, 540, 1060, 1.05),
@@ -128,7 +128,7 @@ def draw_interior(c, t):
         flick = 0.35
     if T_GLITCH <= t < T_GLITCH + 0.5 and int(t * 20) % 2:
         flick = 0.3
-    rrect(c, 380, 352, 320, 44, 12)
+    rrect(c, 380, 386, 320, 24, 10)
     fs(c, tuple(v * flick + 0.15 * (1 - flick) for v in rgb("#fff4cf")), 6)
     # side walls + floor
     for pts, col in (([(-400, -400), (x0, y0), (x0, y1), (-400, 2600)], "#7a5a3c"),
@@ -635,22 +635,24 @@ def poses(t):
     P = {}
     blink = lambda off: (t + off) % 2.9 < 0.12  # noqa: E731
     base = {w: dict(x=POS[w], y=FEET, s=S) for w in POS}
-    if t < T_CLOSE1 + 0.6:  # walk in through the doors, towards camera
-        k = ease(seg(t, 0.0, 1.9))
-        for w, off in (("rex", 0.0), ("theo", 0.15), ("jax", 0.3)):
-            kk = ease(seg(t, off * 0.5, 1.9))
-            ph = (t - off) * 10
-            walking = t < 1.9
-            p = dict(x=540 + (POS[w] - 540) * kk, y=1480 + (FEET - 1480) * kk, s=0.42 + (S - 0.42) * kk,
-                     walk=ph if walking else None, bob=abs(math.sin(ph)) * 8 if walking else 0,
-                     la=8 + (14 * math.sin(ph) if walking else 0), ra=8 - (14 * math.sin(ph) if walking else 0))
-            P[w] = p
-        P["rex"].update(expr="smirk", look=6)
-        P["theo"].update(expr="skeptical", look=-8 if t < 1.0 else 8, blink=blink(0.2))
-        P["jax"].update(expr="grin", look=-10 + 20 * math.sin(t * 2))
+    if t < T_CLOSE1 + 0.6:  # walk from the far end of the hallway, through the doors, towards camera
+        for w, off in (("rex", 0.0), ("theo", 0.12), ("jax", 0.22)):
+            u = seg(t, 0.0, 2.05 - off * 0.3)
+            inv = 1 / 0.2 + (1 / S - 1 / 0.2) * (1 - (1 - u) ** 1.3)  # steady walk in depth
+            sc = 1 / inv
+            ph = (t - off) * 9
+            walking = u < 1
+            P[w] = dict(x=540 + (POS[w] - 540) * sc / S, y=1000 + 706 * sc - (FEET - 1000 - 706 * S) * 0,
+                        s=sc, walk=ph if walking else None, bob=abs(math.sin(ph)) * 8 * sc if walking else 0,
+                        la=8 + (16 * math.sin(ph) if walking else 0), ra=8 - (16 * math.sin(ph) if walking else 0))
+        # clear, open eyes: looking around the strange elevator, blinking
+        P["rex"].update(expr="smile", look=6 * math.sin(t * 1.5), blink=blink(0.9))
+        P["theo"].update(expr="neutral", look=-10 if t < 1.0 else 10, looky=-5 if 0.6 < t < 1.4 else 0,
+                         blink=blink(0.2))
+        P["jax"].update(expr="grin", look=-10 + 20 * math.sin(t * 2), looky=-6 * (math.sin(t * 3) > 0.5),
+                        blink=blink(1.6))
         if t > T_CLOSE1:  # doors slam behind them: Theo glances back
             P["theo"].update(expr="shock", looky=-6, tilt=-8)
-        del k
     elif t < T_FALL:  # Rex presses DOWN
         reach = ease(seg(t, 3.6, T_PRESS1))
         P = base

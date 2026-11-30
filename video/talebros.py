@@ -13,7 +13,7 @@ Characters are drawn in a design space where the head radius is 80 px and the fe
   hold_l/r    "bill" | "fan" | "book" | None     blink  True closes the eyes
   looky       vertical pupil offset (- = up)      sweat  number of sweat drops (panic)
   back        True draws the character from behind (no face)
-  expr also accepts "dizzy" (X eyes, wobbly mouth)
+  expr also accepts "dizzy" (X eyes, wobbly mouth) and "neutral" (open eyes, calm mouth)
 """
 import math
 import cairo
@@ -170,6 +170,7 @@ def draw_face(ctx, who, expr, look=0.0, talk=0.0, blink=False, looky=0.0):
         "deadpan": ((-46, -26, -14, -26), (14, -26, 46, -26)),
         "smile": ((-46, -32, -14, -34), (14, -34, 46, -32)),
         "dizzy": ((-46, -40, -14, -34), (14, -34, 46, -40)),
+        "neutral": ((-46, -32, -14, -32), (14, -32, 46, -32)),
     }[expr]
     ctx.set_source_rgb(*INK)
     ctx.set_line_width(9)
@@ -269,6 +270,10 @@ def draw_face(ctx, who, expr, look=0.0, talk=0.0, blink=False, looky=0.0):
         ctx.move_to(-18, my)
         for i in range(1, 7):
             ctx.line_to(-18 + i * 6, my + (5 if i % 2 else -5))
+        ctx.stroke()
+    elif expr == "neutral":
+        ctx.move_to(-10, my)
+        ctx.curve_to(-4, my + 3, 4, my + 3, 10, my)
         ctx.stroke()
     elif expr == "deadpan":
         ctx.move_to(-12, my)
