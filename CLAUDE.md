@@ -63,3 +63,9 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
 2. `python3 tools_preview.py projects/<name> /tmp/sheet.jpg` renders one frame per scene to check layout.
 3. `./build.sh projects/<name>` writes `output/<OUTPUT>` (16:9, voice + ducked music), ~2 min each.
    Several at once: `ls -d projects/b1_* | xargs -P 3 -I{} ./build.sh {}` (4 CPUs).
+
+## TaleBros channel
+- Separate cartoon channel with three recurring characters (Rex, Theo, Jax). The full character bible is in
+  `talebros/CHARACTER_BIBLE.md`: read it before writing or producing any TaleBros story, and keep every
+  character's identity markers (Rex: red headband + goggles; Theo: round glasses; Jax: backward yellow cap +
+  headphones) and personality consistent across videos.
