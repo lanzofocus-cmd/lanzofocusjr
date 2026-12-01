@@ -77,7 +77,8 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   `film.py` renders + mixes in ~1 min; `film.py --sheet 1.0,5.0,... out.jpg` for a contact sheet).
   Shared plumbing (voices + lip sync, keyed camera, captions, bubbles, end card, render/--sheet, sfx synth)
   is in `video/tbfilm.py`; `projects/tb03_last_slice/film.py` is the cleanest template for a new episode.
-  Music alternates like LanzoFocus (odd episode = two faced, even = VYZEE), drop on the twist.
+  Music: ALWAYS "two faced", kept low in the background under the voices (like #5), drop on the twist.
+  Full strict style/format rules: `talebros/STYLE_REQUIREMENTS.md` (read with the bible before every episode).
   Needs `pip install pycairo` and the fonts in `video/assets/fonts/` copied to `~/.fonts` (then `fc-cache -f`).
 - **Visual style (strict, from the user): HYBRID 2D characters in 3D worlds.** Rex, Theo and Jax stay simple flat
   2D cartoons (the `talebros.py` look: outlines, simple faces, 2D posing/expressions) and are never turned into 3D
