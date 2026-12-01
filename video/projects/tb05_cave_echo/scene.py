@@ -256,7 +256,7 @@ def cameras():
         CAMS[name] = cam
 
     # 1 hook: behind the trio, pushing in toward the dark tunnel
-    shot("C1", (0.1, -8.0, 1.8), (0.0, -6.0, 1.75), (0.0, 6, 1.7), (0.0, 6, 1.6), 24)
+    shot("C1", (0.1, -7.2, 1.8), (0.0, -6.0, 1.75), (0.0, 6, 1.7), (0.0, 6, 1.6), 24)
     # 2 HELLO! front of Jax, from the tunnel side
     shot("C2", (1.55, 3.6, 1.5), (1.35, 3.1, 1.55), (0.95, 0, 1.5), (0.95, 0, 1.55), 34, shakes=[(3.3, 0.5, 0.03)])
     # 2b the echoes roll away into the dark (over Jax's shoulder)
@@ -264,7 +264,7 @@ def cameras():
     # 2c who's copying me? front three-shot
     shot("C2c", (-0.2, 6.2, 1.65), (0.2, 5.5, 1.6), (0.1, 0, 1.2), (0.2, 0, 1.2), 26)
     # 3 Rex: low hero angle
-    shot("C3", (-0.3, 3.9, 0.6), (-0.05, 3.3, 0.7), (0.05, 0.9, 1.6), (0.05, 0.9, 1.5), 28, shakes=[(8.2, 0.6, 0.05)])
+    shot("C3", (-0.25, 3.15, 0.65), (-0.05, 2.75, 0.75), (0.05, 0.9, 1.6), (0.05, 0.9, 1.5), 24, shakes=[(8.2, 0.6, 0.05)])
     # 3b Rex argues with the dark, side angle
     shot("C3b", (3.9, 2.6, 1.6), (3.4, 2.2, 1.5), (0.5, 1.2, 1.25), (0.5, 1.1, 1.25), 28,
          shakes=[(10.45, 0.4, 0.03), (12.65, 0.6, 0.06)])
