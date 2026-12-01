@@ -107,6 +107,14 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   Place "♪♪♪" (`[m:ss] ~`) only in real gaps and only as long as the gap. songedit.py refuses to run if pins don't
   match their words or a pinned word isn't shown at its time. Always print the final card times (`DRY=1`) and compare
   them with the vocal track before rendering; then check frames of the render around every changed line.
+- **Intros on every song edit, alternating: odd edits = star (`INTRO = "sparkle"`), even = skull (`SKULL = 0`)**, with
+  ~1.1 s of the song's own intro before the first sung word (CLIP start), or a vocal-removed PREROLL if it starts singing.
+- **Text only while it's sung:** words/cards never appear before their time (no lead in song mode). Gaps: songedit
+  checks the isolated vocals (`singing()`, threshold 0.5 calibrated on Rocketeer) and puts "♪♪♪" from where the voice
+  stops to the next sung word whenever a gap is mostly unsung; held notes keep their word up.
+- Reference lyric edits from other creators: `python3 tools_refevents.py ref.mp4 /tmp/rN END [SENS]` prints every word
+  change and writes a labelled frame sheet; read the lyric off it and pin words with `{t}` (SENS 0.15-0.2 for faint text).
+  Batch E04-E12 was made this way.
 - Spotify screen recordings: lines already sung are white, upcoming black; the view scrolls once per line, so scroll
   events (row-profile shift between frames) give the line start times in lyric order.
 - **No word highlights / highlight bars** (user disliked them): don't use `_word_` or `#` lines.

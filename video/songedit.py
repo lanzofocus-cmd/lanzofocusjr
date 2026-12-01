@@ -59,6 +59,18 @@ def onset_env(y, lo=150, hi=4000, harmonic=False):
     return np.maximum(flux, 0)
 
 
+VOICE = {}
+
+
+def singing(t0, t1):
+    """Fraction of [t0, t1] where the isolated vocals are present (None if no vocal track)."""
+    e = VOICE.get("e")
+    if e is None or t1 <= t0:
+        return None
+    a, b = int(t0 / DT), max(int(t0 / DT) + 1, int(t1 / DT))
+    return float((e[a:b] > 0.5).mean())  # calibrated on Rocketeer: singing ~0.65-0.8, gaps ~0.3-0.4
+
+
 def vocal_env(y, lo=200, hi=4000):
     """Onset envelope of the vocals only: REPET-SIM removes the repeating backing track (each frame minus the
     median of its most similar frames >= 1 s away), leaving mostly voice. Used for clips under ~75 s."""
@@ -76,7 +88,11 @@ def vocal_env(y, lo=200, hi=4000):
     nn = np.argpartition(-sim, 24, axis=1)[:, :24]
     del sim
     B = np.minimum(np.median(X[nn], axis=1), X)
-    V = np.log1p(30 * np.maximum(X - B, 0))
+    lin = np.maximum(X - B, 0)
+    sing = lin[:, (f >= 150) & (f <= 2000)].sum(axis=1)
+    sing = np.convolve(sing, np.ones(9) / 9, mode="same")  # ~0.1 s smoothing
+    VOICE["e"] = sing / (np.percentile(sing, 90) + 1e-9)  # >~0.5 = someone is singing
+    V = np.log1p(30 * lin)
     band = (f >= lo) & (f <= hi)
     flux = np.concatenate([[0], np.maximum(0, np.diff(V[:, band], axis=0)).sum(axis=1)])
     flux -= np.convolve(flux, np.ones(43) / 43, mode="same")
@@ -299,15 +315,32 @@ def main():
         for kind, ws in typo.parse(r):
             tt = flat_t[k:k + len(ws)]
             k += len(ws)
-            cards.append((kind, ws, tt, tt[0] - 0.03))
+            cards.append((kind, ws, tt, tt[0]))  # a card never appears before its first word is sung
     cards.sort(key=lambda c: c[3])
     # long gaps between sung words become an instrumental notes card
     out_cards = []
     for c, nxt in zip(cards, cards[1:] + [None]):
         out_cards.append(c)
-        if getattr(mod, "NOTES", True) and c[0] in "pxb" and nxt is not None and nxt[3] - c[2][-1] > 2.6:
-            t = c[2][-1] + 1.0
-            out_cards.append(("n", [], [t], t))
+        if not getattr(mod, "NOTES", True) or c[0] not in "pxb" or nxt is None or nxt[0] == "n":
+            continue
+        gap0, gap1 = c[2][-1] + 0.45, nxt[3]   # allow the last word ~0.45 s to be sung out
+        if gap1 - gap0 < 0.85:
+            continue
+        frac = singing(gap0, gap1)
+        if os.environ.get("DRY"):
+            print(f"gap {gap0:.2f}-{gap1:.2f} singing={frac}")
+        if frac is None:
+            if gap1 - gap0 > 2.2:
+                out_cards.append(("n", [], [gap0], gap0))
+        elif frac < 0.5:  # mostly nobody singing: music notes from where the voice stops until the next sung word
+            # start the notes where the voice actually stops (held notes keep the word up)
+            e = VOICE["e"]
+            t = gap0
+            while t < gap1 - 0.3 and e[min(len(e) - 1, int(t / DT))] > 0.5:
+                t += 0.05
+            if gap1 - t >= 0.6:
+                out_cards.append(("n", [], [t], t))
+                print(f"notes {t:.2f}-{gap1:.2f} (singing {frac:.0%})")
     cards = out_cards
     last = max(c[2][-1] for c in cards)
     if getattr(mod, "END_CARD", True):
