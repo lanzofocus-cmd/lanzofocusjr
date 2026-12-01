@@ -289,7 +289,7 @@ def main():
         it = iter(pins)
         if rows[ri][1] == "~":
             continue
-        if len(ks) != len(has_pin) or sum(has_pin) != len(pins):  # never let pins slide onto the wrong words
+        if pins and (len(ks) != len(has_pin) or sum(has_pin) != len(pins)):  # never let pins slide onto the wrong words
             raise SystemExit(f"pin mismatch in lyric line {ri + 1}: {len(ks)} words, {len(has_pin)} tokens, "
                              f"{sum(has_pin)} pinned tokens, {len(pins)} times")
         for k, hp in zip(ks, has_pin):
@@ -343,10 +343,17 @@ def main():
                 print(f"notes {t:.2f}-{gap1:.2f} (singing {frac:.0%})")
     cards = out_cards
     last = max(c[2][-1] for c in cards)
+    tail = 0.0  # seconds added after the clip for the "follow for more" card (song audio there is TikTok's outro)
     if getattr(mod, "END_CARD", True):
-        ft = max(last + 1.2, length - 3.0)
-        if length - ft >= 1.5:
-            cards.append(("f", [], [ft], ft))
+        cta = getattr(mod, "CTA_DUR", 2.4)
+        ft = max(last + 0.9, length - cta)
+        fr = singing(ft, length)
+        if fr is not None and fr > 0.3:   # still singing at the end of the clip: never cover a lyric
+            ft = length
+        ft = min(ft, length)
+        tail = max(0.0, ft + cta - length)
+        cards.append(("f", [], [ft], ft))
+        print(f"CTA at {ft:.2f} (+{tail:.2f}s tail)")
     json.dump({"bpm": bpm, "cards": cards}, open(os.path.join(proj, "cards.json"), "w"), indent=0)
 
     sk_line = getattr(mod, "SKULL", None)
@@ -382,13 +389,24 @@ def main():
         return
     os.makedirs(os.path.join(HERE, "output"), exist_ok=True)
     silent = os.path.join(proj, "_silent.mp4")
-    typo.render(cards, mod, length, beats, getattr(mod, "DROP", -1), silent, flip_beats=getattr(mod, "FLIP_BEATS", 2),
+    typo.render(cards, mod, length + tail, beats, getattr(mod, "DROP", -1), silent, flip_beats=getattr(mod, "FLIP_BEATS", 2),
                 flip_words=getattr(mod, "FLIP_WORDS", True), fast=True)
     outp = os.path.join(HERE, "output", mod.OUTPUT)
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", silent, "-ss", str(start)] + (["-t", str(length)]) +
-                   ["-i", song, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
-                    "-af", f"afade=t=in:d=0.03,afade=t=out:st={max(0, length - 1.2):.2f}:d=1.2",
-                    "-shortest", "-movflags", "+faststart", outp], check=True)
+    if tail > 0:  # end card plays over the clip's last bars with the vocals taken out, fading away
+        tl = min(length, max(tail, 1.0))
+        fc = (f"[1:a]afade=t=in:d=0.03,afade=t=out:st={length - 0.08:.2f}:d=0.08[m];"
+              f"[2:a]asplit[x][yb];[x]pan=stereo|c0=0.5*c0-0.5*c1|c1=0.5*c1-0.5*c0,highpass=f=160,volume=1.6[sd];"
+              f"[yb]lowpass=f=160[bs];[sd][bs]amix=inputs=2:normalize=0,afade=t=in:d=0.08,"
+              f"afade=t=out:st=0.2:d={max(0.5, tail - 0.2):.2f},apad,atrim=0:{tail:.2f}[t];[m][t]concat=n=2:v=0:a=1[a]")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", silent, "-ss", str(start), "-t", str(length), "-i", song,
+                        "-ss", str(start + length - tl), "-t", str(tl), "-i", song, "-filter_complex", fc,
+                        "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+                        "-t", f"{length + tail:.2f}", "-movflags", "+faststart", outp], check=True)
+    else:
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", silent, "-ss", str(start)] + (["-t", str(length)]) +
+                       ["-i", song, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+                        "-af", f"afade=t=in:d=0.03,afade=t=out:st={max(0, length - 1.2):.2f}:d=1.2",
+                        "-shortest", "-movflags", "+faststart", outp], check=True)
     os.remove(silent)
     print(outp)
 

@@ -115,6 +115,12 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
 - Reference lyric edits from other creators: `python3 tools_refevents.py ref.mp4 /tmp/rN END [SENS]` prints every word
   change and writes a labelled frame sheet; read the lyric off it and pin words with `{t}` (SENS 0.15-0.2 for faint text).
   Batch E04-E12 was made this way.
+- **Every song edit ends on the "follow for more" + lanzowavvvv_ logo card (CTA)**: after the last lyric (never over a
+  sung word); if the clip has no room, ~2.4 s is added, with the clip's last bars (vocals removed) fading out under it.
+- **Lyric QA before sending (user: check many times):** (1) dense 1/15 s frame strips of the reference
+  (`/tmp` strip script: frames every 0.067 s over each line) to read every word and its first frame; (2) automated
+  check that every LYRICS word appears in cards.json and no card starts before its first word; (3) side-by-side
+  ref-vs-ours frames every 0.33 s. Small words (I, that, but, a, you, my, where) are the ones that get missed.
 - Spotify screen recordings: lines already sung are white, upcoming black; the view scrolls once per line, so scroll
   events (row-profile shift between frames) give the line start times in lyric order.
 - **No word highlights / highlight bars** (user disliked them): don't use `_word_` or `#` lines.
