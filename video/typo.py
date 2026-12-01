@@ -186,10 +186,10 @@ def text_fx(layer, T, kick):
     ys = np.arange(y0, y1)
     # wobbly letter edges: small fast ripples both ways (no shear), a little stronger on each beat, plus a sway
     xs = np.arange(x0, x1)
-    a1 = 1.3 + 2.2 * kick
-    sway = 3.0 * math.sin(T * 2.7)
-    sx = a1 * np.sin(ys / 7.5 + T * 23.0) + sway
-    sy = 0.8 * a1 * np.sin(xs / 9.0 - T * 19.0)
+    a1 = 0.7 + 0.8 * kick
+    sway = 1.5 * math.sin(T * 2.0)
+    sx = a1 * np.sin(ys / 11.0 + T * 8.0) + sway
+    sy = 0.6 * a1 * np.sin(xs / 13.0 - T * 7.0)
     ix = np.clip(np.round(np.arange(w)[None, :] - sx[:, None]).astype(int), 0, w - 1)
     iy = np.clip(np.round(np.arange(h)[:, None] - sy[None, :]).astype(int), 0, h - 1)
     L = L[iy, ix]
