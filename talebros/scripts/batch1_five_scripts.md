@@ -6,7 +6,7 @@ background). Make ONE video at a time; plan the full scene sequence first. Episo
 | # | Episode | Title | Status |
 |---|---|---|---|
 | 1 | TaleBros #6 | The Bridge That Wasn't There | done (`video/projects/tb06_bridge_illusion/`, 28 s) |
-| 2 | TaleBros #7 | The Ice That Got Colder | rendering (`video/projects/tb07_salty_ice/`) |
+| 2 | TaleBros #7 | The Ice That Got Colder | done, 26.6 s (`video/projects/tb07_salty_ice/`) |
 | 3 | TaleBros #8 | The Corner That Kept Cracking | todo |
 | 4 | TaleBros #9 | The Lake That Made Everyone Float | todo |
 | 5 | TaleBros #10 | Why Metal Feels Colder Than Wood | todo |
