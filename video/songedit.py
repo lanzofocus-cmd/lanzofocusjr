@@ -226,7 +226,7 @@ def main():
             raw = m.group(3)
         # {t} in front of a word pins it to song time t (seconds), e.g. "{2.33}i {2.70}don't"
         pins = [float(m_.group(1)) - clip0 + pre for m_ in re.finditer(r"\{([\d.]+)\}", raw)]
-        has_pin = [bool(re.match(r"\*?\{", tok)) for tok in raw.lstrip("!").split()]
+        has_pin = [bool(re.match(r"\*?\{", tok)) for tok in raw.lstrip("!").replace("/", " ").split()]
         raw = re.sub(r"\{[\d.]+\}", "", raw)
         if raw.startswith("!"):
             raw = " ".join(f"*{w.upper()}*" for w in raw[1:].split())
