@@ -63,3 +63,13 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
 2. `python3 tools_preview.py projects/<name> /tmp/sheet.jpg` renders one frame per scene to check layout.
 3. `./build.sh projects/<name>` writes `output/<OUTPUT>` (16:9, voice + ducked music), ~2 min each.
    Several at once: `ls -d projects/b1_* | xargs -P 3 -I{} ./build.sh {}` (4 CPUs).
+
+## Kinetic-typography edits (`typo.py`, projects `t<batch>_<nn>_<slug>`)
+- Lyric-edit style from the user's references. **Always use the brand colours Deep Burgundy `#4B0D0D` and Warm Cream
+  `#F5DCAB`** (the background flips between them every card, text in the other colour).
+- `scenes.py`: `STYLE = "burgundy"` (FONT = "serif" Fraunces | "sans" Archivo; punch words in Anton) or `STYLE = "mono"`
+  (white page, black grotesk, left-aligned). `LINES` use markup: `/` = new card, `*WORD*` = full-screen punch word.
+  `from typo import prep; SPOKEN, SPEC = prep(LINES)`. TITLE is slammed in after a star wipe (burgundy).
+- Watermarks: burgundy = `@lanzofocusjr` bottom right + small star bottom centre. Mono (white/black) = ONLY the
+  signature watermark at the bottom left (`WATERMARK = "lanzowavvvv_"`), nothing else.
+- build.sh picks typo.py automatically when scenes.py sets STYLE. Fonts live in `video/assets/fonts/` (OFL).

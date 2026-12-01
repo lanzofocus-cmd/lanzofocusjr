@@ -30,7 +30,8 @@ print(f'{g[a][0]-0.3:.2f},{g[b+1][0]-0.4:.2f}' if a is not None else '')")
 else
   TRACK=assets/music.m4a; LOOP="-stream_loop -1"; FADEIN=1.5
 fi
-python3 render.py "$PROJ/timings.json" "$TMP/silent.mp4" "$PROJ/scenes.py" "$TMP/beats.json" "$TMP/cuts.json"
+RENDERER=render.py; grep -q "^STYLE *=" "$PROJ/scenes.py" && RENDERER=typo.py  # kinetic-typography edits
+python3 $RENDERER "$PROJ/timings.json" "$TMP/silent.mp4" "$PROJ/scenes.py" "$TMP/beats.json" "$TMP/cuts.json"
 python3 tools_sfx.py "$PROJ/timings.json" "$TMP/sfx.wav" "$TMP/cuts.json"
 J="$PROJ/timings.json"
 END=$(python3 -c "import json;print(json.load(open('$J'))['end'])")

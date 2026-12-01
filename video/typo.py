@@ -1,0 +1,447 @@
+#!/usr/bin/env python3
+"""Kinetic-typography "lyric edit" renderer (the burgundy/cream and white/black text edits).
+
+Styles
+  burgundy  Deep Burgundy #4B0D0D / Warm Cream #F5DCAB. The background flips between the two on every card,
+            phrases build word by word (blur-in + light sheen on the newest word), single *WORDS* slam in huge in
+            a condensed face, a small star sits at the bottom centre, the video opens on a spinning star wipe.
+            Watermark @lanzofocusjr bottom right.
+  mono      Off-white page, black grotesk text left-aligned, words blur in, cards smear out sideways.
+            Only watermark: the signature at the bottom left (WATERMARK in scenes.py).
+
+scenes.py
+  STYLE = "burgundy" | "mono"; FONT = "serif" | "sans" (burgundy phrase face); TITLE = "two words";
+  OUTPUT, MUSIC, DROP_LINE as usual;  LINES = ["this is / my *QUIET* / *COMEBACK*", ...]
+    "/" starts a new card, *WORD* is a full-screen punch card. Then:  from typo import prep; SPOKEN, SPEC = prep(LINES)
+
+Usage (called by build.sh when scenes.py sets STYLE):
+  python3 typo.py timings.json out_silent.mp4 scenes.py [beats.json] [cuts.json]
+"""
+import importlib.util, json, math, os, re, subprocess, sys
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+W, H, FPS = 1920, 1080, 30
+HERE = os.path.dirname(os.path.abspath(__file__))
+FD = os.path.join(HERE, "assets", "fonts")
+BURG = (0x4B, 0x0D, 0x0D)
+CREAM = (0xF5, 0xDC, 0xAB)
+PAPER = (247, 246, 243)
+INK = (22, 22, 22)
+
+
+# ------------------------------------------------------------------ script markup
+def parse(line):
+    """'a b / *BIG* c' -> [(kind, [words])...] with kind 'p' (phrase) or 'x' (punch)."""
+    cards = []
+    for chunk in line.split("/"):
+        cur = []
+        for tok in chunk.split():
+            if tok.startswith("*") and tok.rstrip(",.!?").endswith("*") and len(tok) > 2:
+                if cur:
+                    cards.append(("p", cur)); cur = []
+                cards.append(("x", [tok.replace("*", "")]))
+            else:
+                cur.append(tok)
+        if cur:
+            cards.append(("p", cur))
+    return cards
+
+
+def spoken(line):
+    s = re.sub(r"\s+", " ", line.replace("/", " ").replace("*", "")).strip()
+    s = s.lower()  # punch words are caps on screen only; the voice reads plain sentence case
+    s = re.sub(r"\bi\b", "I", s)
+    s = re.sub(r"\bi'", "I'", s)
+    return s[:1].upper() + s[1:] if s else s
+
+
+def prep(lines):
+    return [spoken(l) for l in lines], list(lines)
+
+
+# ------------------------------------------------------------------ helpers
+def clamp(x, a=0.0, b=1.0):
+    return max(a, min(b, x))
+
+
+def ease(x):
+    x = clamp(x)
+    return 1 - (1 - x) ** 3
+
+
+def mix(a, b, p):
+    return tuple(int(a[i] + (b[i] - a[i]) * p) for i in range(3))
+
+
+_fonts = {}
+
+
+def font(kind, size):
+    k = (kind, size)
+    if k in _fonts:
+        return _fonts[k]
+    if kind == "serif":
+        f = ImageFont.truetype(os.path.join(FD, "Fraunces.ttf"), size)
+        f.set_variation_by_axes([144, 800, 100, 0])
+    elif kind == "sans":
+        f = ImageFont.truetype(os.path.join(FD, "Archivo.ttf"), size)
+        f.set_variation_by_axes([620, 100])
+    elif kind == "grotesk":
+        f = ImageFont.truetype(os.path.join(FD, "Archivo.ttf"), size)
+        f.set_variation_by_axes([430, 92])
+    elif kind == "punch":
+        f = ImageFont.truetype(os.path.join(FD, "Anton.ttf"), size)
+    elif kind == "sig":
+        f = ImageFont.truetype("/usr/share/fonts/truetype/liberation/LiberationSerif-Italic.ttf", size)
+    else:
+        f = ImageFont.truetype(os.path.join(FD, "Archivo.ttf"), size)
+        f.set_variation_by_axes([500, 100])
+    _fonts[k] = f
+    return f
+
+
+def star_pts(cx, cy, r, rot=0.0, inner=0.45, n=5):
+    pts = []
+    for i in range(n * 2):
+        a = rot - math.pi / 2 + i * math.pi / n
+        rr = r if i % 2 == 0 else r * inner
+        pts.append((cx + rr * math.cos(a), cy + rr * math.sin(a)))
+    return pts
+
+
+_sprite = {}
+
+
+def sprite(text, kind, size, color, blur=0, smear=0):
+    """White-on-transparent word image tinted to color; cached, padded for blur."""
+    key = (text, kind, size, color, int(blur), int(smear))
+    if key in _sprite:
+        return _sprite[key]
+    f = font(kind, size)
+    l, t, r, b = f.getbbox(text)
+    pad = int(max(blur, smear) * 3) + 8
+    im = Image.new("L", (r - l + pad * 2, b - t + pad * 2), 0)
+    ImageDraw.Draw(im).text((pad - l, pad - t), text, font=f, fill=255)
+    if smear:
+        k = int(smear)
+        arr = np.asarray(im, dtype=np.float32)
+        acc = np.zeros_like(arr)
+        for dx in range(-k, k + 1, max(1, k // 6)):
+            acc += np.roll(arr, dx, axis=1)
+        acc /= len(range(-k, k + 1, max(1, k // 6)))
+        im = Image.fromarray(acc.astype(np.uint8))
+    if blur >= 1:
+        im = im.filter(ImageFilter.GaussianBlur(blur))
+    out = Image.new("RGBA", im.size, color + (0,))
+    out.putalpha(im)
+    res = (out, l - pad, t - pad)
+    if len(_sprite) > 4000:
+        _sprite.clear()
+    _sprite[key] = res
+    return res
+
+
+def paste(layer, text, kind, size, color, x, y, alpha=1.0, blur=0, smear=0):
+    """Draw text with its (font-space) origin at x, y."""
+    if alpha <= 0.01:
+        return
+    im, ox, oy = sprite(text, kind, size, color, round(blur), round(smear))
+    if alpha < 0.99:
+        im = im.copy()
+        im.putalpha(im.getchannel("A").point(lambda v, a=alpha: int(v * a)))
+    layer.alpha_composite(im, (int(x + ox), int(y + oy)))
+
+
+# ------------------------------------------------------------------ word timings
+def load_audio(path, sr=16000):
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"],
+                         capture_output=True, check=True).stdout
+    return np.frombuffer(raw, dtype=np.float32), sr
+
+
+def syllables(w):
+    w = re.sub(r"[^a-z]", "", w.lower())
+    n = len(re.findall(r"[aeiouy]+", w))
+    if w.endswith("e") and n > 1 and not w.endswith(("le", "ee")):
+        n -= 1
+    return max(1, n)
+
+
+def word_times(words, s, e, env, hop, intro):
+    """Onset time of each word inside [s, e]: syllable-weighted split, snapped to energy dips."""
+    wts = [syllables(w) + 0.35 + (0.9 if w[-1] in ",.!?…" else 0) for w in words]
+    tot = sum(wts)
+    times, acc = [], 0.0
+    for i, w in enumerate(wts):
+        t = s + (e - s) * acc / tot
+        if i > 0:  # snap to the quietest 10 ms within ±0.12 s
+            a = int((t - intro - 0.12) / hop); b = int((t - intro + 0.12) / hop)
+            a, b = max(0, a), min(len(env), b)
+            if b > a:
+                t = intro + (a + int(np.argmin(env[a:b]))) * hop
+        times.append(max(s, t))
+        acc += w
+    for i in range(1, len(times)):
+        times[i] = max(times[i], times[i - 1] + 0.08)
+    return times
+
+
+# ------------------------------------------------------------------ layout
+def layout(words, kind, size, maxw, align):
+    f = font(kind, size)
+    space = f.getlength(" ")
+    lines, cur, cw = [], [], 0
+    for w in words:
+        lw = f.getlength(w)
+        if cur and cw + space + lw > maxw:
+            lines.append(cur); cur, cw = [], 0
+        cur.append(w); cw += (space if len(cur) > 1 else 0) + lw
+    lines.append(cur)
+    lh = size * (0.98 if kind == "serif" else 1.08)
+    widths = [sum(f.getlength(w) for w in ln) + space * (len(ln) - 1) for ln in lines]
+    return lines, widths, lh, space
+
+
+def fit(words, kind, base, maxw, maxh, align):
+    size = base
+    while size > 30:
+        lines, widths, lh, sp = layout(words, kind, size, maxw, align)
+        if max(widths) <= maxw * 1.02 and lh * len(lines) <= maxh:
+            return size, lines, widths, lh, sp
+        size -= 4
+    return (size,) + layout(words, kind, size, maxw, align)
+
+
+# ------------------------------------------------------------------ main
+def main():
+    timing = json.load(open(sys.argv[1]))
+    out = sys.argv[2]
+    spec = importlib.util.spec_from_file_location("scenes", sys.argv[3])
+    mod = importlib.util.module_from_spec(spec)
+    sys.path.insert(0, HERE)
+    spec.loader.exec_module(mod)
+    style = mod.STYLE
+    pfont = getattr(mod, "FONT", "serif") if style == "burgundy" else "grotesk"
+    beats, drop = [], -1
+    if len(sys.argv) > 4 and os.path.exists(sys.argv[4]):
+        bj = json.load(open(sys.argv[4])); beats, drop = bj["beats"], bj["drop"]
+    intro, segs, end = timing["intro"], timing["segments"], timing["end"]
+    proj = os.path.dirname(sys.argv[3])
+    audio, sr = load_audio(os.path.join(proj, "voiceover.mp3"))
+    hop = 0.01
+    n = len(audio) // int(sr * hop)
+    env = np.sqrt((audio[:n * int(sr * hop)].reshape(n, -1) ** 2).mean(axis=1))
+    env = np.convolve(env, np.ones(3) / 3, mode="same")
+
+    # ---- cards: (kind, words, word_times, start)
+    cards = []
+    # intro: the title slams in word by word (burgundy: punch words after the star wipe; mono: one phrase)
+    tw = mod.TITLE.split()
+    if style == "burgundy":
+        t0, span = 0.95, intro - 0.95
+        for i, w in enumerate(tw):
+            st = t0 + span * i / len(tw)
+            cards.append(("x", [w.upper()], [st], st))
+    else:
+        ts = [0.25 + 0.55 * i for i in range(len(tw))]
+        cards.append(("p", tw, ts, 0.0))
+    for li, line in enumerate(mod.LINES):
+        s, e = segs[li]
+        parsed = parse(line)
+        allw = [w for _, ws in parsed for w in ws]
+        if not allw:
+            continue
+        times = word_times(allw, s, e, env, hop, intro)
+        k = 0
+        for kind, ws in parsed:
+            tt = times[k:k + len(ws)]
+            cards.append((kind, ws, tt, tt[0] - 0.03))
+            k += len(ws)
+    last_speech = segs[len(mod.LINES) - 1][1]
+    follow_at = last_speech + 0.55
+    cards.append(("f", [], [follow_at], follow_at))
+    starts = [c[3] for c in cards]
+    if len(sys.argv) > 5:  # whoosh only on the punch cards and the follow card
+        json.dump([c[3] for c in cards if c[0] in "xf" and c[3] > intro], open(sys.argv[5], "w"))
+
+    # ---- precomputed backgrounds / textures
+    rng = np.random.default_rng(7)
+    grains = [rng.normal(0, 1, (H // 2, W // 2)).astype(np.float32) for _ in range(6)]
+    grains = [np.kron(g, np.ones((2, 2), dtype=np.float32))[..., None] for g in grains]
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    rr = np.sqrt(((xx - W / 2) / (W * 0.62)) ** 2 + ((yy - H / 2) / (H * 0.62)) ** 2)
+    vign = np.clip(1 - 0.13 * rr ** 2.2, 0.75, 1)[..., None].astype(np.float32)
+
+    sig = getattr(mod, "WATERMARK", "lanzowavvvv_")
+    handle = "@lanzofocusjr"
+
+    def draw_star_mark(d, on_burg):
+        pts = star_pts(W / 2, H - 78, 15, 0)
+        if on_burg:
+            d.polygon(pts, fill=CREAM + (150,))
+        else:
+            d.line(pts + [pts[0]], fill=BURG + (170,), width=3, joint="curve")
+
+    def wm_burg(layer, on_burg):
+        c = CREAM if on_burg else BURG
+        ImageDraw.Draw(layer).text((W - 54, H - 44), handle, font=font("ui", 30), fill=c + (150,), anchor="rs")
+
+    def wm_mono(layer):
+        d = ImageDraw.Draw(layer)
+        x, y = 70, H - 70
+        d.polygon(star_pts(x, y - 13, 19, 0, inner=0.28, n=4), fill=INK + (235,))
+        d.text((x + 22, y + 3), sig, font=font("sig", 50), fill=INK + (235,), anchor="ls")
+        tw_ = font("sig", 50).getlength(sig)
+        d.arc([x - 30, y - 38, x + 40 + tw_ * 0.35, y + 14], 110, 330, fill=INK + (200,), width=2)
+
+    nframes = int(math.ceil(end * FPS))
+    proc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
+                             "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "18",
+                             "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE)
+
+    for fi in range(nframes):
+        T = fi / FPS
+        ci = max([i for i, s in enumerate(starts) if s <= T], default=-1)
+        layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        zoom = 1.0
+        kick = 0.0
+        if beats:
+            past = [b for b in beats if b <= T]
+            if past:
+                kick = math.exp(-(T - past[-1]) / 0.12)
+        if style == "burgundy":
+            # background colour: flips every card; before the first card it is cream (star wipe)
+            on_burg = (ci % 2 == 0) if ci >= 0 else False
+            fg = CREAM if on_burg else BURG
+            bgc = BURG if on_burg else CREAM
+            bg = Image.new("RGBA", (W, H), bgc + (255,))
+            if T < 1.0:  # star wipe: burgundy star spins up from the centre and swallows the frame
+                p = T / 1.0
+                r = 8 + (2600 - 8) * (p ** 2.6)
+                ImageDraw.Draw(bg).polygon(star_pts(W / 2, H / 2, r, rot=p * 1.9), fill=BURG + (255,))
+        else:
+            fg, bgc, on_burg = INK, PAPER, False
+            bg = Image.new("RGBA", (W, H), PAPER + (255,))
+        if ci >= 0:
+            kind, words, times, st = cards[ci]
+            en = starts[ci + 1] if ci + 1 < len(cards) else end
+            local = T - st
+            out_p = clamp((T - (en - 0.13)) / 0.13)  # exit
+            prog = clamp(local / max(0.3, en - st))
+            if kind == "x":
+                word = words[0]
+                maxw, maxh = W * 0.72, H * 0.5
+                size = 700
+                f = font("punch", size)
+                l, t_, r, b = f.getbbox(word)
+                size = int(size * min(maxw / (r - l), maxh / (b - t_)))
+                size = min(size, 720)
+                f = font("punch", size)
+                l, t_, r, b = f.getbbox(word)
+                p_in = ease(local / 0.12)
+                sc = 1.22 - 0.22 * p_in
+                zoom = sc * (1 + 0.035 * prog)
+                blur = (1 - p_in) * 10 + out_p * 12
+                paste(layer, word, "punch", size, fg, W / 2 - (l + r) / 2, H * 0.47 - (t_ + b) / 2,
+                      alpha=min(1, p_in * 1.6) * (1 - out_p), blur=blur)
+            elif kind == "p":
+                if style == "burgundy":
+                    base = 240 if pfont == "serif" else 185
+                    maxw = W * (0.6 if pfont == "serif" else 0.7)
+                    size, lines, widths, lh, sp = fit(words, pfont, base, maxw, H * 0.6, "c")
+                    f = font(pfont, size)
+                    asc = f.getmetrics()[0]
+                    y0 = H * 0.45 - lh * len(lines) / 2
+                    k = 0
+                    for li, (ln, lw) in enumerate(zip(lines, widths)):
+                        x = W / 2 - lw / 2
+                        for w in ln:
+                            wt = times[k] - 0.05; k += 1
+                            a = clamp((T - wt) / 0.15)
+                            if a > 0:
+                                sheen = clamp(1 - (T - wt) / 0.55)
+                                c = mix(fg, (255, 250, 240), 0.55 * sheen)
+                                paste(layer, w, pfont, size, c, x, y0 + li * lh + (lh - asc) * 0.5 - size * 0.08 + (1 - ease(a)) * 10,
+                                      alpha=ease(a) * (1 - out_p), blur=(1 - a) * 7 + out_p * 8)
+                            x += f.getlength(w) + sp
+                    zoom = 1 + 0.03 * prog
+                else:  # mono: left-aligned grotesk, narrow column
+                    size, lines, widths, lh, sp = fit(words, "grotesk", 150, W * 0.3, H * 0.5, "l")
+                    f = font("grotesk", size)
+                    lh = size * 1.02
+                    y0 = H * 0.43 - lh * len(lines) / 2
+                    x0 = W * 0.37
+                    k = 0
+                    for li, ln in enumerate(lines):
+                        x = x0
+                        for w in ln:
+                            wt = times[k] - 0.05; k += 1
+                            a = clamp((T - wt) / 0.2)
+                            if a > 0:
+                                paste(layer, w, "grotesk", size, fg, x + out_p * 60, y0 + li * lh,
+                                      alpha=ease(a) * (1 - out_p * 0.85), blur=(1 - a) * 9,
+                                      smear=out_p * 26)
+                            x += f.getlength(w) + sp
+                    zoom = 1 + 0.025 * prog
+            elif kind == "f":  # follow card
+                a = ease(local / 0.35)
+                d = ImageDraw.Draw(layer)
+                if style == "burgundy":
+                    ft = font(pfont, 170 if pfont == "serif" else 130)
+                    paste(layer, "follow for more", pfont, ft.size, fg, W / 2 - ft.getlength("follow for more") / 2,
+                          H * 0.36, alpha=a, blur=(1 - a) * 8)
+                    a2 = ease((local - 0.45) / 0.35)
+                    if a2 > 0:
+                        fu = font("ui", 50)
+                        tw_ = fu.getlength(handle)
+                        bw, bh = tw_ + 170, 100
+                        bx, by = W / 2 - bw / 2, H * 0.58
+                        d.rounded_rectangle([bx, by, bx + bw, by + bh], radius=42, outline=fg + (int(255 * a2),), width=4)
+                        d.ellipse([bx + 34, by + 34, bx + 62, by + 62], outline=fg + (int(255 * a2),), width=4)
+                        d.line([bx + 58, by + 58, bx + 70, by + 70], fill=fg + (int(255 * a2),), width=4)
+                        d.text((bx + 92, by + bh / 2), handle, font=fu, fill=fg + (int(255 * a2),), anchor="lm")
+                        d.polygon(star_pts(bx + bw - 44, by + bh / 2, 16, 0), fill=fg + (int(255 * a2),))
+                    zoom = 1 + 0.02 * clamp(local / 3)
+                else:
+                    fsz = 140
+                    for i, w in enumerate(["follow", "for more"]):
+                        ai = ease((local - i * 0.35) / 0.25)
+                        paste(layer, w, "grotesk", fsz, fg, W * 0.37, H * 0.43 - fsz + i * fsz * 1.02,
+                              alpha=ai, blur=(1 - ai) * 9)
+        # beat pulse (gentle) + harder hits right after the drop
+        if beats:
+            big = drop > 0 and 0 <= T - drop < 5.0
+            zoom *= 1 + (0.02 if big else 0.007) * kick
+        if abs(zoom - 1) > 0.0005:
+            inv = 1 / zoom
+            layer = layer.transform((W, H), Image.AFFINE, (inv, 0, W / 2 * (1 - inv), 0, inv, H * 0.46 * (1 - inv)),
+                                    Image.BILINEAR)
+        frame = bg
+        frame.alpha_composite(layer)
+        if style == "burgundy":
+            sm = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+            draw_star_mark(ImageDraw.Draw(sm), on_burg)
+            wm_burg(sm, on_burg)
+            frame.alpha_composite(sm)
+        else:
+            sm = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+            wm_mono(sm)
+            frame.alpha_composite(sm)
+        arr = np.asarray(frame.convert("RGB"), dtype=np.float32)
+        flash = 0.0
+        if drop > 0 and T >= drop:
+            flash = 0.55 * math.exp(-(T - drop) / 0.18)
+        if flash > 0.01:
+            arr = arr + (255 - arr) * flash * (0.5 if style == "burgundy" else 0.2)
+        g = grains[fi % len(grains)]
+        arr = arr * (vign if style == "burgundy" else 0.82 + 0.18 * vign) + g * (7.0 if style == "burgundy" else 4.0)
+        proc.stdin.write(np.clip(arr, 0, 255).astype(np.uint8).tobytes())
+        if fi % 150 == 0:
+            print(f"frame {fi}/{nframes}", flush=True)
+    proc.stdin.close()
+    proc.wait()
+
+
+if __name__ == "__main__":
+    main()
