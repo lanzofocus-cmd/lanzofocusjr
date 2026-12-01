@@ -485,7 +485,7 @@ def draw_bro(ctx, who, p):
     # legs + shoes
     walk = p.get("walk")
     legs = p.get("legs", "stand")
-    for sgn in (-1, 1):
+    for sgn in ((-1, 1) if legs != "none" else ()):   # "none": hidden (e.g. under water)
         hipx, hipy = sgn * 22, -182
         if walk is not None:
             sw = math.sin(walk + (0 if sgn < 0 else math.pi))
