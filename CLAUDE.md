@@ -11,6 +11,9 @@
 ## Music
 - Always use the same background track (`video/assets/music.m4a`, "VYZEE – Slowed") for every video,
   unless the user sends a new audio file. If they do, replace `video/assets/music.m4a` with it.
+- PENDING (Dec 2026): the user wants the song "Two Faced" for all future videos (not re-done for older ones).
+  They have not sent the audio file yet; when it arrives, save it as `video/assets/music.m4a` (convert with ffmpeg
+  if needed) and update this section. Until then new videos still use the current track.
 
 ## Style and format
 - 16:9, 1920x1080, 30 fps. Black background with a soft centre glow, glowing white line icons and figures,
