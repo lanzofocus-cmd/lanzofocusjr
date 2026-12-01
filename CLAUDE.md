@@ -64,12 +64,21 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
 3. `./build.sh projects/<name>` writes `output/<OUTPUT>` (16:9, voice + ducked music), ~2 min each.
    Several at once: `ls -d projects/b1_* | xargs -P 3 -I{} ./build.sh {}` (4 CPUs).
 
-## Kinetic-typography edits (`typo.py`, projects `t<batch>_<nn>_<slug>`)
-- Lyric-edit style from the user's references. **Always use the brand colours Deep Burgundy `#4B0D0D` and Warm Cream
-  `#F5DCAB`** (the background flips between them every card, text in the other colour).
-- `scenes.py`: `STYLE = "burgundy"` (FONT = "serif" Fraunces | "sans" Archivo; punch words in Anton) or `STYLE = "mono"`
-  (white page, black grotesk, left-aligned). `LINES` use markup: `/` = new card, `*WORD*` = full-screen punch word.
-  `from typo import prep; SPOKEN, SPEC = prep(LINES)`. TITLE is slammed in after a star wipe (burgundy).
-- Watermarks: burgundy = `@lanzofocusjr` bottom right + small star bottom centre. Mono (white/black) = ONLY the
-  signature watermark at the bottom left (`WATERMARK = "lanzowavvvv_"`), nothing else.
+## Song lyric edits (song-edit account, NOT motivational): `songedit.py`, projects `e<nn>_<slug>/`
+- The user sends a song + its lyrics. The song is the soundtrack (no voiceover); every lyric word lands on its sung
+  word/beat, like the references (primoxcxx-style edits). `python3 songedit.py projects/e01_slug` -> `output/<OUTPUT>`.
+- `edit.py`: STYLE, FONT, SONG (file in the project dir), CLIP=(start,end), OUTPUT, LYRICS (one line per sung line).
+  Markup: `/` new card, `*WORD*` full-screen punch word, line starting `!` = every word a punch word, `~` = instrumental
+  notes card. Optional `[m:ss.xx]` LRC timestamp per line (song time) anchors it. Otherwise words are aligned to the
+  vocal onsets (syllable DP) and snapped to the beat grid; background also flips every FLIP_BEATS (2) beats.
+  Whisper word timing is used automatically if `tts/whisper/` holds the faster-whisper `small.en` model (needs
+  huggingface.co, allowed in the environment; the download itself must be approved by the user).
+- Writes `cards.json` (every card and word time) so timings can be checked/edited.
+
+## Kinetic-typography look (`typo.py`, shared by song edits and the `t1_*` test edits)
+- **Always the brand colours Deep Burgundy `#4B0D0D` and Warm Cream `#F5DCAB`**: background flips between them,
+  text is the other colour. STYLE "burgundy" (FONT "sans" Archivo | "serif" Fraunces, punch words Anton) or "mono"
+  (white page, black grotesk, left-aligned).
+- **Only watermark: the user's `lanzowavvvv_` signature logo** (`video/assets/logo_lanzowavvvv.png`, transparent),
+  bottom centre, tinted to the text colour (cream on burgundy, burgundy on cream, black on white). No @handle, no star.
 - build.sh picks typo.py automatically when scenes.py sets STYLE. Fonts live in `video/assets/fonts/` (OFL).

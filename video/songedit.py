@@ -1,0 +1,242 @@
+#!/usr/bin/env python3
+"""Song lyric edits (the song-edit account): the song is the soundtrack, the lyrics hit on every sung word/beat.
+
+Project: video/projects/e<nn>_<slug>/edit.py + the song file. Usage: python3 songedit.py projects/e01_slug
+  STYLE = "burgundy" | "mono"      FONT = "sans" | "serif"     HANDLE = "@lanzowavvvv_"   (end card)
+  SONG = "song.m4a"                CLIP = (start_s, end_s)    (part of the song to use; default whole file)
+  OUTPUT = "E01_Title.mp4"
+  LYRICS = '''
+  [0:12.40] if you love me right / *WE* *FOR* *LIFE*
+  on and on and on and on
+  ! were talking body
+  ~
+  '''
+Markup per line: "/" new card, *WORD* full-screen punch word, a line starting with "!" = every word is a punch word,
+"~" = instrumental break (notes card). Optional [m:ss.xx] at the start of a line = when that line starts in the SONG
+(LRC timestamps from a synced-lyrics site work as-is). Lines without one are placed automatically by aligning the
+words' syllables to the vocal onsets found in the audio; word hits are snapped to the beat grid when close.
+Whisper (faster-whisper, model in tts/whisper/) is used for word timings when it is installed and downloaded.
+"""
+import importlib.util, json, math, os, re, subprocess, sys
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import typo  # noqa: E402
+
+SR, NFFT, HOP = 22050, 1024, 256
+DT = HOP / SR
+
+
+def load(path, start, end):
+    cmd = ["ffmpeg", "-v", "error", "-ss", str(start)] + (["-t", str(end - start)] if end else []) + \
+          ["-i", path, "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"]
+    return np.frombuffer(subprocess.run(cmd, capture_output=True, check=True).stdout, dtype=np.float32)
+
+
+def onset_env(y, lo=150, hi=4000):
+    win = np.hanning(NFFT).astype(np.float32)
+    n = 1 + (len(y) - NFFT) // HOP
+    fr = np.lib.stride_tricks.as_strided(y, (n, NFFT), (y.strides[0] * HOP, y.strides[0]))
+    S = np.log1p(30 * np.abs(np.fft.rfft(fr * win, axis=1)))
+    f = np.fft.rfftfreq(NFFT, 1 / SR)
+    band = (f >= lo) & (f <= hi)
+    flux = np.maximum(0, np.diff(S[:, band], axis=0)).sum(axis=1)
+    flux = np.concatenate([[0], flux])
+    flux -= np.convolve(flux, np.ones(43) / 43, mode="same")  # remove slow loudness changes (~0.5 s)
+    return np.maximum(flux, 0)
+
+
+def peaks(env, wait=0.09, k=1.0):
+    w = int(wait / DT)
+    thr = np.convolve(env, np.ones(9) / 9, mode="same") + k * env.std() * 0.5
+    out = []
+    for i in range(1, len(env) - 1):
+        a, b = max(0, i - w), min(len(env), i + w + 1)
+        if env[i] == env[a:b].max() and env[i] > thr[i]:
+            if not out or i - out[-1] >= w:
+                out.append(i)
+    return np.array(out)
+
+
+def beat_grid(env, length):
+    """Tempo by autocorrelation (70-180 BPM) and the phase that lands on the most onset energy."""
+    e = env - env.mean()
+    ac = np.correlate(e, e, mode="full")[len(e) - 1:]
+    lags = np.arange(len(ac)) * DT
+    ok = (lags >= 60 / 180) & (lags <= 60 / 70)
+    period = lags[ok][np.argmax(ac[ok])]
+    best, ph = -1, 0.0
+    for p in np.arange(0, period, DT):
+        idx = (np.arange(p, length, period) / DT).astype(int)
+        idx = idx[idx < len(env)]
+        sc = env[idx].sum()
+        if sc > best:
+            best, ph = sc, p
+    return list(np.arange(ph, length, period)), 60 / period
+
+
+def align(words, ons, strength, t0=None, t1=None):
+    """Pick one onset per word (monotonic DP): strong onsets, gaps proportional to syllables."""
+    syl = np.array([typo.syllables(w) for w in words], dtype=float)
+    sel = np.arange(len(ons)) if t0 is None else np.where((ons >= t0 - 0.15) & (ons < (t1 if t1 else 1e9)))[0]
+    if len(sel) < len(words):  # too few onsets: spread evenly in the window
+        a = t0 if t0 is not None else (ons[0] if len(ons) else 0)
+        b = t1 if t1 else a + 0.3 * syl.sum()
+        acc = np.concatenate([[0], np.cumsum(syl)])[:-1] / syl.sum()
+        return list(a + (b - a) * 0.85 * acc)
+    O, S = ons[sel], strength[sel] / (strength[sel].max() + 1e-9)
+    best = None
+    for sigma in np.linspace(0.16, 0.5, 9):  # seconds per syllable
+        N, M = len(words), len(O)
+        cost = np.full((N, M), np.inf)
+        back = np.zeros((N, M), dtype=int)
+        cost[0] = -S + (0 if t0 is None else 4 * np.abs(O - t0))
+        for i in range(1, N):
+            exp = syl[i - 1] * sigma
+            for j in range(i, M):
+                lo = max(i - 1, j - 60)
+                g = O[j] - O[lo:j]
+                pen = ((g - exp) / exp) ** 2
+                if words[i - 1][-1] in ",.!?": pen = np.where(g > exp, 0.2 * pen, pen)
+                c = cost[i - 1, lo:j] + 0.8 * pen
+                k = int(np.argmin(c))
+                cost[i, j] = c[k] - S[j]
+                back[i, j] = lo + k
+        j = int(np.argmin(cost[N - 1]))
+        tot = cost[N - 1, j] / N
+        if best is None or tot < best[0]:
+            path = [j]
+            for i in range(N - 1, 0, -1):
+                j = back[i, j]; path.append(j)
+            best = (tot, [float(O[p]) for p in reversed(path)])
+    return best[1]
+
+
+def whisper_words(path, start, end):
+    try:
+        from faster_whisper import WhisperModel
+        mdir = os.path.join(HERE, "tts", "whisper")
+        if not os.path.isdir(mdir):
+            return None
+        m = WhisperModel("small.en", device="cpu", compute_type="int8", download_root=mdir)
+        segs, _ = m.transcribe(path, word_timestamps=True, vad_filter=False, clip_timestamps=[start, end or 1e9])
+        return [(w.word.strip().lower(), w.start - start) for s in segs for w in s.words]
+    except Exception as ex:  # fall back to onset alignment
+        print("whisper unavailable:", ex)
+        return None
+
+
+def main():
+    proj = sys.argv[1].rstrip("/")
+    spec = importlib.util.spec_from_file_location("edit", os.path.join(proj, "edit.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    for k, v in dict(PHRASE_SIZE=120, PHRASE_WIDTH=0.82).items():  # song edits: smaller one-line phrases
+        if not hasattr(mod, k):
+            setattr(mod, k, v)
+    song = os.path.join(proj, mod.SONG)
+    start, end = getattr(mod, "CLIP", (0.0, None))
+    y = load(song, start, end)
+    length = len(y) / SR
+    env = onset_env(y)
+    full = onset_env(y, 30, 8000)
+    pk = peaks(env)
+    ons, strength = pk * DT, env[pk]
+    beats, bpm = beat_grid(full, length)
+    print(f"{length:.1f}s  ~{bpm:.1f} BPM  {len(ons)} vocal-band onsets")
+    half = sorted(beats + [b + (beats[1] - beats[0]) / 2 for b in beats])
+
+    # parse lyrics
+    rows = []
+    for raw in mod.LYRICS.strip().splitlines():
+        raw = raw.strip()
+        if not raw:
+            continue
+        ts = None
+        m = re.match(r"\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)", raw)
+        if m:
+            ts = int(m.group(1)) * 60 + float(m.group(2)) - start
+            raw = m.group(3)
+        if raw.startswith("!"):
+            raw = " ".join(f"*{w.upper()}*" for w in raw[1:].split())
+        rows.append((ts, raw))
+
+    ww = whisper_words(song, start, end)
+    words_all = [(ri, w) for ri, (_, r) in enumerate(rows) if r != "~" for _, ws in typo.parse(r) for w in ws]
+    times = {}
+    if ww:  # map whisper words onto the lyric words in order
+        import difflib
+        lyr = [re.sub(r"[^a-z']", "", w.lower()) for _, w in words_all]
+        rec = [re.sub(r"[^a-z']", "", w) for w, _ in ww]
+        for blk in difflib.SequenceMatcher(None, lyr, rec, autojunk=False).get_matching_blocks():
+            for k in range(blk.size):
+                times[blk.a + k] = ww[blk.b + k][1]
+    # rows with timestamps anchor windows; untimed stretches are aligned between anchors
+    anchors = [i for i, (ts, _) in enumerate(rows) if ts is not None]
+    flat_t = [None] * len(words_all)
+    i = 0
+    while i < len(rows):
+        j = i + 1
+        while j < len(rows) and rows[j][0] is None:
+            j += 1
+        t0 = rows[i][0]
+        t1 = rows[j][0] if j < len(rows) else None
+        idx = [k for k, (ri, _) in enumerate(words_all) if i <= ri < j]
+        if idx:
+            if all(k in times for k in idx):
+                tt = [times[k] for k in idx]
+            else:
+                tt = align([words_all[k][1] for k in idx], ons, strength, t0 if anchors else None, t1)
+            for k, t in zip(idx, tt):
+                flat_t[k] = t
+        i = j
+    # snap to the beat / half-beat grid when within 70 ms
+    for k, t in enumerate(flat_t):
+        b = min(half, key=lambda x: abs(x - t))
+        if abs(b - t) < 0.07:
+            flat_t[k] = b
+    for k in range(1, len(flat_t)):
+        flat_t[k] = max(flat_t[k], flat_t[k - 1] + 0.07)
+
+    # cards
+    cards, k = [], 0
+    for ri, (ts, r) in enumerate(rows):
+        if r == "~":
+            prev = flat_t[k - 1] + 0.6 if k else (ts or 0)
+            cards.append(("n", [], [prev], ts if ts is not None else prev))
+            continue
+        for kind, ws in typo.parse(r):
+            tt = flat_t[k:k + len(ws)]
+            k += len(ws)
+            cards.append((kind, ws, tt, tt[0] - 0.03))
+    cards.sort(key=lambda c: c[3])
+    # long gaps between sung words become an instrumental notes card
+    out_cards = []
+    for c, nxt in zip(cards, cards[1:] + [None]):
+        out_cards.append(c)
+        if c[0] in "px" and nxt is not None and nxt[3] - c[2][-1] > 2.6:
+            t = c[2][-1] + 1.0
+            out_cards.append(("n", [], [t], t))
+    cards = out_cards
+    last = max(c[2][-1] for c in cards)
+    if getattr(mod, "END_CARD", True):
+        ft = max(last + 1.2, length - 3.0)
+        if length - ft >= 1.5:
+            cards.append(("f", [], [ft], ft))
+    json.dump({"bpm": bpm, "cards": cards}, open(os.path.join(proj, "cards.json"), "w"), indent=0)
+
+    os.makedirs(os.path.join(HERE, "output"), exist_ok=True)
+    silent = os.path.join(proj, "_silent.mp4")
+    typo.render(cards, mod, length, beats, getattr(mod, "DROP", -1), silent, flip_beats=getattr(mod, "FLIP_BEATS", 2))
+    outp = os.path.join(HERE, "output", mod.OUTPUT)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", silent, "-ss", str(start)] + (["-t", str(length)]) +
+                   ["-i", song, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+                    "-af", f"afade=t=in:d=0.03,afade=t=out:st={max(0, length - 1.2):.2f}:d=1.2",
+                    "-shortest", "-movflags", "+faststart", outp], check=True)
+    os.remove(silent)
+    print(outp)
+
+
+if __name__ == "__main__":
+    main()

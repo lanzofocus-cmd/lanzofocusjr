@@ -5,9 +5,9 @@ Styles
   burgundy  Deep Burgundy #4B0D0D / Warm Cream #F5DCAB. The background flips between the two on every card,
             phrases build word by word (blur-in + light sheen on the newest word), single *WORDS* slam in huge in
             a condensed face, a small star sits at the bottom centre, the video opens on a spinning star wipe.
-            Watermark @lanzofocusjr bottom right.
+            Watermark: the lanzowavvvv_ logo (assets/logo_lanzowavvvv.png) bottom centre, tinted to the text colour.
   mono      Off-white page, black grotesk text left-aligned, words blur in, cards smear out sideways.
-            Only watermark: the signature at the bottom left (WATERMARK in scenes.py).
+            Same logo watermark, bottom centre.
 
 scenes.py
   STYLE = "burgundy" | "mono"; FONT = "serif" | "sans" (burgundy phrase face); TITLE = "two words";
@@ -153,6 +153,23 @@ def paste(layer, text, kind, size, color, x, y, alpha=1.0, blur=0, smear=0):
     layer.alpha_composite(im, (int(x + ox), int(y + oy)))
 
 
+LOGO = os.path.join(HERE, "assets", "logo_lanzowavvvv.png")
+LOGO_W = 330
+_logo = {}
+
+
+def logo(color, width):
+    """The signature logo (transparent PNG) tinted to color, scaled to width."""
+    k = (color, width)
+    if k not in _logo:
+        src = Image.open(LOGO).convert("RGBA")
+        src = src.resize((width, round(src.height * width / src.width)), Image.LANCZOS)
+        im = Image.new("RGBA", src.size, color + (0,))
+        im.putalpha(src.getchannel("A"))
+        _logo[k] = im
+    return _logo[k]
+
+
 # ------------------------------------------------------------------ word timings
 def load_audio(path, sr=16000):
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"],
@@ -261,10 +278,18 @@ def main():
     last_speech = segs[len(mod.LINES) - 1][1]
     follow_at = last_speech + 0.55
     cards.append(("f", [], [follow_at], follow_at))
-    starts = [c[3] for c in cards]
     if len(sys.argv) > 5:  # whoosh only on the punch cards and the follow card
         json.dump([c[3] for c in cards if c[0] in "xf" and c[3] > intro], open(sys.argv[5], "w"))
+    render(cards, mod, end, beats, drop, out)
 
+
+def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0):
+    """cards: [(kind, words, word_times, start)], kind p=phrase x=punch n=instrumental notes f=follow card.
+    flip_beats: song edits also flip the background every N beats inside a long phrase card."""
+    style = mod.STYLE
+    pfont = getattr(mod, "FONT", "serif") if style == "burgundy" else "grotesk"
+    starts = [c[3] for c in cards]
+    star_wipe = getattr(mod, "STAR_WIPE", True) and (not cards or cards[0][3] >= 1.0)  # never over the first lyric
     # ---- precomputed backgrounds / textures
     rng = np.random.default_rng(7)
     grains = [rng.normal(0, 1, (H // 2, W // 2)).astype(np.float32) for _ in range(6)]
@@ -272,28 +297,6 @@ def main():
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
     rr = np.sqrt(((xx - W / 2) / (W * 0.62)) ** 2 + ((yy - H / 2) / (H * 0.62)) ** 2)
     vign = np.clip(1 - 0.13 * rr ** 2.2, 0.75, 1)[..., None].astype(np.float32)
-
-    sig = getattr(mod, "WATERMARK", "lanzowavvvv_")
-    handle = "@lanzofocusjr"
-
-    def draw_star_mark(d, on_burg):
-        pts = star_pts(W / 2, H - 78, 15, 0)
-        if on_burg:
-            d.polygon(pts, fill=CREAM + (150,))
-        else:
-            d.line(pts + [pts[0]], fill=BURG + (170,), width=3, joint="curve")
-
-    def wm_burg(layer, on_burg):
-        c = CREAM if on_burg else BURG
-        ImageDraw.Draw(layer).text((W - 54, H - 44), handle, font=font("ui", 30), fill=c + (150,), anchor="rs")
-
-    def wm_mono(layer):
-        d = ImageDraw.Draw(layer)
-        x, y = 70, H - 70
-        d.polygon(star_pts(x, y - 13, 19, 0, inner=0.28, n=4), fill=INK + (235,))
-        d.text((x + 22, y + 3), sig, font=font("sig", 50), fill=INK + (235,), anchor="ls")
-        tw_ = font("sig", 50).getlength(sig)
-        d.arc([x - 30, y - 38, x + 40 + tw_ * 0.35, y + 14], 110, 330, fill=INK + (200,), width=2)
 
     nframes = int(math.ceil(end * FPS))
     proc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
@@ -312,11 +315,14 @@ def main():
                 kick = math.exp(-(T - past[-1]) / 0.12)
         if style == "burgundy":
             # background colour: flips every card; before the first card it is cream (star wipe)
-            on_burg = (ci % 2 == 0) if ci >= 0 else False
+            flips = ci
+            if flip_beats and ci >= 0 and cards[ci][0] == "p":
+                flips += sum(1 for bt in beats if starts[ci] + 0.05 < bt <= T) // flip_beats
+            on_burg = (flips % 2 == 0) if ci >= 0 else False
             fg = CREAM if on_burg else BURG
             bgc = BURG if on_burg else CREAM
             bg = Image.new("RGBA", (W, H), bgc + (255,))
-            if T < 1.0:  # star wipe: burgundy star spins up from the centre and swallows the frame
+            if star_wipe and T < 1.0:  # star wipe: burgundy star spins up from the centre and swallows the frame
                 p = T / 1.0
                 r = 8 + (2600 - 8) * (p ** 2.6)
                 ImageDraw.Draw(bg).polygon(star_pts(W / 2, H / 2, r, rot=p * 1.9), fill=BURG + (255,))
@@ -347,8 +353,8 @@ def main():
                       alpha=min(1, p_in * 1.6) * (1 - out_p), blur=blur)
             elif kind == "p":
                 if style == "burgundy":
-                    base = 240 if pfont == "serif" else 185
-                    maxw = W * (0.6 if pfont == "serif" else 0.7)
+                    base = getattr(mod, "PHRASE_SIZE", 240 if pfont == "serif" else 185)
+                    maxw = W * getattr(mod, "PHRASE_WIDTH", 0.6 if pfont == "serif" else 0.7)
                     size, lines, widths, lh, sp = fit(words, pfont, base, maxw, H * 0.6, "c")
                     f = font(pfont, size)
                     asc = f.getmetrics()[0]
@@ -384,6 +390,13 @@ def main():
                                       smear=out_p * 26)
                             x += f.getlength(w) + sp
                     zoom = 1 + 0.025 * prog
+            elif kind == "n":  # instrumental break: three notes bobbing on the beat
+                a = ease(local / 0.25) * (1 - out_p)
+                fn = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 70)
+                d = ImageDraw.Draw(layer)
+                for i in range(3):
+                    bob = 10 * math.sin((T * 4.0 + i * 0.9))
+                    d.text((W / 2 + (i - 1) * 64, H * 0.45 + bob), "\u266a", font=fn, fill=fg + (int(235 * a),), anchor="mm")
             elif kind == "f":  # follow card
                 a = ease(local / 0.35)
                 d = ImageDraw.Draw(layer)
@@ -392,16 +405,10 @@ def main():
                     paste(layer, "follow for more", pfont, ft.size, fg, W / 2 - ft.getlength("follow for more") / 2,
                           H * 0.36, alpha=a, blur=(1 - a) * 8)
                     a2 = ease((local - 0.45) / 0.35)
-                    if a2 > 0:
-                        fu = font("ui", 50)
-                        tw_ = fu.getlength(handle)
-                        bw, bh = tw_ + 170, 100
-                        bx, by = W / 2 - bw / 2, H * 0.58
-                        d.rounded_rectangle([bx, by, bx + bw, by + bh], radius=42, outline=fg + (int(255 * a2),), width=4)
-                        d.ellipse([bx + 34, by + 34, bx + 62, by + 62], outline=fg + (int(255 * a2),), width=4)
-                        d.line([bx + 58, by + 58, bx + 70, by + 70], fill=fg + (int(255 * a2),), width=4)
-                        d.text((bx + 92, by + bh / 2), handle, font=fu, fill=fg + (int(255 * a2),), anchor="lm")
-                        d.polygon(star_pts(bx + bw - 44, by + bh / 2, 16, 0), fill=fg + (int(255 * a2),))
+                    if a2 > 0:  # the signature logo, big, under the line
+                        lg = logo(fg, 760)
+                        lg = lg.copy(); lg.putalpha(lg.getchannel("A").point(lambda v, q=a2: int(v * q)))
+                        layer.alpha_composite(lg, (int(W / 2 - lg.width / 2), int(H * 0.56)))
                     zoom = 1 + 0.02 * clamp(local / 3)
                 else:
                     fsz = 140
@@ -409,6 +416,10 @@ def main():
                         ai = ease((local - i * 0.35) / 0.25)
                         paste(layer, w, "grotesk", fsz, fg, W * 0.37, H * 0.43 - fsz + i * fsz * 1.02,
                               alpha=ai, blur=(1 - ai) * 9)
+                    a2 = ease((local - 0.8) / 0.35)
+                    if a2 > 0:
+                        lg = logo(fg, 620).copy(); lg.putalpha(lg.getchannel("A").point(lambda v, q=a2: int(v * q)))
+                        layer.alpha_composite(lg, (int(W * 0.37), int(H * 0.6)))
         # beat pulse (gentle) + harder hits right after the drop
         if beats:
             big = drop > 0 and 0 <= T - drop < 5.0
@@ -419,15 +430,10 @@ def main():
                                     Image.BILINEAR)
         frame = bg
         frame.alpha_composite(layer)
-        if style == "burgundy":
-            sm = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-            draw_star_mark(ImageDraw.Draw(sm), on_burg)
-            wm_burg(sm, on_burg)
-            frame.alpha_composite(sm)
-        else:
-            sm = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-            wm_mono(sm)
-            frame.alpha_composite(sm)
+        # the only watermark: the lanzowavvvv_ signature, bottom centre, in the text colour
+        if not (ci >= 0 and cards[ci][0] == "f"):
+            lg = logo(fg, LOGO_W)
+            frame.alpha_composite(lg, (int(W / 2 - lg.width / 2), int(H - 34 - lg.height)))
         arr = np.asarray(frame.convert("RGB"), dtype=np.float32)
         flash = 0.0
         if drop > 0 and T >= drop:
