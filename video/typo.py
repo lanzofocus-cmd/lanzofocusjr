@@ -357,11 +357,6 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
     intro_dur = getattr(mod, "INTRO_DUR", 1.5)
     if intro_name:
         star_wipe = False
-    import random as _r
-    rain_rng = _r.Random(11)
-    rain = [(rain_rng.uniform(0, W), rain_rng.uniform(0, H), rain_rng.uniform(1300, 2600), rain_rng.uniform(60, 240),
-             rain_rng.randint(45, 110), rain_rng.choice([1, 2, 2, 3])) for _ in range(getattr(mod, "RAIN_DROPS", 70))] \
-        if getattr(mod, "RAIN", False) else []
     nframes = int(math.ceil(end * FPS))
     proc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
                              "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "18",
@@ -518,14 +513,6 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
         frame.alpha_composite(layer)
         if in_intro:
             frame, fg = intros.frame(intro_name, T, intro_dur, mod, font, beats)
-        if rain:  # thin streaks falling through everything, plus the odd one-frame scratch
-            dr = ImageDraw.Draw(frame)
-            for (rx, ry, sp_, ln_, al, wd) in rain:
-                yy_ = (ry + sp_ * T) % (H + ln_) - ln_
-                dr.line([(rx, yy_), (rx - ln_ * 0.04, yy_ + ln_)], fill=fg + (al,), width=wd)
-            for _ in range(rain_rng.choice([0, 0, 1, 2])):
-                sx_ = rain_rng.uniform(0, W)
-                dr.line([(sx_, 0), (sx_ + rain_rng.uniform(-8, 8), H)], fill=fg + (rain_rng.randint(40, 90),), width=1)
         # the only watermark: the lanzowavvvv_ signature, bottom centre, in the text colour
         if not (ci >= 0 and cards[ci][0] == "f"):
             lg = logo(fg, LOGO_W)

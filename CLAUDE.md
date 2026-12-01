@@ -79,12 +79,13 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   across the text, per-frame exposure flicker, one-frame flashes on beats (every 4th beat a one-frame colour swap),
   background flips on every word, near-instant word pops. Format 16:9 1920x1080.
 
-- Intros (`intros.py`, `INTRO = "sparkle" | "scribble"`): ONLY the 4-point sparkle (purple reference) and the
-  biting skull (skull reference: scratchy glowing skull grows, jaw drops open into a U of teeth, camera dives into the
-  mouth) - the user disliked the others, which were removed. No beat flashes during the intro. The intro runs until the
-  first lyric; `PREROLL = (a, b)` plays song[a:b] (an instrumental bit) before the clip to give it room.
+- Intros (`intros.py`, `INTRO = "sparkle" | "scribble"`): ONLY these two (the user disliked the others).
+  `scribble` = the skull from the user's reference video itself (`video/assets/intro_skull_src.mp4`, 41 frames,
+  TikTok watermark cropped off), recoloured black->burgundy, white->cream; the user wanted it 1:1, not re-drawn.
+  `sparkle` = 4-point sparkle wipe. The intro runs until the first lyric (extra time = dark lead-in before the skull);
+  `PREROLL = (a, b)` plays song[a:b] (an instrumental bit) before the clip to give it room. No beat flashes in intros.
 - Extra styling: `#` at the start of a line = phrases on a full-width highlight bar; `_word_` = highlighted word (box in
-  the text colour, word cut out); punch words glow; `RAIN = True` = thin rain streaks + one-frame scratches.
+  the text colour, word cut out); punch words glow. NO rain (user disliked it, removed).
 
 ## Kinetic-typography look (`typo.py`, shared by song edits and the `t1_*` test edits)
 - **Always the brand colours Deep Burgundy `#4B0D0D` and Warm Cream `#F5DCAB`**: background flips between them,
