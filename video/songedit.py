@@ -164,6 +164,16 @@ def main():
             setattr(mod, k, v)
     song = os.path.join(proj, mod.SONG)
     start, end = getattr(mod, "CLIP", (0.0, None))
+    pre, clip0 = 0.0, start
+    if getattr(mod, "PREROLL", None):  # a bit of the song's instrumental played before the clip, for the intro
+        a, b = mod.PREROLL
+        pre = b - a
+        comb = os.path.join(proj, "_audio.wav")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(a), "-t", str(pre), "-i", song, "-ss", str(start)] +
+                       (["-t", str(end - start)] if end else []) + ["-i", song, "-filter_complex",
+                       "[0:a]afade=t=out:st=%.2f:d=0.08[a0];[1:a]afade=t=in:d=0.03[a1];[a0][a1]concat=n=2:v=0:a=1" % (pre - 0.08),
+                       comb], check=True)
+        song, start, end = comb, 0.0, None
     y = load(song, start, end)
     length = len(y) / SR
     env = onset_env(y, 180, 3500, harmonic=True)
@@ -183,7 +193,7 @@ def main():
         ts = None
         m = re.match(r"\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)", raw)
         if m:
-            ts = int(m.group(1)) * 60 + float(m.group(2)) - start
+            ts = int(m.group(1)) * 60 + float(m.group(2)) - clip0 + pre
             raw = m.group(3)
         if raw.startswith("!"):
             raw = " ".join(f"*{w.upper()}*" for w in raw[1:].split())
@@ -246,7 +256,7 @@ def main():
     out_cards = []
     for c, nxt in zip(cards, cards[1:] + [None]):
         out_cards.append(c)
-        if c[0] in "px" and nxt is not None and nxt[3] - c[2][-1] > 2.6:
+        if c[0] in "pxb" and nxt is not None and nxt[3] - c[2][-1] > 2.6:
             t = c[2][-1] + 1.0
             out_cards.append(("n", [], [t], t))
     cards = out_cards
@@ -257,6 +267,8 @@ def main():
             cards.append(("f", [], [ft], ft))
     json.dump({"bpm": bpm, "cards": cards}, open(os.path.join(proj, "cards.json"), "w"), indent=0)
 
+    if getattr(mod, "INTRO", None) and not hasattr(mod, "INTRO_DUR"):  # intro runs right up to the first lyric
+        mod.INTRO_DUR = max(0.8, min(c[3] for c in cards))
     if os.environ.get("DRY"):  # timings only (cards.json), no render
         return
     os.makedirs(os.path.join(HERE, "output"), exist_ok=True)

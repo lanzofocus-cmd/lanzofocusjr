@@ -79,6 +79,12 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   across the text, per-frame exposure flicker, one-frame flashes on beats (every 4th beat a one-frame colour swap),
   background flips on every word, near-instant word pops. Format 16:9 1920x1080.
 
+- Intros (`intros.py`, `INTRO = "sparkle" | "scribble"`): ONLY the 4-point sparkle (purple reference) and the
+  re-scribbling skull (skull reference) - the user disliked the others, which were removed. The intro runs until the
+  first lyric; `PREROLL = (a, b)` plays song[a:b] (an instrumental bit) before the clip to give it room.
+- Extra styling: `#` at the start of a line = phrases on a full-width highlight bar; `_word_` = highlighted word (box in
+  the text colour, word cut out); punch words glow; `RAIN = True` = thin rain streaks + one-frame scratches.
+
 ## Kinetic-typography look (`typo.py`, shared by song edits and the `t1_*` test edits)
 - **Always the brand colours Deep Burgundy `#4B0D0D` and Warm Cream `#F5DCAB`**: background flips between them,
   text is the other colour. STYLE "burgundy" (FONT "sans" Archivo | "serif" Fraunces, punch words Anton) or "mono"

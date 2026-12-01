@@ -18,6 +18,7 @@ Usage (called by build.sh when scenes.py sets STYLE):
   python3 typo.py timings.json out_silent.mp4 scenes.py [beats.json] [cuts.json]
 """
 import importlib.util, json, math, os, re, subprocess, sys
+import intros
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
@@ -34,6 +35,9 @@ INK = (22, 22, 22)
 def parse(line):
     """'a b / *BIG* c' -> [(kind, [words])...] with kind 'p' (phrase) or 'x' (punch)."""
     cards = []
+    bar = line.lstrip().startswith("#")  # "#" line: phrases sit on a full-width highlight bar
+    if bar:
+        line = line.lstrip()[1:]
     for chunk in line.split("/"):
         cur = []
         for tok in chunk.split():
@@ -48,7 +52,7 @@ def parse(line):
                 cur.append(tok)
         if cur:
             cards.append(("p", cur))
-    return cards
+    return [("b" if bar and k == "p" else k, ws) for k, ws in cards]
 
 
 def spoken(line):
@@ -329,7 +333,7 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
     pfont = getattr(mod, "FONT", "serif") if style == "burgundy" else "grotesk"
     starts = [c[3] for c in cards]
     import bisect
-    all_wt = sorted(t for c in cards if c[0] in "px" for t in c[2])
+    all_wt = sorted(t for c in cards if c[0] in "pxb" for t in c[2])
     # background flips on a word only if the last flip was at least MIN_FLIP s ago, so fast runs of words
     # change colour every 2-3 words instead of on every one
     min_flip = getattr(mod, "MIN_FLIP", 0.42)
@@ -349,6 +353,15 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
 
     fx = getattr(mod, "EFFECTS", fast)  # wavy text, metallic shine, flicker, beat flashes (song edits)
     fx_rng = np.random.default_rng(3)
+    intro_name = getattr(mod, "INTRO", None)
+    intro_dur = getattr(mod, "INTRO_DUR", 1.5)
+    if intro_name:
+        star_wipe = False
+    import random as _r
+    rain_rng = _r.Random(11)
+    rain = [(rain_rng.uniform(0, W), rain_rng.uniform(0, H), rain_rng.uniform(1300, 2600), rain_rng.uniform(60, 240),
+             rain_rng.randint(45, 110), rain_rng.choice([1, 2, 2, 3])) for _ in range(getattr(mod, "RAIN_DROPS", 70))] \
+        if getattr(mod, "RAIN", False) else []
     nframes = int(math.ceil(end * FPS))
     proc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
                              "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "18",
@@ -364,6 +377,9 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
             past = [b for b in beats if b <= T]
             if past:
                 kick = math.exp(-(T - past[-1]) / 0.12)
+        in_intro = intro_name and T < intro_dur
+        if in_intro:
+            ci = -1
         if style == "burgundy":
             # background colour: flips every card; before the first card it is cream (star wipe)
             flips = bisect.bisect_right(flip_t, T + 0.035) if flip_words else ci
@@ -400,9 +416,17 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
                 sc = (1.12 - 0.12 * p_in) if fast else (1.22 - 0.22 * p_in)
                 zoom = sc * (1 + 0.035 * prog)
                 blur = (1 - p_in) * 10 + out_p * 12
+                if fx:  # soft glow behind the big words
+                    paste(layer, word, "punch", size, fg, W / 2 - (l + r) / 2, H * 0.47 - (t_ + b) / 2,
+                          alpha=0.45 * min(1, p_in * 1.6) * (1 - out_p), blur=26)
                 paste(layer, word, "punch", size, fg, W / 2 - (l + r) / 2, H * 0.47 - (t_ + b) / 2,
                       alpha=min(1, p_in * 1.6) * (1 - out_p), blur=blur)
-            elif kind == "p":
+            elif kind in "pb":
+                hl = [w.startswith("_") and w.rstrip(",.!?").endswith("_") and len(w) > 2 for w in words]
+                words = [w.replace("_", "") if h else w for w, h in zip(words, hl)]
+                tcol = fg
+                if style == "burgundy" and kind == "b":  # highlight bar wipes in behind the phrase
+                    tcol = bgc
                 if style == "burgundy":
                     base = getattr(mod, "PHRASE_SIZE", 240 if pfont == "serif" else 185)
                     maxw = W * getattr(mod, "PHRASE_WIDTH", 0.6 if pfont == "serif" else 0.7)
@@ -410,6 +434,10 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
                     f = font(pfont, size)
                     asc = f.getmetrics()[0]
                     y0 = H * 0.45 - lh * len(lines) / 2
+                    if kind == "b":
+                        bw = W * ease(local / 0.14)
+                        ImageDraw.Draw(layer).rectangle([0, y0 - size * 0.35, bw, y0 + lh * len(lines) + size * 0.25],
+                                                        fill=fg + (int(255 * (1 - out_p)),))
                     k = 0
                     for li, (ln, lw) in enumerate(zip(lines, widths)):
                         x = W / 2 - lw / 2
@@ -418,7 +446,12 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
                             a = clamp((T - wt) / ramp_p)
                             if a > 0:
                                 sheen = 0.0 if fast else clamp(1 - (T - wt) / 0.55)
-                                c = mix(fg, (255, 250, 240), 0.55 * sheen)
+                                c = mix(tcol, (255, 250, 240), 0.55 * sheen)
+                                if hl[k - 1]:  # highlighted word: box in the text colour, word cut out of it
+                                    yb = y0 + li * lh
+                                    ImageDraw.Draw(layer).rectangle([x - size * 0.12, yb - size * 0.05, x + f.getlength(w) + size * 0.12, yb + lh * 0.98],
+                                                                    fill=tcol + (int(255 * ease(a) * (1 - out_p)),))
+                                    c = fg if tcol == bgc else bgc
                                 paste(layer, w, pfont, size, c, x, y0 + li * lh + (lh - asc) * 0.5 - size * 0.08 + (1 - ease(a)) * 10,
                                       alpha=ease(a) * (1 - out_p), blur=(1 - a) * 7 + out_p * 8)
                             x += f.getlength(w) + sp
@@ -483,6 +516,16 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
             layer = text_fx(layer, T, kick)
         frame = bg
         frame.alpha_composite(layer)
+        if in_intro:
+            frame, fg = intros.frame(intro_name, T, intro_dur, mod, font, beats)
+        if rain:  # thin streaks falling through everything, plus the odd one-frame scratch
+            dr = ImageDraw.Draw(frame)
+            for (rx, ry, sp_, ln_, al, wd) in rain:
+                yy_ = (ry + sp_ * T) % (H + ln_) - ln_
+                dr.line([(rx, yy_), (rx - ln_ * 0.04, yy_ + ln_)], fill=fg + (al,), width=wd)
+            for _ in range(rain_rng.choice([0, 0, 1, 2])):
+                sx_ = rain_rng.uniform(0, W)
+                dr.line([(sx_, 0), (sx_ + rain_rng.uniform(-8, 8), H)], fill=fg + (rain_rng.randint(40, 90),), width=1)
         # the only watermark: the lanzowavvvv_ signature, bottom centre, in the text colour
         if not (ci >= 0 and cards[ci][0] == "f"):
             lg = logo(fg, LOGO_W)
