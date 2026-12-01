@@ -79,8 +79,14 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   is in `video/tbfilm.py`; `projects/tb03_last_slice/film.py` is the cleanest template for a new episode.
   Music alternates like LanzoFocus (odd episode = two faced, even = VYZEE), drop on the twist.
   Needs `pip install pycairo` and the fonts in `video/assets/fonts/` copied to `~/.fonts` (then `fc-cache -f`).
-- 3D episodes (e.g. `video/projects/tb04_intro3d/`): real 3D with Blender as a Python module (`pip install bpy`,
-  Cycles CPU; EEVEE has no GPU/EGL here). `video/bros3d.py` builds the trio as glossy toy figures (rigged with
-  empties, expressions, blink, walk cycles); the episode's `scene.py` builds the set, animates, sets cameras and
-  renders frames (`--pct 50 --samples 20` ≈ 10 s/frame, ~1 h for 12 s); `film.py` upscales them and adds
-  captions, freeze-frame, name tags, logo and the sound mix.
+- **Visual style (strict, from the user): HYBRID 2D characters in 3D worlds.** Rex, Theo and Jax stay simple flat
+  2D cartoons (the `talebros.py` look: outlines, simple faces, 2D posing/expressions) and are never turned into 3D
+  or realistic characters; the environments are always fully 3D (rooms, buildings, props, lighting, shadows, AO,
+  cinematic camera moves), never flat 2D backgrounds. Template: `video/projects/tb04b_intro_hybrid/`:
+  `chars2d.py` animates the 2D bros (`state(who, t)` = floor position + pose); `scene.py` builds the 3D set in
+  Blender (`pip install bpy`, Cycles CPU, no EEVEE here) and stands each bro on a camera-facing card whose
+  shader is a holdout for camera rays but the sprite for shadow/reflection rays, so the flat bros cast real
+  shadows, reflect in the floor and get covered by props in front of them; it writes RGBA frames + card corners
+  (`--pct 50 --samples 20` ≈ 9 s/frame, ~1 h for 12 s). `film.py` draws the crisp vector bros through the holes,
+  then captions, freeze-frame, name tags, logo and the mix. (`tb04_intro3d/` + `bros3d.py` = old all-3D attempt,
+  rejected by the user: do not use 3D characters.)
