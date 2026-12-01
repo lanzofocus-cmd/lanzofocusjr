@@ -271,6 +271,11 @@ def main():
     for ri, (pins, has_pin) in enumerate(row_pins):
         ks = [k for k, (r, _) in enumerate(words_all) if r == ri]
         it = iter(pins)
+        if rows[ri][1] == "~":
+            continue
+        if len(ks) != len(has_pin) or sum(has_pin) != len(pins):  # never let pins slide onto the wrong words
+            raise SystemExit(f"pin mismatch in lyric line {ri + 1}: {len(ks)} words, {len(has_pin)} tokens, "
+                             f"{sum(has_pin)} pinned tokens, {len(pins)} times")
         for k, hp in zip(ks, has_pin):
             if hp:
                 flat_t[k] = next(it); pinned.add(k)
@@ -335,6 +340,11 @@ def main():
                 break
     if getattr(mod, "INTRO", None) and not hasattr(mod, "INTRO_DUR"):  # intro runs right up to the first lyric
         mod.INTRO_DUR = max(0.8, min(c[3] for c in cards))
+    # final check: every pinned word is shown exactly at its pin (cards are what gets rendered)
+    shown = [t for c in sorted(cards, key=lambda c: c[3]) if c[0] in "pxb" for t in c[2]]
+    for k in pinned:
+        if not any(abs(t - flat_t[k]) < 1e-6 for t in shown):
+            raise SystemExit(f"pinned word {words_all[k][1]!r} is not shown at its pinned time")
     if os.environ.get("DRY"):  # timings only (cards.json), no render
         return
     os.makedirs(os.path.join(HERE, "output"), exist_ok=True)

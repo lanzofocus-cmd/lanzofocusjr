@@ -101,6 +101,11 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
 - Word timing: `vocal_env` (REPET-SIM: subtract the repeating backing track) gives vocals-only onsets for clips < 75 s.
   For exact timing, look at its onset peaks per line and pin words with `{t}`: sung words sit on an 8th-note grid and
   lines with the same melody share the same rhythm (done for Rocketeer, e03).
+- **Timing QA before sending (user asked: never repeat timing mistakes):** isolate the vocals (REPET-SIM mask + inverse
+  STFT) and pitch-track them (voiced = steady f0): sung phrases are the voiced stretches, gaps are the silences between.
+  Place "♪♪♪" (`[m:ss] ~`) only in real gaps and only as long as the gap. songedit.py refuses to run if pins don't
+  match their words or a pinned word isn't shown at its time. Always print the final card times (`DRY=1`) and compare
+  them with the vocal track before rendering; then check frames of the render around every changed line.
 - Spotify screen recordings: lines already sung are white, upcoming black; the view scrolls once per line, so scroll
   events (row-profile shift between frames) give the line start times in lyric order.
 - **No word highlights / highlight bars** (user disliked them): don't use `_word_` or `#` lines.
