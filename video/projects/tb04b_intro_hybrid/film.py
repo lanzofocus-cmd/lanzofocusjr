@@ -40,8 +40,38 @@ LABELS = {"rex": ("REX", "THE LEADER", "#d8322a"), "theo": ("THEO", "THE BRAIN",
           "jax": ("JAX", "THE PROBLEM", "#f6bb22")}
 
 
+def card_quad(pts):
+    """Screen pixels of the card's bottom-left, bottom-right, top-right, top-left corners. The json holds three
+    projected corners (u, v, depth); the fourth follows from the card being a rectangle in 3D."""
+    (u0, v0, z0), (u1, v1, z1), (u2, v2, z2) = pts
+    # card bottom edge is at CARD_B below the feet: corners in the json are at the feet line (y=0) and top (CARD_T)
+    z3 = z1 + z2 - z0
+    u3 = 0.5 + ((u1 - .5) * z1 + (u2 - .5) * z2 - (u0 - .5) * z0) / z3
+    v3 = 0.5 + ((v1 - .5) * z1 + (v2 - .5) * z2 - (v0 - .5) * z0) / z3
+    feet = [(u0, v0, z0), (u1, v1, z1)]
+    top = [(u3, v3, z3), (u2, v2, z2)]
+    # extend from the feet line down to the card bottom (CARD_B) along each vertical edge, in 3D
+    k = C.CARD_B / -C.CARD_T
+    out = []
+    for (uf, vf, zf), (ut, vt, zt) in zip(feet, [top[1], top[0]]):
+        zb = zf + (zf - zt) * k
+        ub = 0.5 + ((uf - .5) * zf + ((uf - .5) * zf - (ut - .5) * zt) * k) / zb
+        vb = 0.5 + ((vf - .5) * zf + ((vf - .5) * zf - (vt - .5) * zt) * k) / zb
+        out.append((ub * W, vb * H))
+    return [out[0], out[1], (u3 * W, v3 * H), (u2 * W, v2 * H)]
+
+
+def persp_coeffs(dst, src):
+    """PIL PERSPECTIVE coefficients mapping output (dst quad) pixels back to sprite (src) pixels."""
+    A, bv = [], []
+    for (x, y), (u, v) in zip(dst, src):
+        A.append([x, y, 1, 0, 0, 0, -u * x, -u * y]); bv.append(u)
+        A.append([0, 0, 0, x, y, 1, -v * x, -v * y]); bv.append(v)
+    return np.linalg.solve(np.array(A, float), np.array(bv, float)).tolist()
+
+
 def card_matrix(pts):
-    """cairo matrix: card units (feet at 0,0) -> screen pixels, from the projected card corners."""
+    """cairo matrix: card units (feet at 0,0) -> screen pixels (approximate, used for the label anchors)."""
     (x0, y0, _), (x1, y1, _), (x2, y2, _) = [(p[0] * W, p[1] * H, p[2]) for p in pts]
     wc = C.CARD_R - C.CARD_L
     xx, yx = (x1 - x0) / wc, (y1 - y0) / wc
@@ -64,17 +94,20 @@ def composite(i, t, freeze=0.0):
     a3 = np.asarray(im, dtype=np.float32) / 255.0
     hole = Image.fromarray(((1 - a3[:, :, 3]) * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5))
     vis = np.asarray(hole, dtype=np.float32)[:, :, None] / 255.0
-    layer = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
-    c = cairo.Context(layer)
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     for who in sorted(proj, key=lambda w: -proj[w][0][2]):  # far to near
-        if proj[who][0][2] <= 0:
+        if min(p[2] for p in proj[who]) <= 0.05:
             continue
-        c.save()
-        c.set_matrix(card_matrix(proj[who]))
-        C.draw(c, who, t)
-        c.restore()
-    layer.flush()
-    ch = np.ndarray((H, W, 4), np.uint8, layer.get_data()).astype(np.float32)[:, :, [2, 1, 0, 3]] / 255.0
+        quad = card_quad(proj[who])
+        span = max(math.dist(quad[0], quad[1]) / (C.CARD_R - C.CARD_L), math.dist(quad[0], quad[3]) / (C.CARD_B - C.CARD_T))
+        scale = min(4.0, max(0.3, span * 1.15))
+        spr = C.sprite(who, t, scale)
+        sw, sh = spr.size
+        # sprite corners: bottom-left, bottom-right, top-right, top-left (card bottom = CARD_B)
+        src = [(0, sh), (sw, sh), (sw, 0), (0, 0)]
+        layer.alpha_composite(spr.transform((W, H), Image.PERSPECTIVE, persp_coeffs(quad, src), Image.BICUBIC))
+    ch = np.asarray(layer, dtype=np.float32) / 255.0
+    ch[:, :, :3] *= ch[:, :, 3:4]
     rgb3 = a3[:, :, :3] * a3[:, :, 3:4]
     ca = ch[:, :, 3:4] * vis
     out = rgb3 * (1 - ca) + ch[:, :, :3] * vis
