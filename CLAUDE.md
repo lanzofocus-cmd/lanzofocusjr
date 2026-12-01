@@ -74,7 +74,8 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   Whisper word timing is used automatically if `tts/whisper/` holds the faster-whisper `small.en` model (needs
   huggingface.co, allowed in the environment; the download itself must be approved by the user).
 - Writes `cards.json` (every card and word time) so timings can be checked/edited.
-- Effects (song edits, `EFFECTS = False` to turn off): wavy wobbling letters, gold gradient + white glint sweeping
+- Effects (song edits, `EFFECTS = False` to turn off): NO grain/static (user dislikes it), a clear but slow wave
+  travelling along the text (like the reference), gold gradient + white glint sweeping
   across the text, per-frame exposure flicker, one-frame flashes on beats (every 4th beat a one-frame colour swap),
   background flips on every word, near-instant word pops. Format 16:9 1920x1080.
 

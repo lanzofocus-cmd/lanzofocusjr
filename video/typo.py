@@ -186,10 +186,10 @@ def text_fx(layer, T, kick):
     ys = np.arange(y0, y1)
     # wobbly letter edges: small fast ripples both ways (no shear), a little stronger on each beat, plus a sway
     xs = np.arange(x0, x1)
-    a1 = 0.53 + 0.6 * kick
-    sway = 1.1 * math.sin(T * 2.0)
-    sx = a1 * np.sin(ys / 11.0 + T * 8.0) + sway
-    sy = 0.6 * a1 * np.sin(xs / 13.0 - T * 7.0)
+    a1 = 1.0 + 0.4 * kick
+    sway = 0.0
+    sx = 1.6 * a1 * np.sin(ys / 26.0 + T * 2.2) + sway
+    sy = 4.5 * a1 * np.sin(xs / 70.0 - T * 2.6)  # clear, slow wave travelling along the text
     ix = np.clip(np.round(np.arange(w)[None, :] - sx[:, None]).astype(int), 0, w - 1)
     iy = np.clip(np.round(np.arange(h)[:, None] - sy[None, :]).astype(int), 0, h - 1)
     L = L[iy, ix]
@@ -495,7 +495,7 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
             arr = arr + (255 - arr) * flash * (0.5 if style == "burgundy" else 0.2)
         if fx and style == "burgundy":
             # exposure flicker every frame + one-frame flashes on the beat you can barely see
-            arr = arr * (1 - 0.09 * fx_rng.random())
+            arr = arr * (1 - 0.04 * fx_rng.random())
             hit = [k for k, bt in enumerate(beats) if 0 <= T - bt < 1 / FPS]
             if hit:
                 if hit[0] % 4 == 3:  # every 4th beat: one frame with the colours swapped
@@ -503,7 +503,7 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
                 else:
                     arr = arr + (255 - arr) * 0.2
         g = grains[fi % len(grains)]
-        arr = arr * (vign if style == "burgundy" else 0.82 + 0.18 * vign) + g * (7.0 if style == "burgundy" else 4.0)
+        arr = arr * (vign if style == "burgundy" else 0.82 + 0.18 * vign) + (0 if fx else g * (7.0 if style == "burgundy" else 4.0))  # no grain/static in song edits
         proc.stdin.write(np.clip(arr, 0, 255).astype(np.uint8).tobytes())
         if fi % 150 == 0:
             print(f"frame {fi}/{nframes}", flush=True)
