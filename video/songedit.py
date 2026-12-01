@@ -267,6 +267,24 @@ def main():
             cards.append(("f", [], [ft], ft))
     json.dump({"bpm": bpm, "cards": cards}, open(os.path.join(proj, "cards.json"), "w"), indent=0)
 
+    sk_line = getattr(mod, "SKULL", None)
+    if isinstance(sk_line, int):  # SKULL = n: the skull eats the words right after lyric line n (1-based)
+        lines_ = sorted({ri for ri, _ in words_all})
+        ri = lines_[sk_line - 1]
+        last = max(flat_t[k] for k, (r, _) in enumerate(words_all) if r == ri)
+        nxt = min([flat_t[k] for k, (r, _) in enumerate(words_all) if r > ri], default=length - 0.5)
+        end = nxt - 0.02
+        mod.SKULL_WINDOW = (max(last + 0.35, end - 41 / 30), end)
+        print("skull window", [round(float(x), 2) for x in mod.SKULL_WINDOW])
+    if sk_line == "break":  # skull eats the words in the first real break in the singing
+        seq = sorted([c for c in cards if c[0] in "pxb"], key=lambda c: c[3])
+        for a_, b_ in zip(seq, seq[1:]):
+            free = a_[2][-1] + 0.45
+            if b_[3] - free >= 0.9:
+                end = b_[3] - 0.02
+                mod.SKULL_WINDOW = (max(free, end - 41 / 30), end)
+                print("skull window", [round(x, 2) for x in mod.SKULL_WINDOW])
+                break
     if getattr(mod, "INTRO", None) and not hasattr(mod, "INTRO_DUR"):  # intro runs right up to the first lyric
         mod.INTRO_DUR = max(0.8, min(c[3] for c in cards))
     if os.environ.get("DRY"):  # timings only (cards.json), no render

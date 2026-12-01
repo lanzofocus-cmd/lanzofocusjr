@@ -69,6 +69,29 @@ def skull_clip(T, d):
     return Image.fromarray(rgb.astype(np.uint8), "RGB").convert("RGBA")
 
 
+def _load_clip():
+    if not _CLIP:
+        import subprocess
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-i", SKULL_SRC, "-f", "rawvideo", "-pix_fmt", "gray", "-"],
+                             capture_output=True, check=True).stdout
+        _CLIP.extend(np.frombuffer(raw, np.uint8).reshape(-1, H, W))
+    return _CLIP
+
+
+def skull_phase(t, d):
+    """Frame index of the skull clip at time t of a window d long (sped up if the window is shorter than the clip,
+    otherwise it ends exactly at the window's end)."""
+    n = len(_load_clip())
+    dur = n / 30
+    tt = t - max(0.0, d - dur) if d >= dur else t * dur / d
+    return int(min(n - 1, max(0, tt * 30))), tt / dur
+
+
+def skull_value(i):
+    """0..1 stroke brightness of clip frame i (0 = background), for overlaying the skull on a frame."""
+    return np.clip((_load_clip()[i].astype(np.float32) - 30) / 215, 0, 1)[..., None]
+
+
 # ------------------------------------------------------------------ intros
 def frame(name, T, d, mod, font_fn, beats):
     """Full RGBA frame for intro `name` at time T (0..d). Returns (image, fg colour)."""

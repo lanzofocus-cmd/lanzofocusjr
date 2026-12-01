@@ -355,6 +355,7 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
     fx_rng = np.random.default_rng(3)
     intro_name = getattr(mod, "INTRO", None)
     intro_dur = getattr(mod, "INTRO_DUR", 1.5)
+    skull_w = getattr(mod, "SKULL_WINDOW", None)  # (t0, t1): the skull eats the words in a singing break
     if intro_name:
         star_wipe = False
     nframes = int(math.ceil(end * FPS))
@@ -373,6 +374,8 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
             if past:
                 kick = math.exp(-(T - past[-1]) / 0.12)
         in_intro = intro_name and T < intro_dur
+        in_skull = bool(skull_w) and skull_w[0] <= T < skull_w[1]
+        sk = intros.skull_phase(T - skull_w[0], skull_w[1] - skull_w[0]) if in_skull else None
         if in_intro:
             ci = -1
         if style == "burgundy":
@@ -383,6 +386,8 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
             on_burg = (flips % 2 == 0) if ci >= 0 else False
             fg = CREAM if on_burg else BURG
             bgc = BURG if on_burg else CREAM
+            if in_skull:  # the skull lives on burgundy: the words turn cream so it can swallow them
+                on_burg, fg, bgc = True, CREAM, BURG
             bg = Image.new("RGBA", (W, H), bgc + (255,))
             if star_wipe and T < 1.0:  # star wipe: burgundy star spins up from the centre and swallows the frame
                 p = T / 1.0
@@ -503,6 +508,12 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
         if beats:
             big = drop > 0 and 0 <= T - drop < 5.0
             zoom *= 1 + (0.02 if big else 0.007) * kick
+        if in_skull:  # the words get pulled into the mouth with the skull's dive, and are gone when it closes
+            idx, frac = sk
+            pull = ease(max(0.0, (idx - 26) / 10))
+            zoom *= 1 + 4.0 * pull
+            if pull > 0:
+                layer.putalpha(layer.getchannel("A").point(lambda v, q=pull: int(v * (1 - q))))
         if abs(zoom - 1) > 0.0005:
             inv = 1 / zoom
             layer = layer.transform((W, H), Image.AFFINE, (inv, 0, W / 2 * (1 - inv), 0, inv, H * 0.46 * (1 - inv)),
@@ -518,6 +529,12 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
             lg = logo(fg, LOGO_W)
             frame.alpha_composite(lg, (int(W / 2 - lg.width / 2), int(H - 34 - lg.height)))
         arr = np.asarray(frame.convert("RGB"), dtype=np.float32)
+        if in_skull:  # overlay the recoloured skull: its strokes in cream, its darkness covering everything at the end
+            v = intros.skull_value(sk[0])
+            dark = 1.0 if sk[0] >= 36 else 0.0
+            arr = arr * (1 - v) + np.array(CREAM, np.float32) * v
+            if dark:
+                arr = arr * 0 + np.array(BURG, np.float32)
         flash = 0.0
         if drop > 0 and T >= drop:
             flash = 0.55 * math.exp(-(T - drop) / 0.18)
@@ -526,7 +543,7 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
         if fx and style == "burgundy":
             # exposure flicker every frame + one-frame flashes on the beat you can barely see
             arr = arr * (1 - 0.04 * fx_rng.random())
-            hit = [] if in_intro else [k for k, bt in enumerate(beats) if 0 <= T - bt < 1 / FPS]
+            hit = [] if (in_intro or in_skull) else [k for k, bt in enumerate(beats) if 0 <= T - bt < 1 / FPS]
             if hit:
                 if hit[0] % 4 == 3:  # every 4th beat: one frame with the colours swapped
                     arr = (np.array(BURG, np.float32) + np.array(CREAM, np.float32)) - arr
