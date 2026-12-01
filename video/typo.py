@@ -186,8 +186,8 @@ def text_fx(layer, T, kick):
     ys = np.arange(y0, y1)
     # wobbly letter edges: small fast ripples both ways (no shear), a little stronger on each beat, plus a sway
     xs = np.arange(x0, x1)
-    a1 = 0.7 + 0.8 * kick
-    sway = 1.5 * math.sin(T * 2.0)
+    a1 = 0.53 + 0.6 * kick
+    sway = 1.1 * math.sin(T * 2.0)
     sx = a1 * np.sin(ys / 11.0 + T * 8.0) + sway
     sy = 0.6 * a1 * np.sin(xs / 13.0 - T * 7.0)
     ix = np.clip(np.round(np.arange(w)[None, :] - sx[:, None]).astype(int), 0, w - 1)
@@ -330,6 +330,13 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
     starts = [c[3] for c in cards]
     import bisect
     all_wt = sorted(t for c in cards if c[0] in "px" for t in c[2])
+    # background flips on a word only if the last flip was at least MIN_FLIP s ago, so fast runs of words
+    # change colour every 2-3 words instead of on every one
+    min_flip = getattr(mod, "MIN_FLIP", 0.42)
+    flip_t = []
+    for t in all_wt:
+        if not flip_t or t - flip_t[-1] >= min_flip:
+            flip_t.append(t)
     ramp_p, ramp_x, exit_d = (0.05, 0.06, 0.04) if fast else (0.15, 0.12, 0.13)
     star_wipe = getattr(mod, "STAR_WIPE", True) and (not cards or cards[0][3] >= 1.0)  # never over the first lyric
     # ---- precomputed backgrounds / textures
@@ -359,7 +366,7 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
                 kick = math.exp(-(T - past[-1]) / 0.12)
         if style == "burgundy":
             # background colour: flips every card; before the first card it is cream (star wipe)
-            flips = bisect.bisect_right(all_wt, T + 0.035) if flip_words else ci
+            flips = bisect.bisect_right(flip_t, T + 0.035) if flip_words else ci
             if flip_beats and not flip_words and ci >= 0 and cards[ci][0] == "p":
                 flips += sum(1 for bt in beats if starts[ci] + 0.05 < bt <= T) // flip_beats
             on_burg = (flips % 2 == 0) if ci >= 0 else False
