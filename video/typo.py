@@ -173,6 +173,42 @@ def logo(color, width):
     return _logo[k]
 
 
+def text_fx(layer, T, kick):
+    """Wavy wobble (rows shift on two sine waves, harder on beats), gold vertical gradient and a white glint
+    sweeping diagonally across the letters. Works on the text's bounding box only."""
+    bb = layer.getbbox()
+    if not bb:
+        return layer
+    pad = 24
+    x0, y0, x1, y1 = max(0, bb[0] - pad), max(0, bb[1] - pad), min(W, bb[2] + pad), min(H, bb[3] + pad)
+    L = np.asarray(layer.crop((x0, y0, x1, y1)), dtype=np.float32)
+    h, w = L.shape[:2]
+    ys = np.arange(y0, y1)
+    # wobbly letter edges: small fast ripples both ways (no shear), a little stronger on each beat, plus a sway
+    xs = np.arange(x0, x1)
+    a1 = 1.3 + 2.2 * kick
+    sway = 3.0 * math.sin(T * 2.7)
+    sx = a1 * np.sin(ys / 7.5 + T * 23.0) + sway
+    sy = 0.8 * a1 * np.sin(xs / 9.0 - T * 19.0)
+    ix = np.clip(np.round(np.arange(w)[None, :] - sx[:, None]).astype(int), 0, w - 1)
+    iy = np.clip(np.round(np.arange(h)[:, None] - sy[None, :]).astype(int), 0, h - 1)
+    L = L[iy, ix]
+    yy = ys[:, None].astype(np.float32)
+    xx = np.arange(x0, x1)[None, :].astype(np.float32)
+    rgb = L[..., :3]
+    # gradient: brighter at the top of the text block, deeper at the bottom (gold / metallic look)
+    rel = (yy - y0) / max(1.0, (y1 - y0))
+    rgb = rgb * (1.1 - 0.22 * rel)[..., None]
+    # glint: a soft white band travelling left to right every 1.4 s
+    pos = (T % 1.4) / 1.4 * (W * 1.5) - W * 0.25
+    band = np.exp(-(((xx - 0.45 * yy) - pos) / 55.0) ** 2)
+    rgb = rgb + (255 - rgb) * (0.7 * band)[..., None]
+    L[..., :3] = rgb
+    out = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    out.paste(Image.fromarray(np.clip(L, 0, 255).astype(np.uint8), "RGBA"), (x0, y0))
+    return out
+
+
 # ------------------------------------------------------------------ word timings
 def load_audio(path, sr=16000):
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"],
@@ -304,6 +340,8 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
     rr = np.sqrt(((xx - W / 2) / (W * 0.62)) ** 2 + ((yy - H / 2) / (H * 0.62)) ** 2)
     vign = np.clip(1 - 0.13 * rr ** 2.2, 0.75, 1)[..., None].astype(np.float32)
 
+    fx = getattr(mod, "EFFECTS", fast)  # wavy text, metallic shine, flicker, beat flashes (song edits)
+    fx_rng = np.random.default_rng(3)
     nframes = int(math.ceil(end * FPS))
     proc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
                              "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "18",
@@ -434,6 +472,8 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
             inv = 1 / zoom
             layer = layer.transform((W, H), Image.AFFINE, (inv, 0, W / 2 * (1 - inv), 0, inv, H * 0.46 * (1 - inv)),
                                     Image.BILINEAR)
+        if fx:
+            layer = text_fx(layer, T, kick)
         frame = bg
         frame.alpha_composite(layer)
         # the only watermark: the lanzowavvvv_ signature, bottom centre, in the text colour
@@ -446,6 +486,15 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
             flash = 0.55 * math.exp(-(T - drop) / 0.18)
         if flash > 0.01:
             arr = arr + (255 - arr) * flash * (0.5 if style == "burgundy" else 0.2)
+        if fx and style == "burgundy":
+            # exposure flicker every frame + one-frame flashes on the beat you can barely see
+            arr = arr * (1 - 0.09 * fx_rng.random())
+            hit = [k for k, bt in enumerate(beats) if 0 <= T - bt < 1 / FPS]
+            if hit:
+                if hit[0] % 4 == 3:  # every 4th beat: one frame with the colours swapped
+                    arr = (np.array(BURG, np.float32) + np.array(CREAM, np.float32)) - arr
+                else:
+                    arr = arr + (255 - arr) * 0.2
         g = grains[fi % len(grains)]
         arr = arr * (vign if style == "burgundy" else 0.82 + 0.18 * vign) + g * (7.0 if style == "burgundy" else 4.0)
         proc.stdin.write(np.clip(arr, 0, 255).astype(np.uint8).tobytes())
