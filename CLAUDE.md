@@ -86,10 +86,10 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   `PREROLL = (a, b)` plays song[a:b] (an instrumental bit) before the clip to give it room. No beat flashes in intros.
 - **Default skull use (user's choice): mid-song, not as an opener.** `SKULL = n` in edit.py: after lyric line n (the
   first real break in the singing, or right after the first line) the skull rises over the last words, its mouth opens, the words get pulled in and
-  vanish, and it cuts straight (no fade to dark) to the next lyric. Only the bright frames 3..34 are used, at
+  vanish, and it cuts straight (no fade to dark) to the next lyric. Frames 3..37 are used (through the end of the dive, the full bite), at
   1.4x speed minimum; it is sped up to fit short gaps (SKULL_GAP = 0.2 s after the last word) (`SKULL = "break"` guesses the gap; naming the line is reliable).
   Don't set INTRO when using it; one skull per edit, no sparkle version unless asked.
-- Skull playback: frames 3..34 are stretched/squeezed to fill the window exactly (never holds/pauses), neighbouring
+- Skull playback: frames 3..37 (complete animation) are stretched/squeezed to fill the window exactly (never holds/pauses), neighbouring
   frames are blended for smooth motion, and every frame is levelled to full brightness (no flicker, no fade-out).
 - `SKULL = 0` = skull intro from frame 0, biting straight into the first lyric (trim the song's quiet start with CLIP).
 - `{t}` before a word pins it to song time t (e.g. `{2.33}i {2.70}don't`); use it when the user's reference edit gives

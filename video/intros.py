@@ -78,7 +78,7 @@ def _load_clip():
     return _CLIP
 
 
-SKULL_FIRST, SKULL_LAST, SKULL_SPEED = 3, 34, 1.4
+SKULL_FIRST, SKULL_LAST, SKULL_SPEED = 3, 37, 1.4  # through the end of the dive (37 = swallowed)
 
 
 def skull_phase(t, d):
