@@ -80,7 +80,8 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   background flips on every word, near-instant word pops. Format 16:9 1920x1080.
 
 - Intros (`intros.py`, `INTRO = "sparkle" | "scribble"`): ONLY the 4-point sparkle (purple reference) and the
-  re-scribbling skull (skull reference) - the user disliked the others, which were removed. The intro runs until the
+  biting skull (skull reference: scratchy glowing skull grows, jaw drops open into a U of teeth, camera dives into the
+  mouth) - the user disliked the others, which were removed. No beat flashes during the intro. The intro runs until the
   first lyric; `PREROLL = (a, b)` plays song[a:b] (an instrumental bit) before the clip to give it room.
 - Extra styling: `#` at the start of a line = phrases on a full-width highlight bar; `_word_` = highlighted word (box in
   the text colour, word cut out); punch words glow; `RAIN = True` = thin rain streaks + one-frame scratches.

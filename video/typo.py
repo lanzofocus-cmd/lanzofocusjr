@@ -539,7 +539,7 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
         if fx and style == "burgundy":
             # exposure flicker every frame + one-frame flashes on the beat you can barely see
             arr = arr * (1 - 0.04 * fx_rng.random())
-            hit = [k for k, bt in enumerate(beats) if 0 <= T - bt < 1 / FPS]
+            hit = [] if in_intro else [k for k, bt in enumerate(beats) if 0 <= T - bt < 1 / FPS]
             if hit:
                 if hit[0] % 4 == 3:  # every 4th beat: one frame with the colours swapped
                     arr = (np.array(BURG, np.float32) + np.array(CREAM, np.float32)) - arr

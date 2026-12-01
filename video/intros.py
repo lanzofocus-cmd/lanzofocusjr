@@ -8,7 +8,7 @@ The intro runs from 0 until the first lyric (or INTRO_DUR seconds). Use PREROLL 
 """
 import math, random
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 W, H = 1920, 1080
 BURG = (0x4B, 0x0D, 0x0D)
@@ -115,6 +115,98 @@ def motif_strokes(name, sets=4, n=1700, S=600):
     return out
 
 
+# ------------------------------------------------------------------ biting skull (skull reference)
+_SKULL = []
+
+
+def _in_cranium(x, y):
+    head = (x / 150) ** 2 + ((y + 50) / 145) ** 2 < 1 or (abs(x) < 108 and 20 < y < 88)
+    eye = (abs(x) - 60) ** 2 + (y + 35) ** 2 < 47 ** 2
+    nose = 12 < y < 62 and abs(x) < (y - 12) * 0.42
+    return head and not eye and not nose
+
+
+def _in_jaw(x, y):  # lower jaw band, origin at the lower gum line
+    return abs(x) < 112 and 0 < y < 40 + 34 * (1 - (x / 112) ** 2)
+
+
+def skull_sets(n_sets=4):
+    """Boiled versions of the skull: claw-like near-vertical scratches, split into cranium / teeth / jaw."""
+    if _SKULL:
+        return _SKULL
+    for k in range(n_sets):
+        rng = random.Random(100 + k)
+        def scratches(test, box, n):
+            out = []
+            while len(out) < n:
+                x, y = rng.uniform(box[0], box[2]), rng.uniform(box[1], box[3])
+                if test(x, y):
+                    a = math.pi / 2 + rng.gauss(0, 0.22)
+                    ln = rng.uniform(24, 62)
+                    dx, dy = math.cos(a) * ln / 2, math.sin(a) * ln / 2
+                    out.append((x - dx, y - dy, x + dx, y + dy))
+            return out
+        cran = scratches(_in_cranium, (-155, -200, 155, 90), 820)
+        jaw = scratches(_in_jaw, (-115, 0, 115, 76), 330)
+        up = [(x + rng.uniform(-3, 3), rng.uniform(-2, 4), rng.uniform(-3, 3), rng.uniform(0.85, 1.15))
+              for x in np.arange(-96, 97, 12) for _ in range(3)]
+        lo = [(x + rng.uniform(-3, 3), rng.uniform(-4, 2), rng.uniform(-3, 3), rng.uniform(0.85, 1.15))
+              for x in np.arange(-90, 91, 12) for _ in range(3)]
+        _SKULL.append((cran, jaw, up, lo))
+    return _SKULL
+
+
+def skull_bite(T, d):
+    """Scratchy glowing skull grows, the jaw drops open with long teeth, then the camera dives into the mouth."""
+    p = T / d
+    cran, jaw, up, lo = skull_sets()[int(T * 12) % 4]  # re-scribble 12x a second
+    o = ease_out((p - 0.45) / 0.3)                    # jaw opening 0..1
+    gap = 300 * o                                     # how far the lower jaw drops
+    jw = 1 + 0.35 * o                                 # and widens
+    tooth = 18 + 26 * o                               # teeth grow as it opens
+    s = 0.08 + 1.55 * ease_out(min(1, p / 0.55))      # growing in
+    dive = max(0.0, (p - 0.7) / 0.3)
+    s *= math.exp(3.0 * dive ** 1.6)                  # dive into the mouth (~x20)
+    mouth_y = 88 + gap * 0.5
+    cy = 10 + (mouth_y - 10) * ease_out((p - 0.55) / 0.3)
+    jx = 3 * math.sin(T * 41)
+
+    def P(x, y):
+        return W / 2 + (x * 1.0) * s + jx, H / 2 + (y - cy) * s
+
+    lines = []
+    for x0, y0, x1, y1 in cran:
+        lines.append(P(x0, y0) + P(x1, y1))
+    def drop(x):  # the jaw drops most in the middle, stays hinged at the sides: a round, U-shaped mouth
+        return gap * math.sqrt(max(0.0, 1 - (x / 118) ** 2)) ** 0.7
+    for x0, y0, x1, y1 in jaw:
+        lines.append(P(x0 * jw, y0 + 88 + drop(x0)) + P(x1 * jw, y1 + 88 + drop(x0)))
+    if o > 0.02:  # cheeks: scratches joining skull and jaw down the sides of the open mouth
+        rr = random.Random(int(T * 12))
+        for _ in range(int(70 * o)):
+            side = rr.choice([-1, 1])
+            x = side * rr.uniform(98, 128)
+            y = 88 + rr.uniform(-10, drop(abs(x) * 0.8) + 40)
+            ln = rr.uniform(26, 60)
+            lines.append(P(x * (1 + 0.15 * o), y - ln / 2) + P(x * (1 + 0.15 * o) + rr.uniform(-6, 6), y + ln / 2))
+    for x, y, dx, f in up:  # upper teeth hang down from the gum line
+        lines.append(P(x, 86 + y) + P(x + dx, 86 + tooth * f))
+    for x, y, dx, f in lo:  # lower teeth point up from the jaw
+        lines.append(P(x * jw, 90 + drop(x) + y) + P(x * jw + dx, 90 + drop(x) - tooth * f))
+    mask = Image.new("L", (W, H), 0)
+    dr = ImageDraw.Draw(mask)
+    wdt = max(2, int(3.4 * s ** 0.8))
+    for a, b, c, e in lines:
+        if max(a, c) < -60 or min(a, c) > W + 60 or max(b, e) < -60 or min(b, e) > H + 60:
+            continue
+        dr.line([(a, b), (c, e)], fill=255, width=wdt)
+    glow = mask.resize((W // 4, H // 4), Image.BILINEAR).filter(ImageFilter.GaussianBlur(5)).resize((W, H), Image.BILINEAR)
+    im = Image.new("RGBA", (W, H), BURG + (255,))
+    im.paste(Image.new("RGBA", (W, H), CREAM + (255,)), (0, 0), glow.point(lambda v: min(255, int(v * 0.9))))
+    im.paste(Image.new("RGBA", (W, H), CREAM + (255,)), (0, 0), mask)
+    return im
+
+
 # ------------------------------------------------------------------ intros
 def frame(name, T, d, mod, font_fn, beats):
     """Full RGBA frame for intro `name` at time T (0..d). Returns (image, fg colour)."""
@@ -126,21 +218,7 @@ def frame(name, T, d, mod, font_fn, beats):
         ImageDraw.Draw(im).polygon(sparkle_pts(W / 2, H / 2, r, rot=p * 1.6), fill=CREAM + (255,))
         return im, BURG
     if name == "scribble":
-        im = Image.new("RGBA", (W, H), BURG + (255,))
-        sets = motif_strokes("skull")
-        st = sets[int(T * 15) % len(sets)]  # re-scribble 15x a second
-        s = 0.12 + 9.0 * ease_in(p)  # tiny -> engulfs the frame
-        jx = 4 * math.sin(T * 37)
-        dr = ImageDraw.Draw(im)
-        wdt = max(2, int(2.4 * s ** 0.85))
-        for x0, y0, x1, y1 in st:
-            a, b, c, e = W / 2 + x0 * s + jx, H / 2 + y0 * s, W / 2 + x1 * s + jx, H / 2 + y1 * s
-            if max(a, c) < -50 or min(a, c) > W + 50 or max(b, e) < -50 or min(b, e) > H + 50:
-                continue
-            dr.line([(a, b), (c, e)], fill=CREAM + (235,), width=wdt)
-        if p > 0.93:  # last frames: the lines have swallowed the screen
-            im = Image.blend(im, Image.new("RGBA", (W, H), CREAM + (255,)), (p - 0.93) / 0.07)
-        return im, BURG
+        return skull_bite(T, d), BURG
     raise ValueError(f"unknown intro {name!r}: use one of {NAMES}")
 
 
