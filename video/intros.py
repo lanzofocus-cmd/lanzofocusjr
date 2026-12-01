@@ -78,13 +78,18 @@ def _load_clip():
     return _CLIP
 
 
+SKULL_FIRST, SKULL_LAST, SKULL_SPEED = 3, 34, 1.4
+
+
 def skull_phase(t, d):
     """Frame index of the skull clip at time t of a window d long (sped up if the window is shorter than the clip,
     otherwise it ends exactly at the window's end)."""
-    n = len(_load_clip())
-    dur = n / 30
+    # only the bright part of the clip (frames 3..34): no dark lead-in, no fade-out tail - it cuts on the bite
+    first, last = SKULL_FIRST, SKULL_LAST
+    n = last - first + 1
+    dur = n / 30 / SKULL_SPEED                     # always played faster than the original
     tt = t - max(0.0, d - dur) if d >= dur else t * dur / d
-    return int(min(n - 1, max(0, tt * 30))), tt / dur
+    return first + int(min(n - 1, max(0, tt / dur * n))), tt / dur
 
 
 def skull_value(i):

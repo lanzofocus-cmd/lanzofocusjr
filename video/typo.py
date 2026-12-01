@@ -510,7 +510,7 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
             zoom *= 1 + (0.02 if big else 0.007) * kick
         if in_skull:  # the words get pulled into the mouth with the skull's dive, and are gone when it closes
             idx, frac = sk
-            pull = ease(max(0.0, (idx - 26) / 10))
+            pull = ease(max(0.0, (idx - 24) / 10))
             zoom *= 1 + 4.0 * pull
             if pull > 0:
                 layer.putalpha(layer.getchannel("A").point(lambda v, q=pull: int(v * (1 - q))))
@@ -531,10 +531,7 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
         arr = np.asarray(frame.convert("RGB"), dtype=np.float32)
         if in_skull:  # overlay the recoloured skull: its strokes in cream, its darkness covering everything at the end
             v = intros.skull_value(sk[0])
-            dark = 1.0 if sk[0] >= 36 else 0.0
             arr = arr * (1 - v) + np.array(CREAM, np.float32) * v
-            if dark:
-                arr = arr * 0 + np.array(BURG, np.float32)
         flash = 0.0
         if drop > 0 and T >= drop:
             flash = 0.55 * math.exp(-(T - drop) / 0.18)

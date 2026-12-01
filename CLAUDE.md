@@ -86,7 +86,8 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   `PREROLL = (a, b)` plays song[a:b] (an instrumental bit) before the clip to give it room. No beat flashes in intros.
 - **Default skull use (user's choice): mid-song, not as an opener.** `SKULL = n` in edit.py: after lyric line n (the
   first real break in the singing, or right after the first line) the skull rises over the last words, its mouth opens, the words get pulled in and
-  vanish, and the next lyric starts as it finishes; it is sped up to fit short gaps (SKULL_GAP = 0.2 s after the last word) (`SKULL = "break"` guesses the gap; naming the line is reliable).
+  vanish, and it cuts straight (no fade to dark) to the next lyric. Only the bright frames 3..34 are used, at
+  1.4x speed minimum; it is sped up to fit short gaps (SKULL_GAP = 0.2 s after the last word) (`SKULL = "break"` guesses the gap; naming the line is reliable).
   Don't set INTRO when using it; one skull per edit, no sparkle version unless asked.
 - **No word highlights / highlight bars** (user disliked them): don't use `_word_` or `#` lines.
 - Extra styling: `#` at the start of a line = phrases on a full-width highlight bar; `_word_` = highlighted word (box in
