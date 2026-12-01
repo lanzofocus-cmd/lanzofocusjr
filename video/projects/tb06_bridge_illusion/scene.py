@@ -160,7 +160,7 @@ def update_sight(beam, em, rings, t):
     a = Vector(land.E) + Vector((0, 0, -0.15))
     b = Vector(FAR0)
     a = a + (b - a).normalized() * 3.0   # start ahead of the eye: C8's camera passes through E
-    u = seg(t, S.T_SIDE0 - 0.2, S.T_SIDE0 + 0.8)
+    u = seg(t, S.T_SIDE0 + 0.3, S.T_SIDE0 + 1.2)   # grows once the camera has left the eye
     on = S.shot_at(t) == "C8" and u > 0
     if not on:
         beam.hide_render = True
@@ -176,8 +176,9 @@ def update_sight(beam, em, rings, t):
     em.inputs["Strength"].default_value = 9.0
     for i, (o, e) in enumerate(rings):
         k = seg(t, S.T_SIDE0 + 0.2 + 0.5 * i, S.T_SIDE0 + 0.6 + 0.5 * i)
-        o.hide_render = k <= 0
-        e.inputs["Strength"].default_value = 7.0 * k
+        o.hide_render = k <= 0.02
+        e.inputs["Strength"].default_value = 7.0
+        o.scale = (k, k, k)
         o.rotation_euler = (math.radians(90), 0, 0)
 
 
