@@ -441,6 +441,10 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
                     k = 0
                     for li, (ln, lw) in enumerate(zip(lines, widths)):
                         x = W / 2 - lw / 2
+                        if fast:  # song edits: the line re-centres as each word arrives (like the references)
+                            shown = [w for j_, w in enumerate(ln) if T >= times[k + j_] - 0.05]
+                            if shown:
+                                x = W / 2 - (sum(f.getlength(w) for w in shown) + sp * (len(shown) - 1)) / 2
                         for w in ln:
                             wt = times[k] - 0.05; k += 1
                             a = clamp((T - wt) / ramp_p)

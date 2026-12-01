@@ -185,7 +185,7 @@ def main():
     half = sorted(beats + [b + (beats[1] - beats[0]) / 2 for b in beats])
 
     # parse lyrics
-    rows = []
+    rows, row_pins = [], []
     for raw in mod.LYRICS.strip().splitlines():
         raw = raw.strip()
         if not raw:
@@ -195,9 +195,14 @@ def main():
         if m:
             ts = int(m.group(1)) * 60 + float(m.group(2)) - clip0 + pre
             raw = m.group(3)
+        # {t} in front of a word pins it to song time t (seconds), e.g. "{2.33}i {2.70}don't"
+        pins = [float(m_.group(1)) - clip0 + pre for m_ in re.finditer(r"\{([\d.]+)\}", raw)]
+        has_pin = [bool(re.match(r"\*?\{", tok)) for tok in raw.lstrip("!").split()]
+        raw = re.sub(r"\{[\d.]+\}", "", raw)
         if raw.startswith("!"):
             raw = " ".join(f"*{w.upper()}*" for w in raw[1:].split())
         rows.append((ts, raw))
+        row_pins.append((pins, has_pin))
 
     ww = whisper_words(song, start, end)
     words_all = [(ri, w) for ri, (_, r) in enumerate(rows) if r != "~" for _, ws in typo.parse(r) for w in ws]
@@ -232,8 +237,18 @@ def main():
             for k, t in zip(idx, tt):
                 flat_t[k] = t
         i = j
+    # pinned words keep their exact times (no snapping)
+    pinned = set()
+    for ri, (pins, has_pin) in enumerate(row_pins):
+        ks = [k for k, (r, _) in enumerate(words_all) if r == ri]
+        it = iter(pins)
+        for k, hp in zip(ks, has_pin):
+            if hp:
+                flat_t[k] = next(it); pinned.add(k)
     # snap to the beat / half-beat grid when within 70 ms
     for k, t in enumerate(flat_t):
+        if k in pinned:
+            continue
         b = min(half, key=lambda x: abs(x - t))
         if abs(b - t) < 0.07:
             flat_t[k] = b
@@ -268,7 +283,11 @@ def main():
     json.dump({"bpm": bpm, "cards": cards}, open(os.path.join(proj, "cards.json"), "w"), indent=0)
 
     sk_line = getattr(mod, "SKULL", None)
-    if isinstance(sk_line, int):  # SKULL = n: the skull eats the words right after lyric line n (1-based)
+    if sk_line == 0:  # SKULL = 0: skull intro, ending exactly on the first lyric
+        first = min(flat_t)
+        mod.SKULL_WINDOW = (0.0, first - 0.02)  # from frame 0 (sped up/slowed to fit, never a blank start)
+        print("skull window", [round(float(x), 2) for x in mod.SKULL_WINDOW])
+    elif isinstance(sk_line, int):  # SKULL = n: the skull eats the words right after lyric line n (1-based)
         lines_ = sorted({ri for ri, _ in words_all})
         ri = lines_[sk_line - 1]
         last = max(flat_t[k] for k, (r, _) in enumerate(words_all) if r == ri)
