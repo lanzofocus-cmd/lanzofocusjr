@@ -431,7 +431,9 @@ def draw_arm(ctx, L, who, sgn, a, e, hold=None, front=True):
     # cuff
     limb(ctx, [(hx - 16 * d2[0], hy - 16 * d2[1]), (hx - 10 * d2[0], hy - 10 * d2[1])], 32,
          L["top_sh"], 8)
-    if hold == "bill":
+    if callable(hold):   # episode-specific prop: hold(ctx, hand_x, hand_y, forearm_dir)
+        hold(ctx, hx, hy, d2)
+    elif hold == "bill":
         draw_bill(ctx, hx + 18 * d2[0], hy + 14 * d2[1], math.atan2(d2[1], d2[0]) + 0.3, 0.9)
     elif hold == "fan":
         for i, r in enumerate((-0.5, -0.15, 0.2, 0.55)):

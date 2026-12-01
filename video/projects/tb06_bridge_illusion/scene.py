@@ -159,6 +159,7 @@ def sight_objects():
 def update_sight(beam, em, rings, t):
     a = Vector(land.E) + Vector((0, 0, -0.15))
     b = Vector(FAR0)
+    a = a + (b - a).normalized() * 3.0   # start ahead of the eye: C8's camera passes through E
     u = seg(t, S.T_SIDE0 - 0.2, S.T_SIDE0 + 0.8)
     on = S.shot_at(t) == "C8" and u > 0
     if not on:
