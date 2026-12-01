@@ -308,7 +308,7 @@ def science(c, t, meta):
                 c.save()
                 c.translate(x, y)
                 c.rotate((-0.2, 0.2, -0.15, 0.15)[k])
-                s = back_out(min(1, u * 4), 2.5)
+                s = max(0.01, back_out(min(1, u * 4), 2.5))
                 c.scale(s, s)
                 tb.outlined_text(c, "CHOMP!", 0, 0, 74, rgb("#ffd23a"), INK, 12)
                 c.restore()
