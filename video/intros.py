@@ -79,6 +79,7 @@ def _load_clip():
 
 
 SKULL_FIRST, SKULL_LAST, SKULL_SPEED = 3, 37, 1.4  # through the end of the dive (37 = swallowed)
+SKULL_END_HOLD = 0.15  # seconds the finished (swallowed) frame stays before the next lyric
 
 
 def skull_phase(t, d):
@@ -86,7 +87,8 @@ def skull_phase(t, d):
     (frames 3..34, no dark lead-in, no fade-out tail) is stretched or squeezed to fill the window exactly, so it
     never holds on a frame and always cuts on the bite."""
     first, last = SKULL_FIRST, SKULL_LAST
-    p = min(1.0, max(0.0, t / d))
+    hold = min(SKULL_END_HOLD, d * 0.2)          # finish a moment early: the swallow lands before the cut
+    p = min(1.0, max(0.0, t / (d - hold)))
     return first + p * (last - first), p
 
 

@@ -91,6 +91,7 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   Don't set INTRO when using it; one skull per edit, no sparkle version unless asked.
 - Skull playback: frames 3..37 (complete animation) are stretched/squeezed to fill the window exactly (never holds/pauses), neighbouring
   frames are blended for smooth motion, and every frame is levelled to full brightness (no flicker, no fade-out).
+  It finishes SKULL_END_HOLD (0.15 s) before the window ends, so the swallow fully lands before the next lyric.
 - `SKULL = 0` = skull intro from frame 0, biting straight into the first lyric (trim the song's quiet start with CLIP).
 - `{t}` before a word pins it to song time t (e.g. `{2.33}i {2.70}don't`); use it when the user's reference edit gives
   exact timings (read them from the reference: detect card changes frame-to-frame, then read the text off frames).
