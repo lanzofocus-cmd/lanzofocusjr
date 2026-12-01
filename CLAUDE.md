@@ -79,3 +79,8 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   is in `video/tbfilm.py`; `projects/tb03_last_slice/film.py` is the cleanest template for a new episode.
   Music alternates like LanzoFocus (odd episode = two faced, even = VYZEE), drop on the twist.
   Needs `pip install pycairo` and the fonts in `video/assets/fonts/` copied to `~/.fonts` (then `fc-cache -f`).
+- 3D episodes (e.g. `video/projects/tb04_intro3d/`): real 3D with Blender as a Python module (`pip install bpy`,
+  Cycles CPU; EEVEE has no GPU/EGL here). `video/bros3d.py` builds the trio as glossy toy figures (rigged with
+  empties, expressions, blink, walk cycles); the episode's `scene.py` builds the set, animates, sets cameras and
+  renders frames (`--pct 50 --samples 20` ≈ 10 s/frame, ~1 h for 12 s); `film.py` upscales them and adds
+  captions, freeze-frame, name tags, logo and the sound mix.

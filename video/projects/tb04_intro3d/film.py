@@ -76,6 +76,8 @@ def frame(t):
             x = (ax - 0.5) * W * 1.07 + W / 2
             y = (ay - 0.45) * H * 1.07 + H * 0.45
             x = max(180, min(W - 180, x))
+            if who == "rex":  # middle tag sits higher so it clears Theo's
+                y -= 170
             k = seg(t, t0, t0 + 0.22)
             name, tag, col = LABELS[who]
             tb.ribbon(c, name, x, y - 70, rgb(col), 58, k)
@@ -88,9 +90,9 @@ def frame(t):
                 c.restore()
         if t >= T_LOGO:
             k = (t - T_LOGO) / 0.3
-            tb.ribbon(c, "TaleBros", W / 2, 300, rgb("#d8322a"), 120, k)
+            tb.ribbon(c, "TaleBros", W / 2, 1600, rgb("#d8322a"), 120, k)
             if t > T_LOGO + 0.2:
-                tb.outlined_text(c, "3 BROS. INFINITE STORIES.", W / 2, 450, 54, rgb("#ffd23a"), INK, 12)
+                tb.outlined_text(c, "3 BROS. INFINITE STORIES.", W / 2, 1745, 54, rgb("#ffd23a"), INK, 12)
     F.vignette(c, 0.35)
     return surf
 
