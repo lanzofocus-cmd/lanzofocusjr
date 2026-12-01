@@ -40,7 +40,10 @@ def parse(line):
             if tok.startswith("*") and tok.rstrip(",.!?").endswith("*") and len(tok) > 2:
                 if cur:
                     cards.append(("p", cur)); cur = []
-                cards.append(("x", [tok.replace("*", "")]))
+                word = tok[1:].rstrip(",.!?")[:-1] + tok[len(tok.rstrip(",.!?")):]  # strip only the outer *...* (keeps "F*CK")
+                parts = word.split("-") if "-" in word.strip("-") else [word]
+                for k in range(len(parts)):  # *BO-DY* -> "BO" then "BODY" on the next syllable
+                    cards.append(("x", ["".join(parts[:k + 1])]))
             else:
                 cur.append(tok)
         if cur:
@@ -283,12 +286,15 @@ def main():
     render(cards, mod, end, beats, drop, out)
 
 
-def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0):
+def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_words=False, fast=False):
     """cards: [(kind, words, word_times, start)], kind p=phrase x=punch n=instrumental notes f=follow card.
     flip_beats: song edits also flip the background every N beats inside a long phrase card."""
     style = mod.STYLE
     pfont = getattr(mod, "FONT", "serif") if style == "burgundy" else "grotesk"
     starts = [c[3] for c in cards]
+    import bisect
+    all_wt = sorted(t for c in cards if c[0] in "px" for t in c[2])
+    ramp_p, ramp_x, exit_d = (0.05, 0.06, 0.04) if fast else (0.15, 0.12, 0.13)
     star_wipe = getattr(mod, "STAR_WIPE", True) and (not cards or cards[0][3] >= 1.0)  # never over the first lyric
     # ---- precomputed backgrounds / textures
     rng = np.random.default_rng(7)
@@ -315,8 +321,8 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0):
                 kick = math.exp(-(T - past[-1]) / 0.12)
         if style == "burgundy":
             # background colour: flips every card; before the first card it is cream (star wipe)
-            flips = ci
-            if flip_beats and ci >= 0 and cards[ci][0] == "p":
+            flips = bisect.bisect_right(all_wt, T + 0.035) if flip_words else ci
+            if flip_beats and not flip_words and ci >= 0 and cards[ci][0] == "p":
                 flips += sum(1 for bt in beats if starts[ci] + 0.05 < bt <= T) // flip_beats
             on_burg = (flips % 2 == 0) if ci >= 0 else False
             fg = CREAM if on_burg else BURG
@@ -333,7 +339,7 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0):
             kind, words, times, st = cards[ci]
             en = starts[ci + 1] if ci + 1 < len(cards) else end
             local = T - st
-            out_p = clamp((T - (en - 0.13)) / 0.13)  # exit
+            out_p = clamp((T - (en - exit_d)) / exit_d)  # exit
             prog = clamp(local / max(0.3, en - st))
             if kind == "x":
                 word = words[0]
@@ -345,8 +351,8 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0):
                 size = min(size, 720)
                 f = font("punch", size)
                 l, t_, r, b = f.getbbox(word)
-                p_in = ease(local / 0.12)
-                sc = 1.22 - 0.22 * p_in
+                p_in = ease(local / ramp_x)
+                sc = (1.12 - 0.12 * p_in) if fast else (1.22 - 0.22 * p_in)
                 zoom = sc * (1 + 0.035 * prog)
                 blur = (1 - p_in) * 10 + out_p * 12
                 paste(layer, word, "punch", size, fg, W / 2 - (l + r) / 2, H * 0.47 - (t_ + b) / 2,
@@ -364,9 +370,9 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0):
                         x = W / 2 - lw / 2
                         for w in ln:
                             wt = times[k] - 0.05; k += 1
-                            a = clamp((T - wt) / 0.15)
+                            a = clamp((T - wt) / ramp_p)
                             if a > 0:
-                                sheen = clamp(1 - (T - wt) / 0.55)
+                                sheen = 0.0 if fast else clamp(1 - (T - wt) / 0.55)
                                 c = mix(fg, (255, 250, 240), 0.55 * sheen)
                                 paste(layer, w, pfont, size, c, x, y0 + li * lh + (lh - asc) * 0.5 - size * 0.08 + (1 - ease(a)) * 10,
                                       alpha=ease(a) * (1 - out_p), blur=(1 - a) * 7 + out_p * 8)

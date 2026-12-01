@@ -34,11 +34,23 @@ def load(path, start, end):
     return np.frombuffer(subprocess.run(cmd, capture_output=True, check=True).stdout, dtype=np.float32)
 
 
-def onset_env(y, lo=150, hi=4000):
+def median_filter(X, k, axis):
+    pad = [(0, 0), (0, 0)]; pad[axis] = (k // 2, k // 2)
+    Xp = np.pad(X, pad, mode="edge")
+    v = np.lib.stride_tricks.sliding_window_view(Xp, k, axis=axis)
+    return np.median(v, axis=-1)
+
+
+def onset_env(y, lo=150, hi=4000, harmonic=False):
     win = np.hanning(NFFT).astype(np.float32)
     n = 1 + (len(y) - NFFT) // HOP
     fr = np.lib.stride_tricks.as_strided(y, (n, NFFT), (y.strides[0] * HOP, y.strides[0]))
-    S = np.log1p(30 * np.abs(np.fft.rfft(fr * win, axis=1)))
+    M = np.abs(np.fft.rfft(fr * win, axis=1)).astype(np.float32)
+    if harmonic:  # HPSS: keep the sustained/pitched part (voice), drop drum hits
+        Hm = median_filter(M, 17, 0)
+        Pm = median_filter(M, 17, 1)
+        M = M * (Hm ** 2 / (Hm ** 2 + Pm ** 2 + 1e-9))
+    S = np.log1p(30 * M)
     f = np.fft.rfftfreq(NFFT, 1 / SR)
     band = (f >= lo) & (f <= hi)
     flux = np.maximum(0, np.diff(S[:, band], axis=0)).sum(axis=1)
@@ -74,6 +86,21 @@ def beat_grid(env, length):
         if sc > best:
             best, ph = sc, p
     return list(np.arange(ph, length, period)), 60 / period
+
+
+def place_line(words, ons, t0, t1, rate=0.27):
+    """Anchored line: sing at ~rate s/syllable from t0 (never past 90% of the window), snap to nearby onsets."""
+    syl = np.array([typo.syllables(w) for w in words], dtype=float)
+    win = (t1 - t0) if t1 else syl.sum() * rate * 1.2
+    r = min(rate, 0.9 * win / max(1.0, syl.sum()))
+    acc = np.concatenate([[0], np.cumsum(syl)])[:-1]
+    tt = list(t0 + acc * r)
+    for k, t in enumerate(tt):
+        if len(ons):
+            j = int(np.argmin(np.abs(ons - t)))
+            if abs(ons[j] - t) < 0.09 and (k == 0 or ons[j] > tt[k - 1] + 0.06):
+                tt[k] = float(ons[j])
+    return tt
 
 
 def align(words, ons, strength, t0=None, t1=None):
@@ -139,7 +166,7 @@ def main():
     start, end = getattr(mod, "CLIP", (0.0, None))
     y = load(song, start, end)
     length = len(y) / SR
-    env = onset_env(y)
+    env = onset_env(y, 180, 3500, harmonic=True)
     full = onset_env(y, 30, 8000)
     pk = peaks(env)
     ons, strength = pk * DT, env[pk]
@@ -187,7 +214,11 @@ def main():
             if all(k in times for k in idx):
                 tt = [times[k] for k in idx]
             else:
-                tt = align([words_all[k][1] for k in idx], ons, strength, t0 if anchors else None, t1)
+                ws_ = [words_all[k][1] for k in idx]
+                if t0 is not None and j == i + 1:  # one timestamped line: sing it from its timestamp
+                    tt = place_line(ws_, ons, t0, t1, getattr(mod, "RATE", 0.27))
+                else:
+                    tt = align(ws_, ons, strength, t0 if anchors else None, t1)
             for k, t in zip(idx, tt):
                 flat_t[k] = t
         i = j
@@ -226,9 +257,12 @@ def main():
             cards.append(("f", [], [ft], ft))
     json.dump({"bpm": bpm, "cards": cards}, open(os.path.join(proj, "cards.json"), "w"), indent=0)
 
+    if os.environ.get("DRY"):  # timings only (cards.json), no render
+        return
     os.makedirs(os.path.join(HERE, "output"), exist_ok=True)
     silent = os.path.join(proj, "_silent.mp4")
-    typo.render(cards, mod, length, beats, getattr(mod, "DROP", -1), silent, flip_beats=getattr(mod, "FLIP_BEATS", 2))
+    typo.render(cards, mod, length, beats, getattr(mod, "DROP", -1), silent, flip_beats=getattr(mod, "FLIP_BEATS", 2),
+                flip_words=getattr(mod, "FLIP_WORDS", True), fast=True)
     outp = os.path.join(HERE, "output", mod.OUTPUT)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", silent, "-ss", str(start)] + (["-t", str(length)]) +
                    ["-i", song, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
