@@ -98,6 +98,9 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
 - `PREROLL_INSTRUMENTAL = True` takes the vocals out of the pre-roll (centre cancel + bass) so a skull intro can play
   over "instrumental" before the first chosen lyric. `NOTES = False` stops auto "notes" cards (use for songs with long
   held notes). `RATE` = seconds per syllable for timestamped lines (0.27 default; ~0.5 for slow songs).
+- Word timing: `vocal_env` (REPET-SIM: subtract the repeating backing track) gives vocals-only onsets for clips < 75 s.
+  For exact timing, look at its onset peaks per line and pin words with `{t}`: sung words sit on an 8th-note grid and
+  lines with the same melody share the same rhythm (done for Rocketeer, e03).
 - Spotify screen recordings: lines already sung are white, upcoming black; the view scrolls once per line, so scroll
   events (row-profile shift between frames) give the line start times in lyric order.
 - **No word highlights / highlight bars** (user disliked them): don't use `_word_` or `#` lines.

@@ -59,6 +59,30 @@ def onset_env(y, lo=150, hi=4000, harmonic=False):
     return np.maximum(flux, 0)
 
 
+def vocal_env(y, lo=200, hi=4000):
+    """Onset envelope of the vocals only: REPET-SIM removes the repeating backing track (each frame minus the
+    median of its most similar frames >= 1 s away), leaving mostly voice. Used for clips under ~75 s."""
+    win = np.hanning(NFFT).astype(np.float32)
+    n = 1 + (len(y) - NFFT) // HOP
+    fr = np.lib.stride_tricks.as_strided(y, (n, NFFT), (y.strides[0] * HOP, y.strides[0]))
+    X = np.abs(np.fft.rfft(fr * win, axis=1)).astype(np.float32)
+    f = np.fft.rfftfreq(NFFT, 1 / SR)
+    F = X[:, f < 5000]
+    F = F / (np.linalg.norm(F, axis=1, keepdims=True) + 1e-9)
+    sim = F @ F.T
+    mind = int(1.0 / DT)
+    for i in range(n):
+        sim[i, max(0, i - mind):i + mind] = -1
+    nn = np.argpartition(-sim, 24, axis=1)[:, :24]
+    del sim
+    B = np.minimum(np.median(X[nn], axis=1), X)
+    V = np.log1p(30 * np.maximum(X - B, 0))
+    band = (f >= lo) & (f <= hi)
+    flux = np.concatenate([[0], np.maximum(0, np.diff(V[:, band], axis=0)).sum(axis=1)])
+    flux -= np.convolve(flux, np.ones(43) / 43, mode="same")
+    return np.maximum(flux, 0)
+
+
 def peaks(env, wait=0.09, k=1.0):
     w = int(wait / DT)
     thr = np.convolve(env, np.ones(9) / 9, mode="same") + k * env.std() * 0.5
@@ -181,7 +205,7 @@ def main():
         song, start, end = comb, 0.0, None
     y = load(song, start, end)
     length = len(y) / SR
-    env = onset_env(y, 180, 3500, harmonic=True)
+    env = vocal_env(y) if length < 75 else onset_env(y, 180, 3500, harmonic=True)  # vocals-only onsets when feasible
     full = onset_env(y, 30, 8000)
     pk = peaks(env)
     ons, strength = pk * DT, env[pk]
