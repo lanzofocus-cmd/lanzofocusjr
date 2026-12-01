@@ -89,6 +89,8 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   vanish, and it cuts straight (no fade to dark) to the next lyric. Only the bright frames 3..34 are used, at
   1.4x speed minimum; it is sped up to fit short gaps (SKULL_GAP = 0.2 s after the last word) (`SKULL = "break"` guesses the gap; naming the line is reliable).
   Don't set INTRO when using it; one skull per edit, no sparkle version unless asked.
+- Skull playback: frames 3..34 are stretched/squeezed to fill the window exactly (never holds/pauses), neighbouring
+  frames are blended for smooth motion, and every frame is levelled to full brightness (no flicker, no fade-out).
 - `SKULL = 0` = skull intro from frame 0, biting straight into the first lyric (trim the song's quiet start with CLIP).
 - `{t}` before a word pins it to song time t (e.g. `{2.33}i {2.70}don't`); use it when the user's reference edit gives
   exact timings (read them from the reference: detect card changes frame-to-frame, then read the text off frames).

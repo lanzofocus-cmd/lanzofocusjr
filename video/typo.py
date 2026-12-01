@@ -514,7 +514,7 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
             zoom *= 1 + (0.02 if big else 0.007) * kick
         if in_skull:  # the words get pulled into the mouth with the skull's dive, and are gone when it closes
             idx, frac = sk
-            pull = ease(max(0.0, (idx - 24) / 10))
+            pull = ease(max(0.0, (frac - 0.66) / 0.34))
             zoom *= 1 + 4.0 * pull
             if pull > 0:
                 layer.putalpha(layer.getchannel("A").point(lambda v, q=pull: int(v * (1 - q))))

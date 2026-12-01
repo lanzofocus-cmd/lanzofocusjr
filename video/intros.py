@@ -82,19 +82,36 @@ SKULL_FIRST, SKULL_LAST, SKULL_SPEED = 3, 34, 1.4
 
 
 def skull_phase(t, d):
-    """Frame index of the skull clip at time t of a window d long (sped up if the window is shorter than the clip,
-    otherwise it ends exactly at the window's end)."""
-    # only the bright part of the clip (frames 3..34): no dark lead-in, no fade-out tail - it cuts on the bite
+    """Fractional frame index of the skull clip at time t of a window d long. The bright part of the clip
+    (frames 3..34, no dark lead-in, no fade-out tail) is stretched or squeezed to fill the window exactly, so it
+    never holds on a frame and always cuts on the bite."""
     first, last = SKULL_FIRST, SKULL_LAST
-    n = last - first + 1
-    dur = n / 30 / SKULL_SPEED                     # always played faster than the original
-    tt = t - max(0.0, d - dur) if d >= dur else t * dur / d
-    return first + int(min(n - 1, max(0, tt / dur * n))), tt / dur
+    p = min(1.0, max(0.0, t / d))
+    return first + p * (last - first), p
 
 
-def skull_value(i):
-    """0..1 stroke brightness of clip frame i (0 = background), for overlaying the skull on a frame."""
-    return np.clip((_load_clip()[i].astype(np.float32) - 30) / 215, 0, 1)[..., None]
+_NORM = {}
+
+
+def _frame_v(i):
+    """0..1 stroke brightness of clip frame i, levelled so every frame peaks at full brightness (the source
+    alternates bright/dim frames and dims at the end, which read as flicker and a fade-out)."""
+    if i not in _NORM:
+        f = _load_clip()[i].astype(np.float32)
+        hi = max(120.0, float(np.percentile(f, 99.5)))
+        _NORM[i] = np.clip((f - 30) / (hi - 30), 0, 1)
+        if len(_NORM) > 12:
+            _NORM.pop(next(iter(_NORM)))
+    return _NORM[i]
+
+
+def skull_value(fi):
+    """Stroke brightness at fractional frame fi, blending neighbouring frames for smooth motion."""
+    i0 = int(fi)
+    i1 = min(len(_load_clip()) - 1, i0 + 1)
+    w = fi - i0
+    v = _frame_v(i0) if w < 0.02 else _frame_v(i0) * (1 - w) + _frame_v(i1) * w
+    return v[..., None]
 
 
 # ------------------------------------------------------------------ intros
