@@ -95,6 +95,11 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
 - `{t}` before a word pins it to song time t (e.g. `{2.33}i {2.70}don't`); use it when the user's reference edit gives
   exact timings (read them from the reference: detect card changes frame-to-frame, then read the text off frames).
 - Phrases re-centre as each word arrives (like the references).
+- `PREROLL_INSTRUMENTAL = True` takes the vocals out of the pre-roll (centre cancel + bass) so a skull intro can play
+  over "instrumental" before the first chosen lyric. `NOTES = False` stops auto "notes" cards (use for songs with long
+  held notes). `RATE` = seconds per syllable for timestamped lines (0.27 default; ~0.5 for slow songs).
+- Spotify screen recordings: lines already sung are white, upcoming black; the view scrolls once per line, so scroll
+  events (row-profile shift between frames) give the line start times in lyric order.
 - **No word highlights / highlight bars** (user disliked them): don't use `_word_` or `#` lines.
 - Extra styling: `#` at the start of a line = phrases on a full-width highlight bar; `_word_` = highlighted word (box in
   the text colour, word cut out); punch words glow. NO rain (user disliked it, removed).

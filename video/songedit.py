@@ -171,7 +171,12 @@ def main():
         comb = os.path.join(proj, "_audio.wav")
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(a), "-t", str(pre), "-i", song, "-ss", str(start)] +
                        (["-t", str(end - start)] if end else []) + ["-i", song, "-filter_complex",
-                       "[0:a]afade=t=out:st=%.2f:d=0.08[a0];[1:a]afade=t=in:d=0.03[a1];[a0][a1]concat=n=2:v=0:a=1" % (pre - 0.08),
+                       (# PREROLL_INSTRUMENTAL: take the vocals out of the pre-roll (centre cancel, keep the bass)
+                        "[0:a]asplit[x][y];[x]pan=stereo|c0=0.5*c0-0.5*c1|c1=0.5*c1-0.5*c0,highpass=f=160,volume=1.6[sd];"
+                        "[y]lowpass=f=160[bs];[sd][bs]amix=inputs=2:normalize=0,afade=t=out:st=%.2f:d=0.06[a0];" % (pre - 0.06)
+                        if getattr(mod, "PREROLL_INSTRUMENTAL", False) else
+                        "[0:a]afade=t=out:st=%.2f:d=0.08[a0];" % (pre - 0.08)) +
+                       "[1:a]afade=t=in:d=0.03[a1];[a0][a1]concat=n=2:v=0:a=1",
                        comb], check=True)
         song, start, end = comb, 0.0, None
     y = load(song, start, end)
@@ -271,7 +276,7 @@ def main():
     out_cards = []
     for c, nxt in zip(cards, cards[1:] + [None]):
         out_cards.append(c)
-        if c[0] in "pxb" and nxt is not None and nxt[3] - c[2][-1] > 2.6:
+        if getattr(mod, "NOTES", True) and c[0] in "pxb" and nxt is not None and nxt[3] - c[2][-1] > 2.6:
             t = c[2][-1] + 1.0
             out_cards.append(("n", [], [t], t))
     cards = out_cards
