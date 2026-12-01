@@ -274,7 +274,7 @@ def main():
         last = max(flat_t[k] for k, (r, _) in enumerate(words_all) if r == ri)
         nxt = min([flat_t[k] for k, (r, _) in enumerate(words_all) if r > ri], default=length - 0.5)
         end = nxt - 0.02
-        mod.SKULL_WINDOW = (max(last + 0.35, end - 41 / 30), end)
+        mod.SKULL_WINDOW = (max(last + getattr(mod, "SKULL_GAP", 0.2), end - 41 / 30), end)  # sped up to fit
         print("skull window", [round(float(x), 2) for x in mod.SKULL_WINDOW])
     if sk_line == "break":  # skull eats the words in the first real break in the singing
         seq = sorted([c for c in cards if c[0] in "pxb"], key=lambda c: c[3])
