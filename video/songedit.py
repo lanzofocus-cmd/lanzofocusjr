@@ -337,6 +337,8 @@ def main():
         if abs(b - t) < 0.07:
             flat_t[k] = b
     for k in range(1, len(flat_t)):
+        if k in pinned:  # pinned words keep their time (stacked "¦" lines can overlap)
+            continue
         flat_t[k] = max(flat_t[k], flat_t[k - 1] + 0.07)
 
     # cards
@@ -349,7 +351,7 @@ def main():
         for kind, ws in typo.parse(r):
             tt = flat_t[k:k + len(ws)]
             k += len(ws)
-            cards.append((kind, ws, tt, tt[0]))  # a card never appears before its first word is sung
+            cards.append((kind, ws, tt, min(tt)))  # a card never appears before its first word is sung
             if row_modes[ri]:
                 mod.CARD_MODES = getattr(mod, "CARD_MODES", {})
                 mod.CARD_MODES[round(tt[0], 3)] = row_modes[ri]

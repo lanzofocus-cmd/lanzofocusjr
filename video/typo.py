@@ -256,13 +256,17 @@ def layout(words, kind, size, maxw, align):
     space = f.getlength(" ")
     lines, cur, cw = [], [], 0
     for w in words:
+        if w == "¦":  # forced line break: two stacked lines that can build at the same time
+            cur.append(w); lines.append(cur); cur, cw = [], 0
+            continue
         lw = f.getlength(w)
         if cur and cw + space + lw > maxw:
             lines.append(cur); cur, cw = [], 0
         cur.append(w); cw += (space if len(cur) > 1 else 0) + lw
     lines.append(cur)
     lh = size * (0.98 if kind == "serif" else 1.08)
-    widths = [sum(f.getlength(w) for w in ln) + space * (len(ln) - 1) for ln in lines]
+    widths = [sum(f.getlength(w) for w in ln if w != "¦") + space * (len([w for w in ln if w != "¦"]) - 1)
+              for ln in lines]
     return lines, widths, lh, space
 
 
@@ -450,10 +454,13 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
                     for li, (ln, lw) in enumerate(zip(lines, widths)):
                         x = W / 2 - lw / 2
                         if fast:  # song edits: the line re-centres as each word arrives (like the references)
-                            shown = [w for j_, w in enumerate(ln) if T >= times[k + j_]]
+                            shown = [w for j_, w in enumerate(ln) if T >= times[k + j_] and w != "¦"]
                             if shown:
                                 x = W / 2 - (sum(f.getlength(w) for w in shown) + sp * (len(shown) - 1)) / 2
                         for w in ln:
+                            if w == "¦":
+                                k += 1
+                                continue
                             wt = times[k] - (0.0 if fast else 0.05); k += 1  # song edits: never before it's sung
                             a = clamp((T - wt) / ramp_p)
                             if a > 0:
