@@ -292,7 +292,7 @@ def _r1(t):
 @cam_fn("R2")
 def _r2(t):
     u = seg(t, 39.7, 43.75)
-    return L((30.0, -121.0, 6.0), (29.0, -116.0, 7.5), u), (55.0, -5.0, 14.0 + 4 * u), 20
+    return L((30.0, -121.0, 6.0), (31.0, -114.0, 7.5), u), (64.0, -10.0, 12.0 + 4 * u), 22
 
 
 def cameras():
@@ -381,7 +381,7 @@ if __name__ == "__main__":
         tg = cam_target(t)
         sh = S.shot_at(t)
         st["cam"] = (cp.x, cp.y, cp.z)
-        st["ocean_at"] = (0.0, 0.0) if sh in ("H1", "T1", "R2") else ((cp.x + tg[0]) / 2, (cp.y + tg[1]) / 2)
+        st["ocean_at"] = (0.0, 0.0) if sh in ("H1", "T1") else ((cp.x + tg[0]) / 2, (cp.y + tg[1]) / 2)
         st["ocean_q"] = "off" if sh in ("J2", "M1", "M2", "M3") else "wide" if sh in ("H1", "T1", "R2") else "near"
         t2 = time.time()
         K.update(D, st)

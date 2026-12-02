@@ -1,3 +1,4 @@
+import os
 """TaleBros "The Island That Moved": the 3D world (ocean, jungle island, ruins, boat, creature).
 
 Layout (metres, z up, sea level z=0). The island is centred on the origin (shore radius R(theta) ~ 50-66 m) and
@@ -62,6 +63,7 @@ def height(x, y):
     h = inland + (1.6 - inland) * sm(0.70, 0.84, s)
     h = h + (-0.5 - h) * sm(0.84, 1.03, s)
     h = h + (-10.0 - h) * sm(1.0, 1.45, s)
+    h = h - 20.0 * sm(1.25, 1.9, s)          # deeper sea floor: stays under water when the creature lifts the island
     return h
 
 
@@ -833,7 +835,7 @@ def build(seed=11):
     nbh.L.new(hc, bhl.inputs["Base Color"])
     hull = obj_from("hull", V, F, [m_hull], smooth=True, parent=BOAT)
     hull.modifiers.new("sol", "SOLIDIFY").thickness = 0.05
-    prim("cube", "fl", (0.1, 0, -0.36), wood, BOAT, size=1, scale=(3.4, 0.9, 0.04), smooth=False)
+    prim("cube", "fl", (-0.5, 0, -0.33), wood, BOAT, size=1, scale=(2.2, 0.6, 0.04), smooth=False)
     for sx in (-0.75, 0.45):
         prim("cube", "seat", (sx, 0, -0.08), wood, BOAT, size=1, scale=(0.32, 1.5, 0.05), smooth=False)
     m_mot, _, _ = mat("motor", (0.06, 0.06, 0.07), 0.35)
@@ -891,7 +893,8 @@ def build(seed=11):
     bs = nbw.sep(tcb.outputs["Object"])
     ell = nbw.math("ADD", nbw.math("POWER", nbw.math("DIVIDE", nbw.math("SUBTRACT", bs[0], 0.0), 1.85), 2.0),
                    nbw.math("POWER", nbw.math("DIVIDE", bs[1], 0.52), 2.0))
-    inside = nbw.math("LESS_THAN", ell, 1.0)
+    # only above the floorboards: in a trough the waterline narrows and a cut there would expose the dark hull bottom
+    inside = nbw.math("MULTIPLY", nbw.math("LESS_THAN", ell, 1.0), nbw.math("GREATER_THAN", bs[2], -0.38))
     out = nbw.N["Material Output"]
     trw = nbw.node("ShaderNodeBsdfTransparent")
     mxw = nbw.node("ShaderNodeMixShader")
@@ -1053,10 +1056,11 @@ def update(D, st):
     _set("wake", D["wake"], "location", (bx, by, 3))
     _set("waker", D["wake"], "rotation_euler", (0, 0, math.radians(yaw)))
     _set("wakev", D["wake_v"], "default_value", st["wake"])
-    _set("wakeh", D["wake"], "hide_render", st["wake"] <= 0)
+    _set("wakeh", D["wake"], "hide_render", st["wake"] <= 0 or bool(os.environ.get("TB_NOWAKE")))
     _set("wakem", D["wake"].modifiers["sw"], "show_render", st["wake"] > 0)
     _set("wakem2", D["wake"].modifiers["sw"], "show_viewport", st["wake"] > 0)
     _set("sky", D["world"].inputs["Strength"], "default_value", st["sky"], 1e-3)
+    _set("disc", D["skytex"], "sun_disc", bool(st.get("disc", True)))   # no glaring sun glint at dusk
     _set("sun", D["sun_l"], "energy", st["sun"], 1e-3)
 
 
@@ -1080,6 +1084,7 @@ def lights(scene, D, el=13.0, az=-25.0):
     nt.links.new(sky.outputs["Color"], bg.inputs["Color"])
     bg.inputs["Strength"].default_value = 0.3
     D["world"] = bg
+    D["skytex"] = sky
     sun = bpy.data.lights.new("sun", "SUN")
     sun.energy = 3.6
     sun.angle = math.radians(1.5)

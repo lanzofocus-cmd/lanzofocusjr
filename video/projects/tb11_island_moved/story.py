@@ -126,8 +126,8 @@ def head_state(t):
     elif t < 39.7:
         z = lerp(-6.5, -0.9, ease(seg(t, *T_SURFACE))) + 0.15 * math.sin(t * 1.3)
     else:
-        z = -0.9 + 7.5 * ease(seg(t, 39.7, 43.7))
-    pitch = 9.0 * ease(seg(t, 39.7, 43.7))
+        z = -0.9 + 10.0 * ease(seg(t, 39.7, 43.7))
+    pitch = 12.0 * ease(seg(t, 39.7, 43.7))
     return (hx, hy, z), pitch
 
 
@@ -189,7 +189,7 @@ def world_state(t):
         head_foam=seg(t, 31.9, 32.6) * (1 - 0.4 * seg(t, 35, 37)), head=head, head_pitch=hp,
         eye_glow=eye, lid=78.0 * ease(seg(t, *T_LID)) ** 0.7,
         boat=boat_state(t), wake=1.0 if (sh == "B1" or t > 39.9) else 0.0,
-        sky=lerp(0.3, 0.06, sky_k), sun=lerp(3.6, 0.45, sky_k),
+        sky=lerp(0.3, 0.06, sky_k), sun=lerp(3.6, 0.45, sky_k), disc=t < 32.6,
     )
 
 
@@ -452,7 +452,7 @@ def state(who, t):
         u = t - 37.2
         lead = {"rex": 0.0, "theo": -1.4, "jax": 0.8}[who]
         y = -48.0 - 4.6 * u - lead
-        x = {"rex": 0.3, "theo": -1.4, "jax": 1.9}[who] + 0.15 * math.sin(t * 7 + lead)
+        x = {"rex": 0.3, "theo": -1.4, "jax": 1.0}[who] + 0.15 * math.sin(t * 7 + lead)
         sw = math.sin(t * 15 + lead)
         p.update(expr="panic" if who != "rex" else "angry", walk=t * 15 + lead, la=50 + 45 * sw, le=70,
                  ra=50 - 45 * sw, re=70, lean=0, look=0, sweat=1 if who != "rex" else 0)
