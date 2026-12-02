@@ -505,6 +505,15 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
                         lg = logo(fg, 760)
                         lg = lg.copy(); lg.putalpha(lg.getchannel("A").point(lambda v, q=a2: int(v * q)))
                         layer.alpha_composite(lg, (int(W / 2 - lg.width / 2), int(H * 0.56)))
+                    song_name = getattr(mod, "SONG_NAME", "")
+                    a3 = ease((local - 0.8) / 0.35)
+                    if song_name and a3 > 0:  # "Song name: ..." under the logo
+                        txt = f"Song name: {song_name}"
+                        sz = 58
+                        while sz > 30 and font(pfont, sz).getlength(txt) > W * 0.86:
+                            sz -= 2
+                        paste(layer, txt, pfont, sz, fg, W / 2 - font(pfont, sz).getlength(txt) / 2, H * 0.80,
+                              alpha=a3, blur=(1 - a3) * 6)
                     zoom = 1 + 0.02 * clamp(local / 3)
                 else:
                     fsz = 140
