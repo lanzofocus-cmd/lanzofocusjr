@@ -145,3 +145,4 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   bottom centre, tinted to the text colour (cream on burgundy, burgundy on cream, black on white). No @handle, no star.
 - build.sh picks typo.py automatically when scenes.py sets STYLE. Fonts live in `video/assets/fonts/` (OFL).
 - Whisper (faster-whisper small.en in video/tts/whisper, not committed) works on sung vocals only with per-line windows + that line's lyrics as initial_prompt (whole-song or prompt-less runs hallucinate); decode audio to a numpy array first (PyAV version clash). Used for E22's second half, where the reference text lagged 0.3-0.9 s.
+- Snap only when the reference lags: run `python3 video/tools_whispercheck.py proj` (per-line Whisper vs our times). If the reference already matches Whisper (E23), set SNAP_VOICE = False - snapping then makes words 0.1-0.2 s early.
