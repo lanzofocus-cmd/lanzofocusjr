@@ -27,7 +27,7 @@ ev = [i for k, i in enumerate(ev) if k == 0 or i - ev[k - 1] >= 3]
 times = [round(i / 30, 2) for i in ev]
 print(len(times), "events:", " ".join(f"{t:.2f}" for t in times))
 # sheet of frames 3 frames after each event
-fw = 300
+fw = int(os.environ.get("FW", "300"))
 frames = []
 for t in times:
     crop = os.environ.get("CROP", "")  # e.g. CROP=iw*0.8:ih*0.4:iw*0.1:ih*0.3 to zoom on small text
@@ -38,7 +38,7 @@ for t in times:
     im = Image.frombytes("RGB", (fw, fh), raw[:fw * fh * 3])
     ImageDraw.Draw(im).text((4, 2), f"{t:.2f}", fill=(255, 0, 0), font=ImageFont.load_default(18))
     frames.append(im)
-cols = 8
+cols = int(os.environ.get("COLS", "8"))
 fh = frames[0].height if frames else 1
 sheet = Image.new("RGB", (cols * fw, ((len(frames) + cols - 1) // cols) * fh))
 for k, im in enumerate(frames):
