@@ -1,0 +1,14 @@
+STYLE = "burgundy"
+FONT = "sans"
+TITLE = "poker face"
+SONG = "song.m4a"
+SONG_NAME = "Poker Face - Lady Gaga (remix)"
+CLIP = (1.0, 12.6)
+OUTPUT = "E24_Poker_Face_v1_16x9.mp4"
+INTRO = "sparkle"
+LYRICS = '''
+*{2.07}I* {2.27}wanna *{2.67}HOLD* *{2.94}'EM* {3.21}like *{3.47}THEY* {3.68}do {3.94}in *{4.14}TEX* *{4.41}TEXAS* *{4.61}PLEASE*
+*{5.48}FOLD* *{5.82}'EM* *{6.02}LET* *{6.29}'EM* *{6.49}HIT* *{6.69}ME* *{6.89}RAISE* *{7.23}IT* *{7.43}BA* *{7.63}BABY* *{7.83}STAY* *{8.07}WITH* *{8.27}ME*
+{8.80}o {9.01}okay
+{9.27}love {9.47}lovegame *{9.68}IN* *{9.94}INTU* *{10.08}INTUI* *{10.28}INTUITION* *{10.55}PLAY* {10.88}the *{11.02}CARDS* {11.35}with *{11.55}SPADES* {11.82}to *{12.02}START*
+'''
