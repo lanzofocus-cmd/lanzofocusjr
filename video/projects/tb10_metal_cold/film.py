@@ -355,7 +355,7 @@ def pop_tag(c, txt, x, y, t, t0, col, size, t1=None):
     a = k * (1 - (seg(t, t1, t1 + 0.2) if t1 else 0))
     c.save()
     c.translate(x, y)
-    sc = back_out(k, 2.5) if k < 1 else 1
+    sc = max(0.01, back_out(k, 2.5) if k < 1 else 1)
     c.scale(sc, sc)
     tag(c, txt, 0, 0, a, col, size)
     c.restore()

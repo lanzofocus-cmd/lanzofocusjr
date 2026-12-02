@@ -9,7 +9,7 @@ background). Make ONE video at a time; plan the full scene sequence first. Episo
 | 2 | TaleBros #7 | The Ice That Got Colder | done, 26.6 s (`video/projects/tb07_salty_ice/`) |
 | 3 | TaleBros #8 | The Corner That Kept Cracking | done, 26.2 s (`video/projects/tb08_corner_stress/`) |
 | 4 | TaleBros #9 | The Lake That Made Everyone Float | done, 27.2 s (`video/projects/tb09_salt_lake/`) |
-| 5 | TaleBros #10 | Why Metal Feels Colder Than Wood | todo |
+| 5 | TaleBros #10 | Why Metal Feels Colder Than Wood | done, 27.0 s (`video/projects/tb10_metal_cold/`) |
 
 ## 1. THE BRIDGE THAT WASN'T THERE — perspective / visual illusions
 Lesson: objects at different distances can appear connected depending on the viewing angle.
