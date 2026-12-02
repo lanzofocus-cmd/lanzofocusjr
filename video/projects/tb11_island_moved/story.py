@@ -396,7 +396,7 @@ def state(who, t):
             if t > 25.4:                          # throws an arm out in front of Jax
                 p.update(expr="angry", ra=lerp(30, 88, ease(seg(t, 25.4, 25.6))), re=0, la=30, le=30, look=16)
         else:
-            x, y = pcx + 1.9, pcy - 6.0
+            x, y = pcx + (1.45 if sh == "M3" else 1.9), pcy - 6.0   # M3: out from behind the bush
             p.update(expr="grin", arms="pockets", look=-10, looky=6, blink=blink(t, 20.7))
             if t > T_COUNT[0]:
                 p.update(expr="neutral", arms=None, la=20, le=30, ra=20, re=30, look=-10)

@@ -361,6 +361,8 @@ def bubbles(c, t, meta):
         sx, sy = card_point(pts, 0, -600)
         sx = max(250, min(W - 250, sx))
         sy = max(520, min(H - 380, sy))
+        if k == "jax2":          # keep the watcher tree's eyes clear
+            sx, sy = sx - 40, sy - 300
         tb.speech_bubble(c, TEXT[k], sx, sy, 1 if sx < W / 2 else -1, prog, size=size, maxw=660, above=90)
 
 
