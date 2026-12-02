@@ -94,6 +94,9 @@ def font(kind, size):
     elif kind == "sans":
         f = ImageFont.truetype(os.path.join(FD, "Archivo.ttf"), size)
         f.set_variation_by_axes([620, 100])
+    elif kind == "cond":  # condensed grotesk for the moving-text style
+        f = ImageFont.truetype(os.path.join(FD, "Archivo.ttf"), size)
+        f.set_variation_by_axes([560, 62])
     elif kind == "grotesk":
         f = ImageFont.truetype(os.path.join(FD, "Archivo.ttf"), size)
         f.set_variation_by_axes([430, 92])
@@ -402,7 +405,12 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
             local = T - st
             out_p = clamp((T - (en - exit_d)) / exit_d)  # exit
             prog = clamp(local / max(0.3, en - st))
-            if kind == "x":
+            if getattr(mod, "MOTION", False) and kind in "pxb":
+                import kinetic
+                mode = getattr(mod, "CARD_MODES", {}).get(round(st, 3), "line")
+                zoom = kinetic.draw(layer, mode, [w.replace("*", "") if kind != "x" else w for w in words], times,
+                                    T, st, en, fg, bgc, font, paste)
+            elif kind == "x":
                 word = words[0]
                 maxw, maxh = W * 0.72, H * 0.5
                 size = 700

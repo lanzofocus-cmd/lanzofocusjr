@@ -230,7 +230,7 @@ def main():
     half = sorted(beats + [b + (beats[1] - beats[0]) / 2 for b in beats])
 
     # parse lyrics
-    rows, row_pins = [], []
+    rows, row_pins, row_modes = [], [], []
     for raw in mod.LYRICS.strip().splitlines():
         raw = raw.strip()
         if not raw:
@@ -240,6 +240,11 @@ def main():
         if m:
             ts = int(m.group(1)) * 60 + float(m.group(2)) - clip0 + pre
             raw = m.group(3)
+        mode = None  # "@rise" etc. at the start of a line: moving-text mode for MOTION edits
+        if raw.startswith("@"):
+            mode, _, raw = raw.partition(" ")
+            mode = mode[1:]
+        row_modes.append(mode)
         # {t} in front of a word pins it to song time t (seconds), e.g. "{2.33}i {2.70}don't"
         pins = [float(m_.group(1)) - clip0 + pre for m_ in re.finditer(r"\{([\d.]+)\}", raw)]
         has_pin = [bool(re.match(r"\*?\{", tok)) for tok in raw.lstrip("!").replace("/", " ").split()]
@@ -316,6 +321,9 @@ def main():
             tt = flat_t[k:k + len(ws)]
             k += len(ws)
             cards.append((kind, ws, tt, tt[0]))  # a card never appears before its first word is sung
+            if row_modes[ri]:
+                mod.CARD_MODES = getattr(mod, "CARD_MODES", {})
+                mod.CARD_MODES[round(tt[0], 3)] = row_modes[ri]
     cards.sort(key=lambda c: c[3])
     # long gaps between sung words become an instrumental notes card
     out_cards = []
