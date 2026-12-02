@@ -246,13 +246,14 @@ def main():
             mode = mode[1:]
         row_modes.append(mode)
         # {t} in front of a word pins it to song time t (seconds), e.g. "{2.33}i {2.70}don't"
-        pins = [float(m_.group(1)) - clip0 + pre for m_ in re.finditer(r"\{([\d.]+)\}", raw)]
+        pins = [float(m_.group(2)) - clip0 + pre for m_ in re.finditer(r"\{(=?)([\d.]+)\}", raw)]
+        exact_pins = [bool(m_.group(1)) for m_ in re.finditer(r"\{(=?)([\d.]+)\}", raw)]
         has_pin = [bool(re.match(r"\*?\{", tok)) for tok in raw.lstrip("!").replace("/", " ").split()]
-        raw = re.sub(r"\{[\d.]+\}", "", raw)
+        raw = re.sub(r"\{=?[\d.]+\}", "", raw)
         if raw.startswith("!"):
             raw = " ".join(f"*{w.upper()}*" for w in raw[1:].split())
         rows.append((ts, raw))
-        row_pins.append((pins, has_pin))
+        row_pins.append((pins, has_pin, exact_pins))
 
     ww = whisper_words(song, start, end)
     words_all = [(ri, w) for ri, (_, r) in enumerate(rows) if r != "~" for _, ws in typo.parse(r) for w in ws]
@@ -289,7 +290,8 @@ def main():
         i = j
     # pinned words keep their exact times (no snapping)
     pinned = set()
-    for ri, (pins, has_pin) in enumerate(row_pins):
+    exact = set()
+    for ri, (pins, has_pin, ex) in enumerate(row_pins):
         ks = [k for k, (r, _) in enumerate(words_all) if r == ri]
         it = iter(pins)
         if rows[ri][1] == "~":
@@ -297,9 +299,33 @@ def main():
         if pins and (len(ks) != len(has_pin) or sum(has_pin) != len(pins)):  # never let pins slide onto the wrong words
             raise SystemExit(f"pin mismatch in lyric line {ri + 1}: {len(ks)} words, {len(has_pin)} tokens, "
                              f"{sum(has_pin)} pinned tokens, {len(pins)} times")
+        ie = iter(ex)
         for k, hp in zip(ks, has_pin):
             if hp:
                 flat_t[k] = next(it); pinned.add(k)
+                if next(ie):
+                    exact.add(k)
+    # pinned times usually come from a reference edit whose text lags the voice; move each word to where the voice
+    # actually starts it (vocal onset up to 0.35 s earlier / 0.06 s later), in order, never two words on one onset
+    if getattr(mod, "SNAP_VOICE", True) and pinned:
+        pk2 = peaks(env, wait=0.06, k=0.4)
+        on2 = pk2 * DT
+        prev = -1.0
+        moved = []
+        for k in sorted(pinned, key=lambda k: flat_t[k]):
+            t = flat_t[k]
+            if k in exact:
+                prev = t
+                continue
+            c = [o for o in on2 if t - 0.35 <= o <= t + 0.06 and o > prev + 0.07]
+            if c:
+                o = min(c, key=lambda o: abs(o - (t - 0.08)))
+                moved.append(t - o)
+                flat_t[k] = float(o)
+            prev = flat_t[k]
+        if moved:
+            print(f"voice snap: {len(moved)}/{len(pinned)} words moved, median {np.median(moved):+.3f}s, "
+                  f"max {max(moved):+.2f}s")
     # snap to the beat / half-beat grid when within 70 ms
     for k, t in enumerate(flat_t):
         if k in pinned:

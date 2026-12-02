@@ -14,7 +14,7 @@ LYRICS = '''
 {6.30}i {6.40}know {6.60}my {6.90}time / {7.30}gon' *{7.80}COME*
 {8.70}just {8.95}me {9.10}and {9.25}my *{9.60}MAKER*
 {11.60}i'm {11.70}gonna {12.10}make {12.20}the *{12.50}PAPER*
-*{13.70}I'M* *{14.10}GONNA* *{14.40}MAKE* *{14.70}THE* *{15.10}PA* *{15.70}PAPER*
+*{13.70}I'M* *{14.10}GONNA* *{14.40}MAKE* *{14.70}THE* *{15.10}PA* *{=15.66}PAPER*
 {17.00}i'm {17.10}gonna *{17.50}MAKE* *{17.80}DOLLAR* *{18.50}BILLS*
 {19.60}i'm {19.80}gonna {20.10}get {20.50}paid, *{21.10}YEAH*
 '''

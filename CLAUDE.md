@@ -127,9 +127,15 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
 - Extra styling: `#` at the start of a line = phrases on a full-width highlight bar; `_word_` = highlighted word (box in
   the text colour, word cut out); punch words glow. NO rain (user disliked it, removed).
 
-- **Moving-text style (`MOTION = True`, `kinetic.py`)** from the user's "fake love" reference, on our colours: start a
-  lyric line with `@rise | @line | @two | @spin | @giant | @zoom` (see kinetic.py). Use with `FLIP_WORDS = False`,
-  `FLIP_BEATS = 0` (background flips per line). Example: `projects/songedits/e22b`.
+- Moving-text style (`MOTION = True`, `kinetic.py`, `@rise|@line|@two|@spin|@giant|@zoom`) exists but the **user
+  rejected it: keep the old style** for all edits.
+- **Voice snap (default, `SNAP_VOICE = True`):** times read from reference edits lag the voice (~0.1 s, up to 0.35 s;
+  the user noticed "text is delayed"). songedit moves every pinned word to the vocal onset where it is actually sung
+  (REPET-SIM vocals, onset up to 0.35 s earlier / 0.06 s later, in order). `{=t}` = exact, never snapped (use for a
+  word that lands on a later syllable of a held word, e.g. PA -> {=15.66}PAPER).
+- **Sync QA before sending:** (1) spectrogram of the isolated vocals with every word marker drawn on it - each marker
+  must sit at the start of its syllable's harmonics; (2) cross-correlate the output audio with the song to confirm
+  the expected offset (song time - CLIP start + PREROLL length); (3) the lyric completeness check.
 
 ## Kinetic-typography look (`typo.py`, shared by song edits and the `t1_*` test edits)
 - **Always the brand colours Deep Burgundy `#4B0D0D` and Warm Cream `#F5DCAB`**: background flips between them,
