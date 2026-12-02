@@ -487,6 +487,15 @@ def draw_bro(ctx, who, p):
     legs = p.get("legs", "stand")
     for sgn in ((-1, 1) if legs != "none" else ()):   # "none": hidden (e.g. under water)
         hipx, hipy = sgn * 22, -182
+        if legs == "kneel":   # front view, left knee down, right foot planted; caller lowers the body (y=+75)
+            if sgn < 0:
+                pts, (fx, fy) = [(hipx, hipy), (-38, -92)], (-46, -76)
+            else:
+                pts, (fx, fy) = [(hipx, hipy), (54, -142), (52, -98)], (58, -76)
+            limb(ctx, pts, 36, PANTS)
+            ellipse(ctx, fx, fy - 14, 34 if sgn > 0 else 26, 18 if sgn > 0 else 14)
+            fs(ctx, L["shoe"], 5.5)
+            continue
         if walk is not None:
             sw = math.sin(walk + (0 if sgn < 0 else math.pi))
             fx, fy = sgn * 24 + 34 * sw, -max(0.0, -math.cos(walk + (0 if sgn < 0 else math.pi))) * 22
