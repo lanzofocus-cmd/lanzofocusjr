@@ -187,7 +187,10 @@ def whisper_words(path, start, end):
         if not os.path.isdir(mdir):
             return None
         m = WhisperModel("small.en", device="cpu", compute_type="int8", download_root=mdir)
-        segs, _ = m.transcribe(path, word_timestamps=True, vad_filter=False, clip_timestamps=[start, end or 1e9])
+        # decode with ffmpeg ourselves: faster-whisper's own loader clashes with the installed PyAV version
+        audio = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-ac", "1", "-ar", "16000", "-f",
+                                              "f32le", "-"], capture_output=True, check=True).stdout, np.float32)
+        segs, _ = m.transcribe(audio, word_timestamps=True, vad_filter=False, clip_timestamps=[start, end or 1e9])
         return [(w.word.strip().lower(), w.start - start) for s in segs for w in s.words]
     except Exception as ex:  # fall back to onset alignment
         print("whisper unavailable:", ex)

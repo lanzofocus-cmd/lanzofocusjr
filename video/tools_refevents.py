@@ -6,7 +6,7 @@ Prints the times where the picture changes (a word appears / card flips) and wri
 just after each change, labelled with its time, so the lyric at each moment can be read off. Stop before the
 TikTok outro with end_s.
 """
-import subprocess, sys
+import os, subprocess, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
@@ -30,8 +30,10 @@ print(len(times), "events:", " ".join(f"{t:.2f}" for t in times))
 fw = 300
 frames = []
 for t in times:
+    crop = os.environ.get("CROP", "")  # e.g. CROP=iw*0.8:ih*0.4:iw*0.1:ih*0.3 to zoom on small text
     raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t + 0.12:.2f}", "-i", ref, "-frames:v", "1", "-vf",
-                          f"scale={fw}:-2", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout
+                          (f"crop={crop}," if crop else "") + f"scale={fw}:-2", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                         capture_output=True).stdout
     fh = len(raw) // (fw * 3)
     im = Image.frombytes("RGB", (fw, fh), raw[:fw * fh * 3])
     ImageDraw.Draw(im).text((4, 2), f"{t:.2f}", fill=(255, 0, 0), font=ImageFont.load_default(18))
