@@ -148,3 +148,4 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
 - Snap only when the reference lags: run `python3 video/tools_whispercheck.py proj` (per-line Whisper vs our times). If the reference already matches Whisper (E23), set SNAP_VOICE = False - snapping then makes words 0.1-0.2 s early.
 - singing() can mistake synth drops for vocals: if the reference shows no text in a gap (instrumental drop/outro), add `[m:ss] ~` there explicitly (E24 Poker Face drop 16.2-20.6 s).
 - End card shows `Song name: <SONG_NAME>` when set in edit.py (latin letters only; transliterate Cyrillic). Look names up; if unknown, ask the user.
+- Phrase-only references (text fades in per line): give LYRICS as `[s.ss] line` and run `python3 video/tools_autopin.py proj` - Whisper fills each word's time (E39-E44).
