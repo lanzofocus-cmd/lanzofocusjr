@@ -889,8 +889,8 @@ def build(seed=11):
     tcb = nbw.node("ShaderNodeTexCoord")
     tcb.object = BOAT
     bs = nbw.sep(tcb.outputs["Object"])
-    ell = nbw.math("ADD", nbw.math("POWER", nbw.math("DIVIDE", nbw.math("SUBTRACT", bs[0], 0.05), 2.1), 2.0),
-                   nbw.math("POWER", nbw.math("DIVIDE", bs[1], 0.74), 2.0))
+    ell = nbw.math("ADD", nbw.math("POWER", nbw.math("DIVIDE", nbw.math("SUBTRACT", bs[0], 0.0), 1.85), 2.0),
+                   nbw.math("POWER", nbw.math("DIVIDE", bs[1], 0.52), 2.0))
     inside = nbw.math("LESS_THAN", ell, 1.0)
     out = nbw.N["Material Output"]
     trw = nbw.node("ShaderNodeBsdfTransparent")

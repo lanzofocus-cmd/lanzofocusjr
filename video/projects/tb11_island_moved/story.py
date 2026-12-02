@@ -188,7 +188,7 @@ def world_state(t):
         swirl=ease(seg(t, 29.4, 32.0)), churn=seg(t, 31.4, 33.4),
         head_foam=seg(t, 31.9, 32.6) * (1 - 0.4 * seg(t, 35, 37)), head=head, head_pitch=hp,
         eye_glow=eye, lid=78.0 * ease(seg(t, *T_LID)) ** 0.7,
-        boat=boat_state(t), wake=1.0 if (t < 10.4 or t > 39.9) else 0.0,
+        boat=boat_state(t), wake=1.0 if (sh == "B1" or t > 39.9) else 0.0,
         sky=lerp(0.3, 0.06, sky_k), sun=lerp(3.6, 0.45, sky_k),
     )
 
@@ -287,9 +287,9 @@ def state(who, t):
         roll = boat_state(t)[5]
         p.update(lean=-roll * 0.8)
         if who == "rex":                          # steers, eyes on the horizon
-            p.update(expr="smirk", ra=60, re=30, la=20, le=40, look=10, blink=blink(t, 6.1, 9.0))
+            p.update(expr="smirk", la=55, le=35, ra=12, re=8, look=10, blink=blink(t, 6.1, 9.0))   # hand back on the tiller
             if t > START["jax1"]:
-                p.update(expr="grin", look=14)
+                p.update(expr="grin", look=14, ra=60, re=-10)
         elif who == "theo":                       # studies the chart
             p.update(expr="skeptical", la=40, le=90, ra=40, re=90, hold_r=prop_map(-38, -6), look=-6, looky=8,
                      blink=blink(t, 5.4, 8.2))
