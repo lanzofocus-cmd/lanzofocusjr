@@ -229,14 +229,27 @@ def main():
     pk = peaks(env)
     ons, strength = pk * DT, env[pk]
     beats, bpm = beat_grid(full, length)
-    if getattr(mod, "DROP_SONG", None) is not None:  # lock the beat grid onto the drop (song time)
+    if getattr(mod, "BPM", None) and getattr(mod, "BEAT_ANCHOR", None) is not None:
+        # measured tempo + one known beat (song time): exact grid; the pre-roll gets its own grid (its song times)
+        per = 60.0 / mod.BPM
+        def grid(t0, t1, off):  # beats of song span [t0, t1) placed at output offset off
+            n0 = int(np.ceil((t0 - mod.BEAT_ANCHOR) / per))
+            out_ = []
+            t = mod.BEAT_ANCHOR + n0 * per
+            while t < t1:
+                out_.append(off + t - t0); t += per
+            return out_
+        beats = (grid(mod.PREROLL[0], mod.PREROLL[1], 0.0) if getattr(mod, "PREROLL", None) else []) + \
+            grid(clip0, clip0 + length - pre, pre)
+        print(f"beat grid: {mod.BPM} BPM anchored at {mod.BEAT_ANCHOR}, {len(beats)} beats")
+    if getattr(mod, "DROP_SONG", None) is not None:  # drop flash + hard pulses here (song time)
         d_out = mod.DROP_SONG - clip0 + pre
-        per = beats[1] - beats[0]
-        shift = d_out - min(beats, key=lambda b: abs(b - d_out))
-        beats = [b + shift for b in beats]
-        beats = sorted(set([round(b - per, 4) for b in beats[:1]] + beats)) if beats[0] - per > 0 else beats
+        if not getattr(mod, "BPM", None):
+            per = beats[1] - beats[0]
+            shift = d_out - min(beats, key=lambda b: abs(b - d_out))
+            beats = [b + shift for b in beats]
         mod.DROP = d_out
-        print(f"drop at {d_out:.2f} s (output), beat grid shifted {shift:+.3f} s")
+        print(f"drop at {d_out:.2f} s (output)")
     print(f"{length:.1f}s  ~{bpm:.1f} BPM  {len(ons)} vocal-band onsets")
     half = sorted(beats + [b + (beats[1] - beats[0]) / 2 for b in beats])
 

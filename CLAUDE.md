@@ -156,3 +156,11 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   the first lyric (= the drop); `SKULL_DUR = s` does the same for the skull; a `[m:ss] ~` row at the clip start shows
   "♪♪♪" over the build-up before the intro. Start the audio a whole number of beats before the drop. The sparkle now
   covers the frame exactly at the end of its intro (r = 10 + 2300·ease).
+- **Syllable builds (default for new song edits: `SYLLABLES = True`):** words with 2+ syllables build up while sung
+  (am -> ambu -> ambulance, im -> impul -> impulsive), split by vowel groups (digraphs th/sh/ch kept together), spread
+  over the word's time until the next word (max 0.9 s). Works for small phrase words and big punch words.
+- **Multiple versions of one song = different parts** (hook, chorus, second drop...), never the same lines 5 times.
+  Measure the tempo across the whole song (two drops must be a whole number of bars apart); set `BPM` + `BEAT_ANCHOR`
+  (one known beat, song time) for an exact grid. Mid-song parts: PREROLL from the build-up instrumental ending on the
+  same beat phase as the clip start (music stays on the grid). Set `STAR_WIPE = False` (old opening wipe) in skull edits.
+  IMPULSIVE = The Kid LAROI "impulsive" (slowed), 112.98 BPM, drops 34.075 / 102.052 s, hook 57-67.5 s.

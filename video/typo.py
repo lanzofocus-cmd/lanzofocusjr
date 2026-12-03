@@ -216,6 +216,41 @@ def text_fx(layer, T, kick):
     return out
 
 
+def syllable_parts(word):
+    """'ambulance' -> ['am', 'ambu', 'ambulance'] (progressive syllable builds); short words -> [word]."""
+    core = word.rstrip(",.!?")
+    tail = word[len(core):]
+    low = core.lower()
+    V = "aeiouy"
+    groups = [(m.start(), m.end()) for m in re.finditer(r"[aeiouy]+", low)]
+    if groups and low.endswith("e") and len(groups) > 1 and groups[-1][0] == len(low) - 1 and not low.endswith(("le", "ee")):
+        groups = groups[:-1]  # silent final e
+    if len(groups) < 2 or len(core) < 4 or not core.replace("'", "").isalpha():
+        return [word]
+    cuts = []
+    for (s1, e1), (s2, e2) in zip(groups, groups[1:]):
+        cl = s2 - e1  # consonants between the vowel groups
+        mid = low[e1:s2]
+        if cl >= 2 and mid[:2] in ("th", "sh", "ch", "ph", "wh", "gh", "ck") and cl == 2:
+            cuts.append(e1)  # keep digraphs together: a-ny-thing
+        elif cl >= 2 and mid[-2:] in ("th", "sh", "ch", "ph", "wh", "gh"):
+            cuts.append(s2 - 2)
+        else:
+            cuts.append(e1 + (1 if cl >= 2 else 0) if cl else e1)
+    parts = [core[:c] for c in cuts if 0 < c < len(core)]
+    return parts + [core + tail] if parts else [word]
+
+
+def syl_text(word, T, wt, nxt):
+    """Prefix of word to show at time T (word starts at wt; next word at nxt)."""
+    parts = syllable_parts(word)
+    if len(parts) == 1:
+        return word
+    span = min(max(0.2, (nxt or wt + 0.7) - wt), 0.9)
+    k = int((T - wt) / (span / len(parts)))
+    return parts[min(len(parts) - 1, max(0, k))]
+
+
 # ------------------------------------------------------------------ word timings
 def load_audio(path, sr=16000):
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"],
@@ -417,6 +452,8 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
                                     T, st, en, fg, bgc, font, paste)
             elif kind == "x":
                 word = words[0]
+                if getattr(mod, "SYLLABLES", False):
+                    word = syl_text(word, T, times[0], starts[ci + 1] if ci + 1 < len(cards) else None)
                 maxw, maxh = W * 0.72, H * 0.5
                 size = 700
                 f = font("punch", size)
@@ -463,6 +500,10 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
                                 k += 1
                                 continue
                             wt = times[k] - (0.0 if fast else 0.05); k += 1  # song edits: never before it's sung
+                            w_full = w
+                            if getattr(mod, "SYLLABLES", False):
+                                nx = times[k] if k < len(times) else (starts[ci + 1] if ci + 1 < len(cards) else None)
+                                w = syl_text(w, T, times[k - 1], nx)
                             a = clamp((T - wt) / ramp_p)
                             if a > 0:
                                 sheen = 0.0 if fast else clamp(1 - (T - wt) / 0.55)
@@ -474,7 +515,7 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
                                     c = fg if tcol == bgc else bgc
                                 paste(layer, w, pfont, size, c, x, y0 + li * lh + (lh - asc) * 0.5 - size * 0.08 + (1 - ease(a)) * 10,
                                       alpha=ease(a) * (1 - out_p), blur=(1 - a) * 7 + out_p * 8)
-                            x += f.getlength(w) + sp
+                            x += f.getlength(w_full) + sp
                     zoom = 1 + 0.03 * prog
                 else:  # mono: left-aligned grotesk, narrow column
                     size, lines, widths, lh, sp = fit(words, "grotesk", 150, W * 0.3, H * 0.5, "l")
