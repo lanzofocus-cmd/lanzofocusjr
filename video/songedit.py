@@ -391,6 +391,7 @@ def main():
             ft = length
         ft = min(ft, length)
         tail = max(0.0, ft + cta - length)
+        tail = max(tail, getattr(mod, "MIN_TOTAL", 0) - length)  # minimum video length: end card stays up longer
         cards.append(("f", [], [ft], ft))
         print(f"CTA at {ft:.2f} (+{tail:.2f}s tail)")
     json.dump({"bpm": bpm, "cards": cards}, open(os.path.join(proj, "cards.json"), "w"), indent=0)

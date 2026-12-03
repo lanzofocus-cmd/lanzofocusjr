@@ -11,11 +11,11 @@ L = {
 "N2": "[0:24.00] ~",
 }
 V = {  # name: (clip, preroll, intro, lines)
- "pf1": ((1.0, 12.6), None, "star", "A B C D"),
- "pf2": ((4.95, 16.9), (16.4, 17.45), "skull", "B C D E N1"),
- "pf3": ((12.0, 24.4), None, "star", "E N1 F G"),
- "pf4": ((8.62, 18.6), (16.4, 17.45), "skull", "C D E N1"),
- "pf5": ((17.6, 29.6), None, "star", "F G N2"),
+ "pf1": ((1.0, 16.9), None, "star", "A B C D E N1"),
+ "pf2": ((4.95, 20.5), (16.3, 17.8), "skull", "B C D E N1"),
+ "pf3": ((8.6, 24.4), (16.4, 17.45), "star", "C D E N1 F G"),
+ "pf4": ((12.05, 29.6), (16.4, 17.2), "skull", "E N1 F G N2"),
+ "pf5": ((9.15, 24.4), (16.4, 17.45), "star", "D E N1 F G"),
 }
 for i, (k, (clip, pre, intro, lines)) in enumerate(V.items(), 1):
     os.makedirs(k, exist_ok=True)
@@ -28,6 +28,7 @@ FONT = "sans"
 TITLE = "poker face"
 SONG = "song.m4a"
 SONG_NAME = "Poker Face - Lady Gaga (remix)"
+MIN_TOTAL = 17.5
 CLIP = {clip}
 {p}OUTPUT = "E24_Poker_Face_v{i}_16x9.mp4"
 {it}
