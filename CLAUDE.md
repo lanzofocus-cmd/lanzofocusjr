@@ -169,3 +169,9 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   (one known beat, song time) for an exact grid. Mid-song parts: PREROLL from the build-up instrumental ending on the
   same beat phase as the clip start (music stays on the grid). Set `STAR_WIPE = False` (old opening wipe) in skull edits.
   IMPULSIVE = The Kid LAROI "impulsive" (slowed), 112.98 BPM, drops 34.075 / 102.052 s, hook 57-67.5 s.
+- Karaoke-style references (upcoming words shown grey, then lit): the grey appearance is 0.1-0.4 s EARLY - time
+  words from the voice (Whisper / onsets), not from when they appear (E60).
+- `video/tools_fixpins.py proj wcheck.txt eNN`: applies tools_whispercheck offsets to the pins (from cards.json, so
+  after voice snap), line median for unmatched words, keeps order. Afterwards scan for words <0.1 s apart (clamp
+  artifacts) and fix them by hand (batch E58-E66).
+- Syllable builds show a word whole if the next word follows within 0.16 s (no half word next to the next one).

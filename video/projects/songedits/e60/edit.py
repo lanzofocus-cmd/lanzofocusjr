@@ -12,7 +12,7 @@ SKULL = 0
 STAR_WIPE = False
 LYRICS = '''
 {=2.36}gotta {=2.51}capitalize {=3.06}every {=3.48}mornin'
-{=4.49}after {=4.79}this {=4.99}then {=5.04}I'm {=5.29}takin' {=5.68}over
+{=4.49}after {=4.79}this {=4.95}then {=5.06}I'm {=5.29}takin' {=5.68}over
 {=6.36}talking *{=6.63}BODY*
 {=8.03}yeah
 {=8.70}if {=8.80}I {=8.90}take {=9.26}this {=9.58}percocet ¦ {=8.68}(you {=8.88}got {=9.18}a {=9.48}perfect {=9.98}one)
