@@ -463,7 +463,8 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
             kind, words, times, st = cards[ci]
             en = starts[ci + 1] if ci + 1 < len(cards) else end
             local = T - st
-            out_p = clamp((T - (en - exit_d)) / exit_d)  # exit
+            ed = min(exit_d, 0.2 * (en - st)) if smooth else exit_d  # very short cards: keep the exit tiny
+            out_p = clamp((T - (en - ed)) / max(ed, 1e-3))  # exit
             prog = clamp(local / max(0.3, en - st))
             if getattr(mod, "MOTION", False) and kind in "pxb":
                 import kinetic
@@ -490,7 +491,7 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
                     paste(layer, word, "punch", size, fg, W / 2 - (l + r) / 2, H * 0.47 - (t_ + b) / 2,
                           alpha=0.45 * min(1, p_in * 1.6) * (1 - out_p), blur=26)
                 if smooth and fast:  # zoom motion blur: fading copies trail outward while it lands
-                    e = expo(local / ramp_x)
+                    e = expo(local / min(ramp_x, 0.45 * (en - st)))  # fast cards land quicker
                     zoom = (1.18 - 0.18 * e) * (1 + 0.035 * prog)
                     for gk in (1, 2, 3):
                         ga = 0.22 * (1 - e) * (1 - out_p) / gk

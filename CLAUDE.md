@@ -142,7 +142,7 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   (the user loved it in Stress Relief v3). Punch words stay Anton unless the user says otherwise.
 - **SMOOTH (default ON for all song edits; user approved it, `SMOOTH = False` = old pop):** words glide up ~0.3 em into place with ease-out-expo over 0.2 s, a
   vertical motion-blur trail + soft focus that clears as they settle, the line glides to its new centre instead of
-  jumping, punch words land with zoom-blur ghosts; card exits 0.07 s. Still starts exactly on the sung frame.
+  jumping, punch words land with zoom-blur ghosts; card exits 0.07 s (shorter on very fast cards: exit <= 20% and landing <= 45% of the card). Still starts exactly on the sung frame.
 - **Always the brand colours Deep Burgundy `#4B0D0D` and Warm Cream `#F5DCAB`**: background flips between them,
   text is the other colour. STYLE "burgundy" (FONT "sans" Archivo | "serif" Fraunces, punch words Anton) or "mono"
   (white page, black grotesk, left-aligned).
