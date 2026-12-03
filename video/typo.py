@@ -261,7 +261,9 @@ def syl_text(word, T, wt, nxt):
     parts = syllable_parts(word)
     if len(parts) == 1:
         return word
-    span = min(max(0.2, (nxt or wt + 0.7) - wt), 0.9)
+    span = min((nxt or wt + 0.7) - wt, 0.9)
+    if span < 0.16:  # next word follows at once: show it whole (never a half word next to the next one)
+        return word
     k = int((T - wt) / (span / len(parts)))
     return parts[min(len(parts) - 1, max(0, k))]
 
