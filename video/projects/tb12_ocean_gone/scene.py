@@ -257,7 +257,11 @@ def _r2(t):
 @cam_fn("R3")
 def _r3(t):
     (x, y), _, _, ex = S.state("rex", t)
-    return (x - 7.5, y + 4.5, ex["z"] + 4.2), (x + 3.0, y - 6.0, ex["z"] + 0.2), 20
+    # in front of the runners, higher up the path, looking back down at them and the sea behind
+    dx, dy = 0.637, 0.771
+    cx, cy = x + 6.0 * dx + 0.6, y + 6.0 * dy - 0.3
+    cz = max(ex["z"] + 2.4, G(cx, cy) + 1.9)
+    return (cx, cy, cz), (x - 9.0 * dx, y - 9.0 * dy, ex["z"] - 1.5), 20
 
 
 @cam_fn("P1")

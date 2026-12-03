@@ -24,7 +24,7 @@ import story as S  # noqa: E402
 from talebros import rgb, back_out, ease, INK  # noqa: E402
 from tbfilm import W, H, SR, seg, tt  # noqa: E402
 
-FRAMES = os.path.join(ROOT, "output", "tb12_frames")
+FRAMES = os.environ.get("FRAMES_DIR", os.path.join(ROOT, "output", "tb12_frames"))
 OUT = os.path.join(ROOT, "output", "TaleBros_The_Ocean_That_Disappeared_9x16.mp4")
 FPS = 30
 LAST = S.F_END
@@ -186,7 +186,7 @@ def shoreline_diagram(c, t, meta):
         e = (a[0] + (b[0] - a[0]) * ease(k1), a[1] + (b[1] - a[1]) * ease(k1))
         dashed_line(c, a, e, (1, 1, 1))
         if k1 >= 1 and m0:
-            tag(c, "NORMAL SHORELINE", max(260, min(W - 260, m0[0])), min(H - 330, m0[1] - 50), seg(t, 16.4, 16.65), 42)
+            tag(c, "NORMAL SHORELINE", max(260, min(W - 260, m0[0] + 230)), min(H - 330, m0[1] - 50), seg(t, 16.4, 16.65), 42)
     k2 = seg(t, 17.0, 17.6)
     if m0 and m1 and k2 > 0:
         e = (m0[0] + (m1[0] - m0[0]) * ease(k2), m0[1] + (m1[1] - m0[1]) * ease(k2))
