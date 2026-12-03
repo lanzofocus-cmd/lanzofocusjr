@@ -138,6 +138,11 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   the expected offset (song time - CLIP start + PREROLL length); (3) the lyric completeness check.
 
 ## Kinetic-typography look (`typo.py`, shared by song edits and the `t1_*` test edits)
+- **Font (user's choice, always): FONT = "serif" (Fraunces, soft heavy serif)** for every song edit's phrases
+  (the user loved it in Stress Relief v3). Punch words stay Anton unless the user says otherwise.
+- **SMOOTH = True (experiment, `typo.py`):** words glide up ~0.3 em into place with ease-out-expo over 0.2 s, a
+  vertical motion-blur trail + soft focus that clears as they settle, the line glides to its new centre instead of
+  jumping, punch words land with zoom-blur ghosts; card exits 0.07 s. Still starts exactly on the sung frame.
 - **Always the brand colours Deep Burgundy `#4B0D0D` and Warm Cream `#F5DCAB`**: background flips between them,
   text is the other colour. STYLE "burgundy" (FONT "sans" Archivo | "serif" Fraunces, punch words Anton) or "mono"
   (white page, black grotesk, left-aligned).

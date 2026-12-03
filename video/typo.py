@@ -123,16 +123,25 @@ def star_pts(cx, cy, r, rot=0.0, inner=0.45, n=5):
 _sprite = {}
 
 
-def sprite(text, kind, size, color, blur=0, smear=0):
-    """White-on-transparent word image tinted to color; cached, padded for blur."""
-    key = (text, kind, size, color, int(blur), int(smear))
+def sprite(text, kind, size, color, blur=0, smear=0, vtrail=0):
+    """White-on-transparent word image tinted to color; cached, padded for blur.
+    vtrail = vertical motion-blur trail (px) below the word, for words rising into place (SMOOTH)."""
+    key = (text, kind, size, color, int(blur), int(smear), int(vtrail))
     if key in _sprite:
         return _sprite[key]
     f = font(kind, size)
     l, t, r, b = f.getbbox(text)
-    pad = int(max(blur, smear) * 3) + 8
+    pad = int(max(blur, smear, vtrail) * 3) + 8
     im = Image.new("L", (r - l + pad * 2, b - t + pad * 2), 0)
     ImageDraw.Draw(im).text((pad - l, pad - t), text, font=f, fill=255)
+    if vtrail:  # one-sided streak: the word is moving up, its blur trails below it (fading)
+        k = int(vtrail)
+        arr = np.asarray(im, dtype=np.float32)
+        acc = np.zeros_like(arr); wsum = 0.0
+        for dy in range(0, k + 1, max(1, k // 10)):
+            wgt = 1.0 - 0.7 * dy / max(1, k)
+            acc += np.roll(arr, dy, axis=0) * wgt; wsum += wgt
+        im = Image.fromarray(np.clip(acc / wsum * 1.15, 0, 255).astype(np.uint8))
     if smear:
         k = int(smear)
         arr = np.asarray(im, dtype=np.float32)
@@ -152,11 +161,17 @@ def sprite(text, kind, size, color, blur=0, smear=0):
     return res
 
 
-def paste(layer, text, kind, size, color, x, y, alpha=1.0, blur=0, smear=0):
+def expo(x):
+    """Ease-out expo: most of the move in the first frames (reads on time), long soft settle."""
+    x = max(0.0, min(1.0, x))
+    return 1.0 if x >= 1 else 1 - 2 ** (-10 * x)
+
+
+def paste(layer, text, kind, size, color, x, y, alpha=1.0, blur=0, smear=0, vtrail=0):
     """Draw text with its (font-space) origin at x, y."""
     if alpha <= 0.01:
         return
-    im, ox, oy = sprite(text, kind, size, color, round(blur), round(smear))
+    im, ox, oy = sprite(text, kind, size, color, round(blur), round(smear), round(vtrail / 2) * 2)
     if alpha < 0.99:
         im = im.copy()
         im.putalpha(im.getchannel("A").point(lambda v, a=alpha: int(v * a)))
@@ -384,6 +399,9 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
         if not flip_t or t - flip_t[-1] >= min_flip:
             flip_t.append(t)
     ramp_p, ramp_x, exit_d = (0.05, 0.06, 0.04) if fast else (0.15, 0.12, 0.13)
+    smooth = getattr(mod, "SMOOTH", False)  # glide-in with motion blur instead of a hard pop (song edits)
+    if smooth and fast:
+        ramp_p, ramp_x, exit_d = 0.20, 0.20, 0.07
     star_wipe = getattr(mod, "STAR_WIPE", True) and (not cards or cards[0][3] >= 1.0)  # never over the first lyric
     # ---- precomputed backgrounds / textures
     rng = np.random.default_rng(7)
@@ -469,6 +487,18 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
                 if fx:  # soft glow behind the big words
                     paste(layer, word, "punch", size, fg, W / 2 - (l + r) / 2, H * 0.47 - (t_ + b) / 2,
                           alpha=0.45 * min(1, p_in * 1.6) * (1 - out_p), blur=26)
+                if smooth and fast:  # zoom motion blur: fading copies trail outward while it lands
+                    e = expo(local / ramp_x)
+                    zoom = (1.18 - 0.18 * e) * (1 + 0.035 * prog)
+                    for gk in (1, 2, 3):
+                        ga = 0.22 * (1 - e) * (1 - out_p) / gk
+                        if ga > 0.01:
+                            gs = int(size * (1 + 0.07 * gk * (1 - e)))
+                            gf = font("punch", gs); gl, gt, gr, gb = gf.getbbox(word)
+                            paste(layer, word, "punch", gs, fg, W / 2 - (gl + gr) / 2, H * 0.47 - (gt + gb) / 2,
+                                  alpha=ga, blur=4 + 4 * gk)
+                    blur = (1 - e) * 6 + out_p * 10
+                    p_in = e
                 paste(layer, word, "punch", size, fg, W / 2 - (l + r) / 2, H * 0.47 - (t_ + b) / 2,
                       alpha=min(1, p_in * 1.6) * (1 - out_p), blur=blur)
             elif kind in "pb":
@@ -492,9 +522,15 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
                     for li, (ln, lw) in enumerate(zip(lines, widths)):
                         x = W / 2 - lw / 2
                         if fast:  # song edits: the line re-centres as each word arrives (like the references)
-                            shown = [w for j_, w in enumerate(ln) if T >= times[k + j_] and w != "¦"]
+                            idx = [j_ for j_, w in enumerate(ln) if T >= times[k + j_] and w != "¦"]
+                            shown = [ln[j_] for j_ in idx]
                             if shown:
-                                x = W / 2 - (sum(f.getlength(w) for w in shown) + sp * (len(shown) - 1)) / 2
+                                tw_ = sum(f.getlength(w) for w in shown) + sp * (len(shown) - 1)
+                                if smooth and len(shown) > 1:  # glide to the new centre instead of jumping
+                                    pw_ = tw_ - f.getlength(shown[-1]) - sp
+                                    g_ = expo((T - times[k + idx[-1]]) / 0.24)
+                                    tw_ = pw_ + (tw_ - pw_) * g_
+                                x = W / 2 - tw_ / 2
                         for w in ln:
                             if w == "¦":
                                 k += 1
@@ -513,8 +549,16 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
                                     ImageDraw.Draw(layer).rectangle([x - size * 0.12, yb - size * 0.05, x + f.getlength(w) + size * 0.12, yb + lh * 0.98],
                                                                     fill=tcol + (int(255 * ease(a) * (1 - out_p)),))
                                     c = fg if tcol == bgc else bgc
-                                paste(layer, w, pfont, size, c, x, y0 + li * lh + (lh - asc) * 0.5 - size * 0.08 + (1 - ease(a)) * 10,
-                                      alpha=ease(a) * (1 - out_p), blur=(1 - a) * 7 + out_p * 8)
+                                yw = y0 + li * lh + (lh - asc) * 0.5 - size * 0.08
+                                if smooth:  # rises ~0.3 em into place; streak + soft focus while it moves
+                                    e = expo(a)
+                                    vel = (1 - e)  # remaining distance ~ speed for an exponential ease
+                                    paste(layer, w, pfont, size, c, x, yw + vel * size * 0.32 - out_p * size * 0.12,
+                                          alpha=min(1.0, e * 1.25) * (1 - out_p), blur=vel * 5 + out_p * 6,
+                                          vtrail=vel * size * 0.28)
+                                else:
+                                    paste(layer, w, pfont, size, c, x, yw + (1 - ease(a)) * 10,
+                                          alpha=ease(a) * (1 - out_p), blur=(1 - a) * 7 + out_p * 8)
                             x += f.getlength(w_full) + sp
                     zoom = 1 + 0.03 * prog
                 else:  # mono: left-aligned grotesk, narrow column
