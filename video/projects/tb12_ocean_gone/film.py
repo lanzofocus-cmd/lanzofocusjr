@@ -213,8 +213,9 @@ def shoreline_diagram(c, t, meta):
         if wl and wr and k2 >= 1:
             dashed_line(c, wl, wr, rgb("#7fd6ff"), 6, (14, 12))
     if m1:
-        tag(c, "SEA PULLED BACK", W / 2, max(330, m1[1] - 70), seg(t, 17.5, 17.75), 46, rgb("#ffd23a"))
-    tag(c, "! NATURAL WARNING SIGN", W / 2, 1560, seg(t, 18.1, 18.35), 52, (1, 1, 1), rgb("#d8322a"))
+        tag(c, "SEA PULLED BACK", W / 2, max(585, m1[1] - 70), seg(t, 17.5, 17.75), 46, rgb("#ffd23a"))
+    ty = max(585, m1[1] - 70) + 120 if m1 else 700
+    tag(c, "! NATURAL WARNING SIGN", W / 2, ty, seg(t, 18.1, 18.35), 52, (1, 1, 1), rgb("#d8322a"))
 
 
 def horizon_glint(c, t, meta, a=1.0):
