@@ -399,7 +399,7 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
         if not flip_t or t - flip_t[-1] >= min_flip:
             flip_t.append(t)
     ramp_p, ramp_x, exit_d = (0.05, 0.06, 0.04) if fast else (0.15, 0.12, 0.13)
-    smooth = getattr(mod, "SMOOTH", False)  # glide-in with motion blur instead of a hard pop (song edits)
+    smooth = getattr(mod, "SMOOTH", True)  # glide-in with motion blur instead of a hard pop (song edits)
     if smooth and fast:
         ramp_p, ramp_x, exit_d = 0.20, 0.20, 0.07
     star_wipe = getattr(mod, "STAR_WIPE", True) and (not cards or cards[0][3] >= 1.0)  # never over the first lyric
