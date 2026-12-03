@@ -123,7 +123,7 @@ def frame(name, T, d, mod, font_fn, beats):
     title = getattr(mod, "TITLE", "").upper().split() or ["LISTEN"]
     if name == "sparkle":
         im = Image.new("RGBA", (W, H), BURG + (255,))
-        r = 10 + 2900 * ease_in(p)
+        r = 10 + 2300 * ease_in(p)  # corners covered exactly at the end of the intro (no blank hold)
         ImageDraw.Draw(im).polygon(sparkle_pts(W / 2, H / 2, r, rot=p * 1.6), fill=CREAM + (255,))
         return im, BURG
     if name in ("scribble", "skull"):

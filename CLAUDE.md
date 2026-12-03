@@ -151,3 +151,8 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
 - Phrase-only references (text fades in per line): give LYRICS as `[s.ss] line` and run `python3 video/tools_autopin.py proj` - Whisper fills each word's time (E39-E44).
 - Two lines sung at once (split-screen references, lead + backing voice): put ` ¦ ` between them in one LYRICS line; both build as stacked lines with their own (exact) pins (E50).
 - `MIN_TOTAL = 17.5` in edit.py = minimum video length; the end card stays up longer if needed (user wants short versions 17 s or longer).
+- **Drop-synced edits (IMPULSIVE, 5 versions):** `DROP_SONG = t` (song time of the drop) locks the beat grid onto the drop
+  and fires the drop flash + hard pulses there; `INTRO_LEAD = s` makes the star intro last s seconds and end exactly on
+  the first lyric (= the drop); `SKULL_DUR = s` does the same for the skull; a `[m:ss] ~` row at the clip start shows
+  "♪♪♪" over the build-up before the intro. Start the audio a whole number of beats before the drop. The sparkle now
+  covers the frame exactly at the end of its intro (r = 10 + 2300·ease).

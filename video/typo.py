@@ -362,6 +362,7 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
     fx_rng = np.random.default_rng(3)
     intro_name = getattr(mod, "INTRO", None)
     intro_dur = getattr(mod, "INTRO_DUR", 1.5)
+    intro_t0 = getattr(mod, "INTRO_START", 0.0)  # intro may start later and end exactly on the first lyric
     skull_w = getattr(mod, "SKULL_WINDOW", None)  # (t0, t1): the skull eats the words in a singing break
     if intro_name:
         star_wipe = False
@@ -380,7 +381,7 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
             past = [b for b in beats if b <= T]
             if past:
                 kick = math.exp(-(T - past[-1]) / 0.12)
-        in_intro = intro_name and T < intro_dur
+        in_intro = intro_name and intro_t0 <= T < intro_t0 + intro_dur
         in_skull = bool(skull_w) and skull_w[0] <= T < skull_w[1]
         sk = intros.skull_phase(T - skull_w[0], skull_w[1] - skull_w[0]) if in_skull else None
         if in_intro:
@@ -551,7 +552,7 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
         frame = bg
         frame.alpha_composite(layer)
         if in_intro:
-            frame, fg = intros.frame(intro_name, T, intro_dur, mod, font, beats)
+            frame, fg = intros.frame(intro_name, T - intro_t0, intro_dur, mod, font, beats)
         # the only watermark: the lanzowavvvv_ signature, bottom centre, in the text colour
         if not (ci >= 0 and cards[ci][0] == "f"):
             lg = logo(fg, LOGO_W)

@@ -229,6 +229,14 @@ def main():
     pk = peaks(env)
     ons, strength = pk * DT, env[pk]
     beats, bpm = beat_grid(full, length)
+    if getattr(mod, "DROP_SONG", None) is not None:  # lock the beat grid onto the drop (song time)
+        d_out = mod.DROP_SONG - clip0 + pre
+        per = beats[1] - beats[0]
+        shift = d_out - min(beats, key=lambda b: abs(b - d_out))
+        beats = [b + shift for b in beats]
+        beats = sorted(set([round(b - per, 4) for b in beats[:1]] + beats)) if beats[0] - per > 0 else beats
+        mod.DROP = d_out
+        print(f"drop at {d_out:.2f} s (output), beat grid shifted {shift:+.3f} s")
     print(f"{length:.1f}s  ~{bpm:.1f} BPM  {len(ons)} vocal-band onsets")
     half = sorted(beats + [b + (beats[1] - beats[0]) / 2 for b in beats])
 
@@ -399,7 +407,8 @@ def main():
     sk_line = getattr(mod, "SKULL", None)
     if sk_line == 0:  # SKULL = 0: skull intro, ending exactly on the first lyric
         first = min(flat_t)
-        mod.SKULL_WINDOW = (0.0, first - 0.02)  # from frame 0 (sped up/slowed to fit, never a blank start)
+        sd = getattr(mod, "SKULL_DUR", None)  # skull only in the last SKULL_DUR s before the first lyric
+        mod.SKULL_WINDOW = (max(0.0, first - 0.02 - sd) if sd else 0.0, first - 0.02)
         print("skull window", [round(float(x), 2) for x in mod.SKULL_WINDOW])
     elif isinstance(sk_line, int):  # SKULL = n: the skull eats the words right after lyric line n (1-based)
         lines_ = sorted({ri for ri, _ in words_all})
@@ -419,7 +428,13 @@ def main():
                 print("skull window", [round(x, 2) for x in mod.SKULL_WINDOW])
                 break
     if getattr(mod, "INTRO", None) and not hasattr(mod, "INTRO_DUR"):  # intro runs right up to the first lyric
-        mod.INTRO_DUR = max(0.8, min(c[3] for c in cards))
+        first_c = min(c[3] for c in cards if c[0] in "pxb")
+        lead = getattr(mod, "INTRO_LEAD", None)  # intro lasts INTRO_LEAD s and ends exactly on the first lyric
+        if lead:
+            mod.INTRO_START = max(0.0, first_c - lead)
+            mod.INTRO_DUR = first_c - mod.INTRO_START
+        else:
+            mod.INTRO_DUR = max(0.8, first_c)
     # final check: every pinned word is shown exactly at its pin (cards are what gets rendered)
     shown = [t for c in sorted(cards, key=lambda c: c[3]) if c[0] in "pxb" for t in c[2]]
     for k in pinned:
