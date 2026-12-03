@@ -704,8 +704,6 @@ def build(seed=11):
         sc = rnd.uniform(0.5, 1.6)
         o = prim("circle", "pool", (x, y, height(x, y) + 0.05), m_puddle, None, vertices=20, radius=1, fill_type="NGON",
                  scale=(sc * rnd.uniform(1, 1.8), sc, 1), rot=(0, 0, rnd.uniform(0, 6.28)), smooth=False)
-    o = prim("circle", "pool0", (POOL[0], POOL[1], height(*POOL) + 0.06), m_puddle, None, vertices=24, radius=1, fill_type="NGON",
-             scale=(1.7, 1.1, 1), rot=(0, 0, 0.4), smooth=False)
     for k in range(7):                                # pebbles round Theo's tide pool
         a = k * 0.9
         x, y = POOL[0] + 1.9 * math.cos(a), POOL[1] + 1.3 * math.sin(a)

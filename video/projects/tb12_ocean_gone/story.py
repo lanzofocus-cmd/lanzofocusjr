@@ -336,7 +336,7 @@ def state(who, t):
 
     if sh == "R3":                                    # up the path, past the evacuation sign
         u0 = seg(t, 27.8, 32.0)
-        lead = {"theo": 0.07, "rex": 0.0, "jax": -0.06}[who]
+        lead = {"theo": 0.035, "rex": 0.0, "jax": -0.035}[who]
         u = max(0.0, lerp(-0.05, 0.62, u0) + lead)
         x, y = path_pt(u)
         side = {"theo": 0.0, "rex": -0.55, "jax": 0.55}[who]

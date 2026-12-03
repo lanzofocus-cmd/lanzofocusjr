@@ -222,8 +222,8 @@ def _w1(t):
 @cam_fn("W2")
 def _w2(t):
     u = ease(seg(t, 15.6, 19.6))
-    p = L((1.0, -6.0, G(1.0, -6.0) + 2.4), (14.0, 8.0, 34.0), u)
-    tg = L((-1.0, -11.5, G(-1.0, -11.5) + 0.8), (-8.0, -75.0, -6.0), u)
+    p = L((1.0, -6.0, G(1.0, -6.0) + 2.4), (12.0, 24.0, 36.0), u)
+    tg = L((-1.0, -11.5, G(-1.0, -11.5) + 0.8), (-6.0, -46.0, -5.0), u)
     return p, tg, 20
 
 
@@ -231,7 +231,7 @@ def _w2(t):
 def _w3a(t):
     u = seg(t, 19.6, 21.0)
     x, y = -0.6, -11.5
-    return (x + 0.6, y + 4.2 - 0.5 * u, G(x, y) + 1.8), (x - 0.9, y - 60.0, G(x, y) + 0.6), 30
+    return (x + 1.0, y + 5.2 - 0.5 * u, G(x, y) + 1.8), (x - 1.6, y - 60.0, G(x, y) + 0.6), 24
 
 
 @cam_fn("W3b")
@@ -257,7 +257,7 @@ def _r2(t):
 @cam_fn("R3")
 def _r3(t):
     (x, y), _, _, ex = S.state("rex", t)
-    return (x - 6.5, y + 5.0, ex["z"] + 2.6), (x + 3.0, y - 6.0, ex["z"] + 0.2), 20
+    return (x - 7.5, y + 4.5, ex["z"] + 4.2), (x + 3.0, y - 6.0, ex["z"] + 0.2), 20
 
 
 @cam_fn("P1")
@@ -275,13 +275,13 @@ def _p2(t):
 @cam_fn("P3")
 def _p3(t):
     u = ease(seg(t, 36.9, 38.7))
-    return shaken(L((14.6, 63.0, K.LK_Z + 3.4), (14.6, 62.2, K.LK_Z + 3.2), u), t), (10.0, 0.0, 3.0), 22
+    return shaken(L((14.5, 64.6, K.LK_Z + 3.6), (14.5, 63.8, K.LK_Z + 3.4), u), t), (14.0, 0.0, 3.0), 20
 
 
 @cam_fn("P4")
 def _p4(t):
     u = ease(seg(t, 38.7, 43.0))
-    return L((15.6, 49.6, K.LK_Z + 2.2), (15.4, 50.4, K.LK_Z + 2.1), u), (14.5, 56.4, K.LK_Z + 1.3), 26
+    return L((15.2, 46.2, K.LK_Z + 2.6), (15.0, 47.2, K.LK_Z + 2.5), u), (14.5, 56.4, K.LK_Z + 1.4), 26
 
 
 def cameras():
@@ -354,6 +354,9 @@ if __name__ == "__main__":
     cs = cards()
     cameras()
     setup_render(pct, samples)
+    for o in bpy.data.objects:                       # debug: HIDE=prefix1,prefix2 hides objects
+        if os.environ.get("HIDE") and o.name.startswith(tuple(os.environ["HIDE"].split(","))):
+            o.hide_render = True
     print(f"built in {time.time() - t_build:.1f}s", flush=True)
     frames = [int(x) for x in os.environ.get("FRAMES", "").split(",") if x] or list(range(a, b + 1))
     for fr in frames:
