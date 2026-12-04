@@ -187,3 +187,15 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   Whisper's per-line words spill into the next line (E67: "I'm tryna" was 0.4 s early): trust reference appearance (-0.1 s) +
   spectrogram onsets over a single Whisper pass. Web searches for lyrics rarely identify songs; spelling comes from the
   reference + Whisper.
+- **Batch 9 workflow (E68-E83, tools in `video/projects/songedits/batch9_tools/`):** (1) `tools_refevents` sheets + dense strips
+  (`dstrip.py`) to read every line; (2) `mk.py` builds `edit.py` from `[s.ss] line` rows (punch words as `*WORD*`) and
+  `tools_autopin.py` fills word times with Whisper (works on references where full-clip Whisper fails: slowed/reverb songs);
+  (3) pins -> exact `{=t}` (format `*{=t}WORD*`, normalise autopin's `{t}*WORD*`); (4) pre-roll: `findpre.py` picks the 1.5 s window
+  with the least vocals whose END is `clip0 + k*beat` (so the join keeps the beat phase of the clip start), inside a natural gap
+  when there is one; if the clip has a natural instrumental lead-in >= 1.5 s, set CLIP start = first word - 1.5 and no PREROLL;
+  (5) QA: whispercheck, spectrogram on flagged lines, `final_check`, then `tighten.py` (moves pins 0.15-0.30 s after a vocal
+  onset to onset+0.10; words >0.30 s are flagged, check by hand) BEFORE the render; `off.py` checks the audio offset
+  (periodic dance loops can fool it). Reference captions can lag the voice (E79 ~0.25 s) or lead it (karaoke, E78 'breathe'
+  was 1.2 s late in the caption); prefer Whisper/onsets, use the caption only when Whisper cannot hear the word.
+- Videos that are a face-cam/dance with no lyric text (E71 "no hands..") or stylised word-flash AMVs with unreadable words
+  (E69) cannot be done without lyrics: ask the user for the lyrics instead of guessing.
