@@ -175,3 +175,15 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   after voice snap), line median for unmatched words, keeps order. Afterwards scan for words <0.1 s apart (clamp
   artifacts) and fix them by hand (batch E58-E66).
 - Syllable builds show a word whole if the next word follows within 0.16 s (no half word next to the next one).
+- **Intro length (user: the 2.2 s one was too slow): always ~1.5 s.** `PREROLL = (b-1.5, b)` with b on a beat of the clip's grid
+  (beat phase from `beat_grid`, b = phase + k*period) and the window with the least vocals (REPET `VOICE['e']` low),
+  `PREROLL_INSTRUMENTAL = True`. If a song's own instrumental break exists, use that; make the intro slightly faster/slower
+  only if the break is shorter/longer. Clips that start on the first word have no earlier music: the lead-in is taken from a
+  quiet stretch inside the clip (vocals removed). The user cannot send full songs (slow network): never ask for them.
+- **Big words are mandatory (user asked "where are the ones with very big words?"):** every edit uses `*WORD*` punch words
+  (Anton, full screen), about one per line: the emotional/last word (RIGHT, FIGHT, NIGHT, LOVE, SLEEP, BREATHE ...), not just
+  small phrase text. Reference clips that show only small text still get punch words.
+- Always re-run the timing QA on every edit (whispercheck + final_check + spectrogram markers + audio offset), especially when
+  Whisper's per-line words spill into the next line (E67: "I'm tryna" was 0.4 s early): trust reference appearance (-0.1 s) +
+  spectrogram onsets over a single Whisper pass. Web searches for lyrics rarely identify songs; spelling comes from the
+  reference + Whisper.
