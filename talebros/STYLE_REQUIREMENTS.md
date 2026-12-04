@@ -47,3 +47,17 @@ Read this together with `CHARACTER_BIBLE.md` before planning any TaleBros episod
 - Before producing, plan the full scene sequence and check character appearances stay consistent.
 - Before the final render, check a contact sheet of every shot (start/middle/end) for black frames
   (camera inside geometry), cropped characters and overlapping text.
+
+## Pre-delivery QA (do this before sending ANY episode; fix flaws, never ship a known one)
+- Hybrid style kept: 2D bros, fully 3D world. "Animation quality" means polishing that, not 3D characters.
+- Inspect a contact sheet at several moments of EVERY shot (start, middle, end), then the final mp4:
+  no cropped characters, no overlapping labels or captions, no black frames, no gray geometry wedges.
+- Faces readable at phone-thumbnail size, especially on jokes and the punchline: use close-ups / cut coverage on the
+  key lines instead of one distant wide shot. No big dead areas (blur, empty floor) taking half the frame.
+- Impact / action shots must stay legible: no washed-out whiteouts; characters keep their colours.
+- Hook in the first 3 s; short fast shots; payoff gets its own readable beat.
+- Required safety/lesson text (e.g. "follow official warnings") must be easy to read, not fine print.
+- Check that each character's look, markers and personality match the bible in every shot.
+- Camera moves: smooth, no sudden jumps; bros stay grounded (feet on the floor, shadows) and move believably.
+- If a flaw is found: fix it (re-render only the affected frames), re-check, then deliver. Keep the previous version
+  under a _v1 name.
