@@ -455,6 +455,8 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
             on_burg = (flips % 2 == 0) if ci >= 0 else False
             fg = CREAM if on_burg else BURG
             bgc = BURG if on_burg else CREAM
+            if intro_name and T < intro_t0 and ci < 0:  # waiting for a short intro: hold on its burgundy
+                on_burg, fg, bgc = True, CREAM, BURG
             if in_skull:  # the skull lives on burgundy: the words turn cream so it can swallow them
                 on_burg, fg, bgc = True, CREAM, BURG
             bg = Image.new("RGBA", (W, H), bgc + (255,))

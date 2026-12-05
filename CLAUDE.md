@@ -210,3 +210,5 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   (`SKULL = 0`) swallows 0.17 s before it. Check frames at first_word-0.25/-0.1/0/+0.1: the intro is gone by -0.1 and the word is
   already coming in at 0. Word times for quiet/slow clips: read them from the vocal spectrogram (word starts); Whisper/snapping run
   0.1-0.3 s late.
+- Short intro test (X1): `INTRO_LEAD = 0.5` = the star lasts 0.5 s and ends INTRO_GAP before the first word; before it the frame holds on
+  burgundy (typo.py) and the song just plays. Use it only if the user asks for the 0.5 s version again.
