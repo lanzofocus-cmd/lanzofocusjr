@@ -215,3 +215,8 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
 - First words on slow/quiet clips: check the zoomed vocal spectrogram (`batch10_tools/zspec.py`, 740 px/s, pins drawn) - the first word
   must start at the first harmonic stripe. In X1 "once" was 0.06 s and "bitten" 0.12 s late by hand-placing; the 0.2 s glide-in also makes
   a word look ~0.05 s late, so put a pin ON or slightly before the visible onset, never after.
+- **Batch 11 (E100-E115, `batch11_tools/`):** `tighten.py` now moves a pin that sits >0.10 s after the nearest earlier vocal onset to onset + 0.03 s
+  (was +0.10, which still felt late with the glide-in). Roblox chat-bubble references: the caption lines are the lyrics; Whisper on the
+  whole clip + `tools_autopin` gives usable times. Kinetic-word references (E114, E101): read words and their first frame from the
+  refevents sheet, pin them with `{t}` and let voice snap move them to the onsets. Ambiguous words (E101 lyrics, E104 "lately", E110 oohs,
+  E112 last word) are flagged to the user, not guessed.
