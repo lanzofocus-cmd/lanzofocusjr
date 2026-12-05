@@ -199,3 +199,9 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   was 1.2 s late in the caption); prefer Whisper/onsets, use the caption only when Whisper cannot hear the word.
 - Videos that are a face-cam/dance with no lyric text (E71 "no hands..") or stylised word-flash AMVs with unreadable words
   (E69) cannot be done without lyrics: ask the user for the lyrics instead of guessing.
+- **Background animations (experiment X1, `video/bgfx.py`, `BGFX = [(song_t0, song_t1, "kind", {opts})]` in edit.py, song time):**
+  soft glowing line-art shapes behind the words in the text colour (alpha ~0.36, scale 1.5, glow, small beat pulse), each with its
+  own timeline over its window: snow (whole clip), eye (blinks/looks, "catch my eye"), ripples ("recognize me?"), clock
+  ("it's been a year"), stars ("Happy Christmas"), gift (wrapped then sent away), envelope + hearts ("a note saying I love you"),
+  heartbreak (cracks and splits, "fool"), hearts (rising). Not drawn during the intro/skull or the follow card. Pick motifs that
+  illustrate each line; add new motifs to bgfx.py (`m_<kind>(pen, tt, u, kick, opts)`). User asked to experiment; ask before making it default.

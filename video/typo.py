@@ -421,6 +421,12 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
     skull_w = getattr(mod, "SKULL_WINDOW", None)  # (t0, t1): the skull eats the words in a singing break
     if intro_name:
         star_wipe = False
+    bgfx_w = []
+    if getattr(mod, "BGFX", None):  # windows are in song time: output time = song time - clip start + pre-roll
+        import bgfx
+        _pre = (mod.PREROLL[1] - mod.PREROLL[0]) if getattr(mod, "PREROLL", None) else 0.0
+        _off = _pre - mod.CLIP[0]
+        bgfx_w = [(a + _off, b + _off, k, o) for a, b, k, o in mod.BGFX]
     nframes = int(math.ceil(end * FPS))
     proc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
                              "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "18",
@@ -638,6 +644,10 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
         if fx:
             layer = text_fx(layer, T, kick)
         frame = bg
+        if bgfx_w and not in_intro and not in_skull and not (ci >= 0 and cards[ci][0] == "f"):  # lyric-driven background animation behind the words
+            bl = bgfx.draw(T, bgfx_w, fg, kick)
+            if bl is not None:
+                frame.alpha_composite(bl)
         frame.alpha_composite(layer)
         if in_intro:
             frame, fg = intros.frame(intro_name, T - intro_t0, intro_dur, mod, font, beats)
