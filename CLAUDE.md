@@ -210,8 +210,8 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   (`SKULL = 0`) swallows 0.17 s before it. Check frames at first_word-0.25/-0.1/0/+0.1: the intro is gone by -0.1 and the word is
   already coming in at 0. Word times for quiet/slow clips: read them from the vocal spectrogram (word starts); Whisper/snapping run
   0.1-0.3 s late.
-- Short intro test (X1): `INTRO_LEAD = 0.5` = the star lasts 0.5 s and ends INTRO_GAP before the first word; before it the frame holds on
-  burgundy (typo.py) and the song just plays. Use it only if the user asks for the 0.5 s version again.
+- **The intro always starts at 0:00 (user said so)** and runs until INTRO_GAP before the first word. Do not use INTRO_LEAD to shorten it
+  (that delays the start on a burgundy hold); if the first word is early the intro is simply faster.
 - First words on slow/quiet clips: check the zoomed vocal spectrogram (`batch10_tools/zspec.py`, 740 px/s, pins drawn) - the first word
   must start at the first harmonic stripe. In X1 "once" was 0.06 s and "bitten" 0.12 s late by hand-placing; the 0.2 s glide-in also makes
   a word look ~0.05 s late, so put a pin ON or slightly before the visible onset, never after.
