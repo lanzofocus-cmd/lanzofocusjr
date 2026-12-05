@@ -205,8 +205,8 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   ("it's been a year"), stars ("Happy Christmas"), gift (wrapped then sent away), envelope + hearts ("a note saying I love you"),
   heartbreak (cracks and splits, "fool"), hearts (rising). Not drawn during the intro/skull or the follow card. Pick motifs that
   illustrate each line; add new motifs to bgfx.py (`m_<kind>(pen, tt, u, kick, opts)`). User asked to experiment; ask before making it default.
-- **The intro must never cover or delay a lyric (user: "just make the intro faster so the lyrics are perfect"):** star edits get
-  `INTRO_LEAD = first word's output time (first pin - CLIP start + pre-roll)` so the sparkle ends exactly ON the first word; skulls
-  use `SKULL = 0` (window = same time). If the first word comes sooner than 1.5 s, the intro is simply faster. Check frames at
-  first_word-0.05 / +0.0 / +0.05: the word must be visible on the frame it is sung. Word times for quiet/slow clips: read them from the
-  vocal spectrogram (word starts), do not trust Whisper/snapping (they run 0.1-0.3 s late).
+- **The intro must END BEFORE the first lyric is sung (user said so twice):** songedit.py now ends the star intro `INTRO_GAP = 0.2` s
+  before the first word (default; `INTRO_DUR = first word - 0.2`, so the intro gets faster if the first word comes early) and the skull
+  (`SKULL = 0`) swallows 0.17 s before it. Check frames at first_word-0.25/-0.1/0/+0.1: the intro is gone by -0.1 and the word is
+  already coming in at 0. Word times for quiet/slow clips: read them from the vocal spectrogram (word starts); Whisper/snapping run
+  0.1-0.3 s late.

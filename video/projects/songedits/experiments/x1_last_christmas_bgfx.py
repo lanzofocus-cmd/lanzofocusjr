@@ -10,7 +10,6 @@ MIN_TOTAL = 17.5
 SYLLABLES = True
 NOTES = False
 INTRO = "sparkle"
-INTRO_LEAD = 1.41
 BGFX = [
     (2.5, 31.0, "snow", dict(alpha=0.28)),
 ]

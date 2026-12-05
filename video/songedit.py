@@ -442,12 +442,14 @@ def main():
                 break
     if getattr(mod, "INTRO", None) and not hasattr(mod, "INTRO_DUR"):  # intro runs right up to the first lyric
         first_c = min(c[3] for c in cards if c[0] in "pxb")
-        lead = getattr(mod, "INTRO_LEAD", None)  # intro lasts INTRO_LEAD s and ends exactly on the first lyric
+        lead = getattr(mod, "INTRO_LEAD", None)  # intro lasts INTRO_LEAD s and ends INTRO_GAP s BEFORE the first lyric
+        gap = getattr(mod, "INTRO_GAP", 0.2)     # user: the intro must be over before the first word is sung
+        end_t = max(0.6, first_c - gap)
         if lead:
-            mod.INTRO_START = max(0.0, first_c - lead)
-            mod.INTRO_DUR = first_c - mod.INTRO_START
+            mod.INTRO_START = max(0.0, end_t - lead)
+            mod.INTRO_DUR = end_t - mod.INTRO_START
         else:
-            mod.INTRO_DUR = max(0.8, first_c)
+            mod.INTRO_DUR = end_t
     # final check: every pinned word is shown exactly at its pin (cards are what gets rendered)
     shown = [t for c in sorted(cards, key=lambda c: c[3]) if c[0] in "pxb" for t in c[2]]
     for k in pinned:
