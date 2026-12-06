@@ -11,16 +11,16 @@ SYLLABLES = True
 SNAP_VOICE = False
 INTRO = "sparkle"
 LYRICS = '''
-{=0.02}what {=0.29}you {=0.45}say, {=1.68}you {=2.13}and *{=2.48}ME*
-{=2.77}just {=4.00}forget {=4.68}about {=5.28}the *{=5.41}PAST*
-{=6.06}throw {=6.54}it {=6.94}in {=7.07}the *{=7.34}TRASH,* {=7.70}what {=7.78}you {=7.89}say
-{=9.38}you {=9.57}and *{=9.92}ME*
-{=10.88}live {=11.45}the {=11.78}life {=12.22}we {=12.48}never *{=12.90}HAD*
-{=13.11}like {=13.30}I'm {=13.74}never {=14.32}going *{=14.84}BACK*
-{=18.59}feel {=19.44}like {=19.82}sun {=20.25}on {=21.66}my *{=21.94}SKIN*
-{=23.05}this {=24.00}is *{=24.09}LOVE*
-{=24.75}I {=25.01}know {=26.06}it *{=26.46}IS*
-{=27.15}I {=27.58}know {=27.94}it {=28.04}sounds {=28.24}super *{=28.56}CLICHE*
-{=28.33}but {=28.58}you {=28.88}make {=29.98}me {=30.18}feel {=30.37}some {=30.56}type {=30.88}of *{=31.06}WAY*
-{=31.36}this {=32.18}is {=32.51}falling, {=33.50}falling {=34.47}in *{=34.88}LOVE*
+{=0.00}what {=0.24}you {=0.40}say, {=1.63}you {=2.08}and *{=2.39}ME*
+{=2.72}just {=3.95}forget {=4.60}about {=5.36}the *{=5.40}PAST*
+{=5.98}throw {=6.49}it {=6.91}in {=7.02}the *{=7.38}TRASH,* {=7.67}what {=7.84}you {=7.88}say
+{=9.34}you {=9.52}and *{=9.89}ME*
+{=10.95}live {=11.40}the {=11.79}life {=12.19}we {=12.37}never *{=12.97}HAD*
+{=12.97}like {=13.25}I'm {=13.77}never {=14.26}going *{=14.72}BACK*
+{=18.50}feel {=19.39}like {=19.79}sun {=20.20}on {=21.73}my *{=21.91}SKIN*
+{=22.98}this {=24.04}is *{=24.08}LOVE*
+{=24.80}I {=24.96}know {=26.01}it *{=26.38}IS*
+{=27.10}I {=27.53}know {=27.84}it {=28.13}sounds {=28.17}super *{=28.47}CLICHE*
+{=28.26}but {=28.47}you {=28.77}make {=29.93}me {=30.13}feel {=30.32}some {=30.51}type {=30.89}of *{=31.04}WAY*
+{=31.28}this {=32.15}is {=32.46}falling, {=33.57}falling {=34.35}in *{=34.93}LOVE*
 '''
