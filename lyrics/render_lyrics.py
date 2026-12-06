@@ -23,6 +23,8 @@ LOGO = os.path.join(HERE, "assets/astre_mask.png")
 SKULL = os.path.join(HERE, "assets/skull")
 DARK, LIGHT = "#4B0D0D", "#F5DCAB"
 GOLD = np.array([255, 214, 120], np.float32)
+HOLD_STEP = 0.3      # held note: one more last letter every 0.3 s ...
+HOLD_MAX = 3         # ... up to 3, then a "~"
 LEAD = 0.07          # words land this much before the sung sound (readable on the sung frame)
 MIN_FLIP = 0.42      # background flips at most this often
 GLIDE = 0.12         # word glide-up time
@@ -85,18 +87,24 @@ def build_timeline(S):
             segs.append(Seg("notes", s))
             continue
         toks = text.split()
-        times = [x + off for x in ln[2]]
-        assert len(times) == len(toks), text
-        nxt = times[1:] + [S.LINES[i + 1][0] + off]
+        assert len(ln[2]) == len(toks), text
+        # word entry: sung time, or (time of full word, hold end, [(time, "partial"), ...])
+        info = []
+        for w in ln[2]:
+            full, hold, parts = (w, None, ()) if not isinstance(w, tuple) else (tuple(w) + (None, ()))[:3]
+            parts = [(pt + off, pp) for pt, pp in (parts or ())]
+            info.append((parts[0][0] if parts else full + off, full + off,
+                         None if hold is None else hold + off, parts))
+        nxt = [x[0] for x in info[1:]] + [S.LINES[i + 1][0] + off]
         group = []
-        for tok, st, en in zip(toks, times, nxt):
+        for tok, (st, fu, hold, parts), en in zip(toks, info, nxt):
+            kw = dict(sung=st, wdur=en - st, full_t=fu, hold=hold, parts=parts)
             if is_big(tok):
-                segs.append(Seg("big", st - LEAD, word=re.sub(r"[^A-Za-z'*]", "", tok).upper(), sung=st,
-                                wdur=en - st))
+                segs.append(Seg("big", st - LEAD, word=re.sub(r"[^A-Za-z'*]", "", tok).upper(), **kw))
                 group = []
             else:
                 group.append(tok)
-                segs.append(Seg("small", st - LEAD, words=list(group), sung=st, wdur=en - st))
+                segs.append(Seg("small", st - LEAD, words=list(group), **kw))
     for a, b in zip(segs, segs[1:]):
         a.t1 = b.t0
     segs[-1].t1 = segs[-1].t0 + S.FOLLOW_LEN
@@ -220,12 +228,34 @@ class Renderer:
 
     def reveal(self, sg, t, word):
         """Long words build up syllable by syllable while they are sung."""
-        pre = syllable_prefixes(word)
-        if not pre:
-            return word, None
-        span = min(sg.wdur, 0.5) * 0.85
-        k = min(len(pre) - 1, int(max(0.0, t - sg.sung + LEAD) / max(span, 1e-3) * len(pre)))
-        return pre[k], pre
+        tt = t + LEAD                                   # the text leads the voice by LEAD
+        if sg.parts:                                    # explicit partials: "Am~", "Ambu~", ...
+            if tt < sg.full_t:
+                cur = [pp for pt, pp in sg.parts if pt <= tt]
+                return (cur[-1] if cur else sg.parts[0][1]) + "~", True
+            ft = sg.full_t
+        elif not sg.hold:
+            pre = syllable_prefixes(word)
+            if not pre:
+                return word, None
+            span = min(sg.wdur, 0.5) * 0.85
+            k = min(len(pre) - 1, int(max(0.0, tt - sg.sung) / max(span, 1e-3) * len(pre)))
+            return pre[k] + ("~" if k < len(pre) - 1 else ""), True
+        else:
+            ft = sg.full_t
+        return word + self.held(sg, tt - ft, word), True
+
+    def held(self, sg, since, word):
+        """Held note: one more last letter every HOLD_STEP s, then '~' once it gets too long."""
+        if not sg.hold:
+            return ""
+        since = min(since, sg.hold - sg.full_t)
+        n = int(since / HOLD_STEP) if since > 0 else 0
+        last = re.sub(r"[^A-Za-z]", "", word)[-1:]
+        return last * min(n, HOLD_MAX) + ("~" if n > HOLD_MAX else "")
+
+    def longest(self, sg, word):
+        return word + self.held(sg, 1e9, word) if sg.hold else word
 
     # -- small lyric line: words glide up one by one, the line slides as it re-centres
     def line_layout(self, words):
@@ -240,7 +270,8 @@ class Renderer:
     def draw_small(self, img, sg, t, color):
         u = t - sg.t0
         shown, _ = self.reveal(sg, t, sg.words[-1])
-        f, width = self.line_layout(sg.words)        # layout uses the full word so nothing jumps
+        lw = sg.words[:-1] + [self.longest(sg, sg.words[-1])]
+        f, width = self.line_layout(lw)        # layout uses the full (held) word so nothing jumps
         e = ease_out(u / GLIDE)
         left_new = W / 2 - width / 2
         if len(sg.words) > 1:
@@ -254,8 +285,8 @@ class Renderer:
         d = ImageDraw.Draw(canvas)
         x = left
         sp = f.getlength(" ")
-        for k, full in enumerate(sg.words):
-            if k < len(sg.words) - 1:
+        for k, full in enumerate(lw):
+            if k < len(lw) - 1:
                 d.text((x, pad), full, font=f, fill=255)
             else:
                 wm = Image.new("L", (int(f.getlength(full)) + 60, asc + desc + 60), 0)
@@ -279,19 +310,25 @@ class Renderer:
 
     def big_base(self, word, shown):
         key = (word, shown)
+        shown = shown.upper()
         if key not in self.big_cache:
             f = self.big_font(word)
             full, _ = self.text_mask(word, f, pad=70)
             l, tp, r, b = f.getbbox(word)
             im = Image.new("L", full.size, 0)
-            ImageDraw.Draw(im).text((70 - l, 70 - tp), shown, font=f, fill=255)
+            sl, _, sr, _ = f.getbbox(shown)
+            ImageDraw.Draw(im).text((70 - sl + ((r - l) - (sr - sl)) // 2, 70 - tp), shown, font=f, fill=255)
             self.big_cache[key] = np.asarray(im, np.float32) / 255
         return self.big_cache[key]
 
     def draw_big(self, img, sg, t, color):
         u = t - sg.t0
         shown, _ = self.reveal(sg, t, sg.word)
-        m = self.wave(self.big_base(sg.word, shown), t, 1.0)
+        lg = self.longest(sg, sg.word)
+        m = self.big_base(lg, shown)
+        if m.shape != self.big_base(lg, lg).shape:
+            m = m[:self.big_base(lg, lg).shape[0], :self.big_base(lg, lg).shape[1]]
+        m = self.wave(m, t, 1.0)
         e = ease_out(u / ZOOM)
         sc = 1.45 - 0.45 * e + 0.03 * min(u / max(sg.t1 - sg.t0, 0.01), 1.0)
         mi = Image.fromarray((np.clip(m, 0, 1) * 255).astype(np.uint8))
@@ -337,7 +374,7 @@ class Renderer:
     # -- follow card
     def draw_follow(self, img, u, color, t):
         items = [("follow for more", serif(128, 760), 360, 0.0, 0.5),
-                 (self.S.SONG_CREDIT, serif(40, 650), 880, 0.5, 0.4)]
+                 (self.S.SONG_CREDIT, serif(40, 650), 880, 0.5, 0.4)][:2 if self.S.SONG_CREDIT else 1]
         for txt, f, cy, delay, s in items:
             if u < delay:
                 continue
@@ -477,7 +514,8 @@ def main():
     chain = []
     if S.INTRO_AUDIO:
         ia, ib = S.INTRO_AUDIO
-        chain.append(f"[1:a]atrim={ia}:{ib},asetpts=PTS-STARTPTS,afade=t=in:d=0.05[a0];")
+        fx = getattr(S, "INTRO_AUDIO_FX", "")
+        chain.append(f"[1:a]atrim={ia}:{ib},asetpts=PTS-STARTPTS,{fx + ',' if fx else ''}afade=t=in:d=0.05[a0];")
     chain.append(f"[1:a]atrim={st}:{end},asetpts=PTS-STARTPTS,afade=t=in:d=0.04,"
                  f"afade=t=out:st={body - 0.35}:d=0.35[a1];")
     chain.append(f"[1:a]atrim={end - 0.7}:{end},asetpts=PTS-STARTPTS,aecho=0.8:0.6:420|840|1260:0.45|0.3|0.18,"
