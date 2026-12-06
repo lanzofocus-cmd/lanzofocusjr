@@ -12,10 +12,10 @@ SNAP_VOICE = False
 SKULL = 0
 STAR_WIPE = False
 LYRICS = '''
-{=0.02}love {=0.36}is {=0.80}in {=1.14}your *{=1.44}HEAD,* {=1.90}you {=2.16}lost {=2.32}your *{=2.96}EARRINGS* {=3.26}in {=3.56}her {=3.86}bed
-{=4.86}you {=4.92}couldn't {=5.81}tell {=6.21}her {=6.69}that {=7.08}you {=7.32}lost *{=7.72}THEM*
-{=7.99}'cause {=8.56}you're {=8.82}scared {=9.34}and {=9.68}you're {=9.98}not *{=10.28}TALKING*
-{=10.57}so {=10.82}you {=11.74}think {=12.32}of {=12.72}what {=12.93}to {=13.36}say, {=13.96}then {=14.04}save {=14.64}it {=14.83}for {=15.40}another *{=16.12}DAY*
-{=17.20}'cause {=17.36}you {=17.47}just {=17.92}never {=18.43}had {=19.06}the *{=19.40}HEART*
-{=19.84}now {=20.20}they {=20.56}just {=20.80}drift {=21.13}further *{=22.00}APART*
+{=0.03}love {=0.42}is {=0.84}in {=1.18}your *{=1.56}HEAD,* {=1.90}you {=2.18}lost {=2.29}your *{=2.88}EARRINGS* {=3.26}in {=3.63}her {=3.77}bed
+{=4.89}you {=4.93}couldn't {=5.78}tell {=6.18}her {=6.66}that {=7.01}you {=7.29}lost *{=7.64}THEM*
+{=7.96}'cause {=8.56}you're {=8.79}scared {=9.38}and {=9.78}you're {=9.88}not *{=10.25}TALKING*
+{=10.65}so {=10.90}you {=11.71}think {=12.43}of {=12.79}what {=12.90}to {=13.34}say, {=13.94}then {=13.98}save {=14.69}it {=14.80}for {=15.45}another *{=16.18}DAY*
+{=17.29}'cause {=17.33}you {=17.55}just {=18.03}never {=18.40}had {=19.03}the *{=19.39}HEART*
+{=19.91}now {=20.29}they {=20.63}just {=20.77}drift {=21.01}further *{=21.98}APART*
 '''

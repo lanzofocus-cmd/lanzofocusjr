@@ -12,9 +12,9 @@ SNAP_VOICE = False
 SKULL = 0
 STAR_WIPE = False
 LYRICS = '''
-{=0.02}can't {=0.29}save {=0.68}me, {=1.04}man, {=1.08}save *{=1.38}YOURSELF*
-{=2.21}'cause {=2.79}I {=3.24}do {=3.30}not {=3.66}need {=3.87}no *{=4.23}HELP*
-{=6.01}keep {=6.94}on *{=7.24}WISHIN'*
-{=7.89}keep {=8.14}on *{=8.22}WISHIN'*
-{=10.63}keep {=10.79}on *{=11.04}WISHIN'*
+{=0.03}can't {=0.26}save {=0.64}me, {=1.01}man, {=1.05}save *{=1.35}YOURSELF*
+{=2.11}'cause {=2.76}I {=3.12}do {=3.41}not {=3.58}need {=3.75}no *{=4.20}HELP*
+{=6.12}keep {=6.91}on *{=7.21}WISHIN'*
+{=7.79}keep {=8.19}on *{=8.23}WISHIN'*
+{=10.60}keep {=10.76}on *{=11.02}WISHIN'*
 '''

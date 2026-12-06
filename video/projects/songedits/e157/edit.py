@@ -11,11 +11,11 @@ SYLLABLES = True
 SNAP_VOICE = False
 INTRO = "sparkle"
 LYRICS = '''
-{=2.62}Saint {=2.92}Laurent *{=3.22}JEANS,*
-{=3.52}still {=4.02}in {=4.30}my *{=4.59}VANS* {=4.63}though
-{=5.16}all *{=5.72}VVS'S,* {=6.90}put {=7.07}you {=7.24}in {=7.66}a *{=7.70}NECKLACE*
-{=8.31}girl, {=8.70}you {=9.04}look *{=9.19}BEAUTIFUL* {=10.30}tonight
-*{=11.67}STARS* {=12.15}on {=12.62}the {=12.82}roof, {=13.52}they {=13.56}matching {=13.88}with {=14.20}the *{=14.36}JEWELRY*
-{=14.67}damn, {=15.12}my {=15.34}AP {=15.81}goin' *{=16.16}PSYCHO*
-{=16.28}lil' {=16.85}mama {=17.19}bad {=17.54}like *{=17.58}MICHAEL*
+{=2.68}Saint {=2.89}Laurent *{=3.29}JEANS,*
+{=3.44}still {=3.98}in {=4.35}my *{=4.57}VANS* {=4.61}though
+{=5.10}all *{=5.80}VVS'S,* {=6.85}put {=7.04}you {=7.21}in {=7.64}a *{=7.68}NECKLACE*
+{=8.28}girl, {=8.67}you {=9.08}look *{=9.16}BEAUTIFUL* {=10.34}tonight
+*{=11.64}STARS* {=12.12}on {=12.62}the {=12.92}roof, {=13.46}they {=13.65}matching {=13.87}with {=14.25}the *{=14.29}JEWELRY*
+{=14.64}damn, {=15.13}my {=15.31}AP {=15.73}goin' *{=16.14}PSYCHO*
+{=16.25}lil' {=16.96}mama {=17.18}bad {=17.52}like *{=17.56}MICHAEL*
 '''

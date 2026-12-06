@@ -11,14 +11,14 @@ SYLLABLES = True
 SNAP_VOICE = False
 INTRO = "sparkle"
 LYRICS = '''
-{=1.38}go, {=1.57}go, *{=1.98}GO!*
-{=2.28}and {=2.34}do {=2.54}your *{=2.71}DANCE* {=2.98}right {=3.10}now
-{=3.10}and {=3.66}I'ma {=4.21}throw {=4.54}this *{=4.72}MONEY* {=5.16}while {=5.52}you {=5.76}do {=5.83}it {=6.09}with {=6.48}no *{=6.65}HANDS*
-{=6.96}go, {=7.58}girl, {=8.12}the {=8.48}way {=8.81}you're *{=9.13}MOVING*
-{=9.38}got {=9.86}me {=10.10}in {=10.40}a *{=10.58}TRANCE*
-{=11.16}DJ, {=11.75}turn {=12.26}me *{=12.67}UP*
-{=13.24}ladies, {=13.69}this {=14.14}yo *{=14.59}JAM*
-{=15.04}I'ma {=16.31}sip *{=17.41}MOSCATO*
-{=18.71}and {=18.93}you {=18.97}gon' {=19.06}lose {=19.12}them *{=19.19}PANTS*
-{=19.13}then {=19.17}I'ma {=19.76}throw {=20.04}this *{=20.28}MONEY* {=20.61}while {=20.84}you {=21.07}do {=21.56}it {=21.86}with {=22.01}no *{=22.26}HANDS*
+{=1.36}go, {=1.54}go, *{=1.96}GO!*
+{=2.19}and {=2.31}do {=2.51}your *{=2.68}DANCE* {=2.93}right {=3.07}now
+{=3.07}and {=3.63}I'ma {=4.18}throw {=4.62}this *{=4.66}MONEY* {=5.12}while {=5.42}you {=5.80}do {=5.84}it {=6.06}with {=6.55}no *{=6.59}HANDS*
+{=7.05}go, {=7.51}girl, {=8.14}the {=8.37}way {=8.78}you're *{=9.10}MOVING*
+{=9.35}got {=9.91}me {=10.07}in {=10.50}a *{=10.65}TRANCE*
+{=11.15}DJ, {=11.64}turn {=12.23}me *{=12.57}UP*
+{=13.27}ladies, {=13.79}this {=14.06}yo *{=14.55}JAM*
+{=15.00}I'ma {=16.31}sip *{=17.38}MOSCATO*
+{=18.61}and {=19.01}you {=19.05}gon' {=19.10}lose {=19.14}them *{=19.18}PANTS*
+{=19.10}then {=19.14}I'ma {=19.70}throw {=19.98}this *{=20.31}MONEY* {=20.55}while {=20.81}you {=21.04}do {=21.51}it {=21.78}with {=21.91}no *{=22.23}HANDS*
 '''

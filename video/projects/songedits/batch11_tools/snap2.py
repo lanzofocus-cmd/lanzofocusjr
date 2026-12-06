@@ -6,6 +6,7 @@ import numpy as np
 import songedit as se
 proj = sys.argv[1]
 W = float(sys.argv[2]) if len(sys.argv) > 2 else 0.12
+OFF = float(sys.argv[3]) if len(sys.argv) > 3 else 0.0
 src = open(proj + "/edit.py").read()
 if not __import__('os').path.exists(proj + "/edit.py.pre3"):
     open(proj + "/edit.py.pre3", "w").write(src)
@@ -19,7 +20,7 @@ def fix(m):
     global prev
     t = float(m.group(1)); rest = m.group(2)
     c = [(os_[i], ot[i]) for i in range(len(ot)) if t - W <= ot[i] <= t + W]
-    new = (max(c)[1] - 0.02) if c else t
+    new = (max(c)[1] - OFF) if c else t
     new = max(new, prev + 0.04, 0.0); prev = new; shifts.append(new - t)
     return "{=%.2f}%s" % (new, rest)
 out = []

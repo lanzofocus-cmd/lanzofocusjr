@@ -390,7 +390,7 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
     flip_beats: song edits also flip the background every N beats inside a long phrase card."""
     style = mod.STYLE
     pfont = getattr(mod, "FONT", "serif") if style == "burgundy" else "grotesk"
-    lead = getattr(mod, "WORD_LEAD", 0.04) if fast else 0.0  # words start this much BEFORE their pin so they are readable ON the sung frame
+    lead = getattr(mod, "WORD_LEAD", 0.0) if fast else 0.0  # words start this much BEFORE their pin so they are readable ON the sung frame
     if lead:
         cards = [(c[0], c[1], [t - lead for t in c[2]], c[3] - lead) if c[0] in "pxb" else c for c in cards]
     starts = [c[3] for c in cards]
