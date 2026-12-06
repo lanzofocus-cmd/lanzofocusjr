@@ -1,12 +1,14 @@
-"""Lyric edit renderer (ASTRÉ).
+"""Lyric edit renderer (ASTRÉ watermark, style rules in lyrics/STYLE.md).
 
 python3 render_lyrics.py projects/<name> [--preview t1,t2,...] [--jobs 4]
 
-Look: two flat tones that flip on every word, italic serif lyrics typed word by word (each word
-pops in), giant retro words, every piece of text wobbling with a wavy edge, a light sheen sweeping
-across the big words, single-frame flashes on the beat, film grain + vignette + flicker, a star
-intro that spins slowly out of the dark and fills the frame, and a "follow for more" card with
-the logo. No blur and no glow on text (crisp).
+Burgundy/cream backgrounds that flip (at most every 0.42 s) with the text in the opposite colour,
+Fraunces lyric lines that glide up word by word (motion-blur trail + soft focus), the line sliding
+as it re-centres, long words built up syllable by syllable, full-screen Anton words zooming in
+with a blur trail, a slow wave on all text, a gold glint, faint flicker, near-invisible beat
+flashes and a small beat pulse, snow behind the lyrics, a star or skull intro, the ASTRÉ
+watermark and a "follow for more" card with the song name. No grain.
+All times in song.py are SOURCE times (when the word is sung in the source clip).
 """
 import sys, os, math, re, subprocess, importlib.util, argparse
 import numpy as np
@@ -14,19 +16,26 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 W, H, FPS = 1920, 1080, 30
-F_SMALL = os.path.join(HERE, "fonts/PlayfairDisplay-Italic.ttf")   # weight axis -> 900 (Black Italic)
-F_BIG = os.path.join(HERE, "fonts/Shrikhand.ttf")
+F_SERIF = os.path.join(HERE, "fonts/Fraunces.ttf")
+F_BIG = os.path.join(HERE, "fonts/Anton.ttf")
 F_SYM = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 LOGO = os.path.join(HERE, "assets/astre_mask.png")
+SKULL = os.path.join(HERE, "assets/skull")
+DARK, LIGHT = "#4B0D0D", "#F5DCAB"
+GOLD = np.array([255, 214, 120], np.float32)
+LEAD = 0.07          # words land this much before the sung sound (readable on the sung frame)
+MIN_FLIP = 0.42      # background flips at most this often
+GLIDE = 0.12         # word glide-up time
+ZOOM = 0.14          # big word zoom-in time
 
 
 def hx(h):
     return np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], np.float32)
 
 
-def small_font(size):
-    f = ImageFont.truetype(F_SMALL, size)
-    f.set_variation_by_axes([900])
+def serif(size, wght=720):
+    f = ImageFont.truetype(F_SERIF, size)
+    f.set_variation_by_axes([min(144, size), wght, 100, 1])  # opsz, wght, SOFT, WONK
     return f
 
 
@@ -35,16 +44,17 @@ def ease_out(x):
     return 1 - (1 - x) ** 3
 
 
-def back_out(x):
-    """Overshoot then settle: a quick pop."""
-    x = min(max(x, 0.0), 1.0)
-    c = 1.9
-    return 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2
-
-
-def syllables(w):
-    w = re.sub(r"[^a-z]", "", w.lower())
-    return max(1, len(re.findall(r"[aeiouy]+", w)) - (1 if w.endswith("e") and len(w) > 3 else 0))
+def syllable_prefixes(word):
+    """'ambulance' -> ['am', 'ambu', 'ambulance'] (empty list if the word is short)."""
+    w = word.lower()
+    groups = [(m.start(), m.end()) for m in re.finditer(r"[aeiouy]+", w)]
+    if len(groups) > 1 and w.endswith(("e", "es", "ed")) and groups[-1][1] >= len(w) - 1:
+        groups = groups[:-1]   # silent final e / -es / -ed
+    cuts = []
+    for (s0, e0), (s1, _) in zip(groups, groups[1:]):
+        cuts.append(e0 + (s1 - e0) // 2)
+    pre = [word[:c] for c in cuts] + [word]
+    return pre if len(pre) >= 3 else []
 
 
 def is_big(tok):
@@ -59,50 +69,45 @@ class Seg:
         self.__dict__.update(kw)
 
 
-def build_timeline(S, onsets):
-    """LINES entries: (start, "text") or (start, "text", [time of each word]).
-    CAPS word = big word, "~" = instrumental (♪ ♪ ♪), None = follow card."""
+def build_timeline(S):
+    """LINES: (sung time, "text", [sung time of each word]) in source time; CAPS = big word;
+    "~" = instrumental gap (♪♪♪); None = end of lyrics -> follow card."""
+    off = S.OFFSET
     segs = []
-    lines = S.LINES
-    for i, ln in enumerate(lines):
-        s, text = ln[0], ln[1]
+    if S.INTRO_LEN < S.LINES[0][0] + off - LEAD:
+        segs.append(Seg("blank", S.INTRO_LEN))
+    for i, ln in enumerate(S.LINES):
+        s, text = ln[0] + off, ln[1]
         if text is None:
             segs.append(Seg("follow", s))
             break
-        e = lines[i + 1][0]
         if text == "~":
             segs.append(Seg("notes", s))
             continue
         toks = text.split()
-        big = [is_big(t) for t in toks]
-        if len(ln) > 2:
-            starts = list(ln[2])
-            assert len(starts) == len(toks), (text, starts)
-        else:
-            wts = [syllables(t) * (2.2 if b else 1.0) + 0.4 for t, b in zip(toks, big)]
-            span = (e - s) * (0.92 if big[-1] else 0.80)
-            cum, starts = 0.0, []
-            for wgt in wts:
-                starts.append(s + span * cum / sum(wts))
-                cum += wgt
-            for k in range(1, len(starts)):
-                near = onsets[np.abs(onsets - starts[k]) < 0.07]
-                if len(near):
-                    starts[k] = float(near[np.argmin(np.abs(near - starts[k]))])
+        times = [x + off for x in ln[2]]
+        assert len(times) == len(toks), text
+        nxt = times[1:] + [S.LINES[i + 1][0] + off]
         group = []
-        for tok, b, st in zip(toks, big, starts):
-            if b:
-                segs.append(Seg("big", st, word=re.sub(r"[^A-Za-z']", "", tok).upper()))
+        for tok, st, en in zip(toks, times, nxt):
+            if is_big(tok):
+                segs.append(Seg("big", st - LEAD, word=re.sub(r"[^A-Za-z'*]", "", tok).upper(), sung=st,
+                                wdur=en - st))
                 group = []
             else:
                 group.append(tok)
-                segs.append(Seg("small", st, words=list(group)))
+                segs.append(Seg("small", st - LEAD, words=list(group), sung=st, wdur=en - st))
     for a, b in zip(segs, segs[1:]):
         a.t1 = b.t0
     segs[-1].t1 = segs[-1].t0 + S.FOLLOW_LEN
-    for k, sg in enumerate(segs):
-        sg.dark = (k % 2 == 0)
-    segs[-1].dark = False
+    # background flips on every segment, but never faster than MIN_FLIP
+    dark = (S.INTRO == "skull")          # skull ends dark, star ends cream
+    last = -9.0
+    for sg in segs:
+        if sg.kind == "follow" or sg.t0 - last >= MIN_FLIP:
+            dark = not dark
+            last = sg.t0
+        sg.dark = dark
     return segs
 
 
@@ -110,24 +115,27 @@ def build_timeline(S, onsets):
 class Renderer:
     def __init__(self, S, segs):
         self.S, self.segs = S, segs
-        th = S.THEME
-        self.c_dark, self.c_light = hx(th["dark"]), hx(th["light"])
-        self.c_acc = hx(th["accent"]) if th.get("accent") else None  # None: big words use the text colour
+        self.c_dark, self.c_light = hx(DARK), hx(LIGHT)
         yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
         r = np.sqrt(((xx - W / 2) / (W * 0.62)) ** 2 + ((yy - H / 2) / (H * 0.62)) ** 2)
-        self.vig = np.clip(1.04 - 0.22 * r ** 2, 0.70, 1.04)[..., None]
-        rng = np.random.default_rng(7)
-        self.grain = [rng.integers(0, 255, (H, W, 1)).astype(np.float32) / 255 - 0.5 for _ in range(6)]
-        self.small_size = 96
-        self.f_small = small_font(self.small_size)
+        self.vig = np.clip(1.05 - 0.20 * r ** 2, 0.72, 1.05)[..., None]
+        self.small_size = 92
+        self.f_small = serif(self.small_size)
         self.big_cache = {}
         self.beat = 60.0 / S.BPM
-        self.spin = getattr(S, "STAR_SPIN", 110)   # degrees the star turns during the intro
         lm = Image.open(LOGO)
         self.logo_wm = np.asarray(lm.resize((250, int(250 * lm.height / lm.width)), Image.LANCZOS),
                                   np.float32) / 255
-        self.logo_big = np.asarray(lm.resize((560, int(560 * lm.height / lm.width)), Image.LANCZOS),
+        self.logo_big = np.asarray(lm.resize((520, int(520 * lm.height / lm.width)), Image.LANCZOS),
                                    np.float32) / 255
+        rng = np.random.default_rng(3)
+        n = 70
+        self.snow = dict(x=rng.uniform(0, W, n), y=rng.uniform(0, H, n), v=rng.uniform(40, 110, n),
+                         r=rng.uniform(1.6, 4.2, n), a=rng.uniform(0.18, 0.42, n),
+                         sw=rng.uniform(10, 40, n), ph=rng.uniform(0, 6.28, n))
+        self.skull = None
+        if S.INTRO == "skull":
+            self.skull = [os.path.join(SKULL, f) for f in sorted(os.listdir(SKULL))]
 
     def seg_at(self, t):
         cur = None
@@ -136,14 +144,21 @@ class Renderer:
                 cur = sg
         return cur
 
-    def bg(self, dark, t, flash=0.0):
+    # -- background: flat tone, vignette, faint flicker, small beat pulse, near-invisible beat flash
+    def bg(self, dark, t):
         base = self.c_dark if dark else self.c_light
-        if flash:
-            base = base + (255 - base) * flash  # brighter version of the same tone
-        fr = int(t * FPS)
-        flick = 1 + 0.012 * math.sin(fr * 12.9898) * math.sin(fr * 78.233)
-        vig = self.vig if dark else 1 - (1 - self.vig) * 0.55
-        return base[None, None, :] * vig * flick + self.grain[fr % 6] * (4 if dark else 5)
+        fr = int(round(t * FPS))
+        flick = 1 + 0.010 * math.sin(fr * 12.9898) * math.sin(fr * 78.233)
+        b = (t - self.S.BEAT0_OUT) / self.beat
+        since = (b - math.floor(b)) * self.beat
+        live = t > self.S.INTRO_LEN
+        pulse = 0.035 * math.exp(-since / 0.16) if live else 0
+        flash = 0.035 if since < 1.0 / FPS and live else 0
+        k = flick + pulse + flash
+        if dark:
+            return base[None, None, :] * self.vig * k
+        vig = 1 - (1 - self.vig) * 0.6
+        return np.minimum(255, base[None, None, :] * vig * (1 + (k - 1) * 0.5))
 
     @staticmethod
     def over(img, mask, color, x, y, alpha=1.0):
@@ -164,17 +179,14 @@ class Renderer:
         ImageDraw.Draw(im).text((pad - l, pad - tp), text, font=font, fill=255)
         return im, (l - pad, tp - pad)
 
-    # -- wavy edges: every piece of text wobbles (s scales size of the waves to the text size)
+    # -- slow wave along the text (s scales the waves to the text size)
     @staticmethod
     def wave(m, t, s=1.0):
         h, w = m.shape
         yy = np.arange(h, dtype=np.float32)[:, None]
         xx = np.arange(w, dtype=np.float32)[None, :]
-        rng = np.random.default_rng(int(t * FPS / 2))
-        ph = rng.uniform(0, 6.28, 3)
-        dx = s * (4.5 * np.sin(yy / (46.0 * s) + t * 2.3) + 1.2 * np.sin(yy / (14.0 * s) + ph[0])
-                  + 0.5 * np.sin(yy / (4.0 * s) + ph[1]))
-        dy = s * 2.0 * np.sin(xx / (70.0 * s) + t * 1.7 + ph[2])
+        dx = s * (4.2 * np.sin(yy / (48.0 * s) + t * 1.1) + 1.3 * np.sin(yy / (16.0 * s) - t * 0.8 + 1.3))
+        dy = s * 2.0 * np.sin(xx / (75.0 * s) + t * 0.9)
         fx = np.clip(xx + dx, 0, w - 1.001)
         fy = np.clip(yy + dy, 0, h - 1.001)
         x0, y0 = fx.astype(np.int32), fy.astype(np.int32)
@@ -183,73 +195,115 @@ class Renderer:
         bot = m[y0 + 1, x0] * (1 - ax) + m[y0 + 1, x0 + 1] * ax
         return top * (1 - ay) + bot * ay
 
-    # -- small lyric line, words typed one by one; the newest word pops in
-    def draw_small(self, img, words, u, color, t):
+    @staticmethod
+    def glint(shape, color, t, period=1.8, width=30.0):
+        """Text colour with a gold glint sweeping across it."""
+        hh, ww = shape
+        col = np.broadcast_to(color, (hh, ww, 3)).astype(np.float32).copy()
+        cyc = (t % period) / period
+        xs = np.arange(ww, dtype=np.float32)[None, :]
+        ys = np.arange(hh, dtype=np.float32)[:, None]
+        d = (xs + ys * 0.4) - (-0.25 * ww + cyc * 1.7 * ww)
+        band = np.clip(1 - np.abs(d) / width, 0, 1) ** 0.6 * 0.8
+        return col * (1 - band[..., None]) + GOLD * band[..., None]
+
+    def draw_snow(self, img, t, color):
+        sn = self.snow
+        y = (sn["y"] + sn["v"] * t) % (H + 20) - 10
+        x = (sn["x"] + sn["sw"] * np.sin(t * 0.8 + sn["ph"])) % W
+        lay = Image.new("L", (W, H), 0)
+        d = ImageDraw.Draw(lay)
+        for xi, yi, ri, ai in zip(x, y, sn["r"], sn["a"]):
+            d.ellipse((xi - ri, yi - ri, xi + ri, yi + ri), fill=int(255 * ai))
+        lay = lay.filter(ImageFilter.GaussianBlur(0.8))
+        self.over(img, np.asarray(lay, np.float32) / 255, color, 0, 0, 1.0 if color.mean() < 250 else 1.6)
+
+    def reveal(self, sg, t, word):
+        """Long words build up syllable by syllable while they are sung."""
+        pre = syllable_prefixes(word)
+        if not pre:
+            return word, None
+        span = min(sg.wdur, 0.5) * 0.85
+        k = min(len(pre) - 1, int(max(0.0, t - sg.sung + LEAD) / max(span, 1e-3) * len(pre)))
+        return pre[k], pre
+
+    # -- small lyric line: words glide up one by one, the line slides as it re-centres
+    def line_layout(self, words):
         f, size = self.f_small, self.small_size
-        text = " ".join(words)
-        width = f.getlength(text)
+        width = f.getlength(" ".join(words))
         if width > W * 0.86:
             size = int(size * W * 0.86 / width)
-            f = small_font(size)
-            width = f.getlength(text)
+            f = serif(size)
+            width = f.getlength(" ".join(words))
+        return f, width
+
+    def draw_small(self, img, sg, t, color):
+        u = t - sg.t0
+        shown, _ = self.reveal(sg, t, sg.words[-1])
+        f, width = self.line_layout(sg.words)        # layout uses the full word so nothing jumps
+        e = ease_out(u / GLIDE)
+        left_new = W / 2 - width / 2
+        if len(sg.words) > 1:
+            prev_w = self.line_layout(sg.words[:-1])[1]
+            left = left_new + ((W / 2 - prev_w / 2) - left_new) * (1 - e)
+        else:
+            left = left_new
         asc, desc = f.getmetrics()
-        pad = 40
-        canvas = Image.new("L", (int(width) + 2 * pad, asc + desc + 2 * pad), 0)
-        x = pad
-        for k, wd in enumerate(words):
-            wl = f.getlength(wd)
-            if k == len(words) - 1:
-                p = back_out(u / 0.14)
-                sc = 0.75 + 0.25 * p
-                a = min(1.0, u / 0.05)
-                wm, (ox, oy) = self.text_mask(wd, f, pad=10)
-                wm = wm.resize((max(1, int(wm.width * sc)), max(1, int(wm.height * sc))), Image.BILINEAR)
-                if a < 1:
-                    wm = wm.point(lambda v: int(v * a))
-                cx, cy = x + wl / 2, pad + (asc + desc) / 2
-                ox0 = int(cx - wm.width / 2)
-                oy0 = int(cy - wm.height / 2 + (oy + 10 + (wm.height / sc) / 2 - (asc + desc) / 2) * sc)
-                canvas.paste(255, (ox0, oy0), wm)
+        pad = 50
+        canvas = Image.new("L", (W, asc + desc + 2 * pad), 0)
+        d = ImageDraw.Draw(canvas)
+        x = left
+        sp = f.getlength(" ")
+        for k, full in enumerate(sg.words):
+            if k < len(sg.words) - 1:
+                d.text((x, pad), full, font=f, fill=255)
             else:
-                ImageDraw.Draw(canvas).text((x, pad), wd, font=f, fill=255)
-            x += wl + f.getlength(" ")
-        m = self.wave(np.asarray(canvas, np.float32) / 255, t, 0.42)
-        self.over(img, m, color, W // 2 - canvas.width // 2, H // 2 - canvas.height // 2 - 10)
+                wm = Image.new("L", (int(f.getlength(full)) + 60, asc + desc + 60), 0)
+                ImageDraw.Draw(wm).text((30, 30), shown, font=f, fill=255)
+                rad = 4.0 * (1 - e)
+                if rad > 0.3:
+                    wm = wm.filter(ImageFilter.GaussianBlur(rad))      # soft focus as it lands
+                if e < 1:
+                    wm = wm.point(lambda v: int(v * min(1.0, 0.15 + e)))
+                canvas.paste(255, (int(x) - 30, pad - 30 + int(46 * (1 - e))), wm)
+            x += f.getlength(full) + sp
+        arr = self.wave(np.asarray(canvas, np.float32) / 255, t, 0.45)
+        self.over(img, arr, self.glint(arr.shape, color, t), 0, H // 2 - canvas.height // 2 - 10)
 
-    # -- big word
-    def big_base(self, word):
-        if word not in self.big_cache:
-            f = ImageFont.truetype(F_BIG, 400)
+    # -- big full-screen word, zooms in
+    def big_font(self, word):
+        f = ImageFont.truetype(F_BIG, 600)
+        l, tp, r, b = f.getbbox(word)
+        s = min((W * 0.84) / (r - l), (H * 0.60) / (b - tp))
+        return ImageFont.truetype(F_BIG, int(600 * s))
+
+    def big_base(self, word, shown):
+        key = (word, shown)
+        if key not in self.big_cache:
+            f = self.big_font(word)
+            full, _ = self.text_mask(word, f, pad=70)
             l, tp, r, b = f.getbbox(word)
-            s = min((W * 0.80) / (r - l), (H * 0.50) / (b - tp))
-            f = ImageFont.truetype(F_BIG, int(400 * s))
-            m, _ = self.text_mask(word, f, pad=60)
-            self.big_cache[word] = np.asarray(m, np.float32) / 255
-        return self.big_cache[word]
+            im = Image.new("L", full.size, 0)
+            ImageDraw.Draw(im).text((70 - l, 70 - tp), shown, font=f, fill=255)
+            self.big_cache[key] = np.asarray(im, np.float32) / 255
+        return self.big_cache[key]
 
-    def draw_big(self, img, word, u, dur, color, t, dark):
-        m = self.wave(self.big_base(word), t, 1.0)
-        p = back_out(u / 0.16)
-        sc = 0.80 + 0.20 * p + 0.03 * min(u / max(dur, 0.01), 1.0)
-        alpha = min(1.0, u / 0.05)
+    def draw_big(self, img, sg, t, color):
+        u = t - sg.t0
+        shown, _ = self.reveal(sg, t, sg.word)
+        m = self.wave(self.big_base(sg.word, shown), t, 1.0)
+        e = ease_out(u / ZOOM)
+        sc = 1.45 - 0.45 * e + 0.03 * min(u / max(sg.t1 - sg.t0, 0.01), 1.0)
         mi = Image.fromarray((np.clip(m, 0, 1) * 255).astype(np.uint8))
         if abs(sc - 1) > 0.002:
             mi = mi.resize((int(mi.width * sc), int(mi.height * sc)), Image.BICUBIC)
+        if e < 1:
+            mi = mi.filter(ImageFilter.GaussianBlur(6 * (1 - e)))
         arr = np.asarray(mi, np.float32) / 255
-        x, y = W // 2 - mi.width // 2, H // 2 - mi.height // 2 - 20
-        hh, ww = arr.shape
-        grad = np.linspace(1.08, 0.90, hh, dtype=np.float32)[:, None, None]
-        col = np.broadcast_to(np.clip(color[None, None, :] * grad, 0, 255), (hh, ww, 3)).copy()
-        # sheen: a crisp diagonal light band sweeping across the letters
-        cyc = (u % 1.25) / 1.25
-        xs = np.arange(ww, dtype=np.float32)[None, :]
-        ys = np.arange(hh, dtype=np.float32)[:, None]
-        d = (xs + ys * 0.35) - (-0.2 * ww + cyc * 1.6 * ww)
-        band = (np.clip(1 - np.abs(d) / 26.0, 0, 1) ** 0.5) * 0.55 + np.clip(1 - np.abs(d - 60) / 8.0, 0, 1) * 0.4
-        col = col * (1 - band[..., None]) + 255 * band[..., None]
-        self.over(img, arr, col, x, y, alpha)
+        col = self.glint(arr.shape, color, t, period=1.5, width=46.0)
+        self.over(img, arr, col, W // 2 - mi.width // 2, H // 2 - mi.height // 2 - 20, min(1.0, 0.2 + e))
 
-    # -- intro: four-point star spins slowly out of the dark and fills the frame
+    # -- intros
     @staticmethod
     def star_mask(size, rot):
         if size < 1:
@@ -267,85 +321,88 @@ class Renderer:
         return np.asarray(im.resize((W, H), Image.BILINEAR), np.float32) / 255
 
     def draw_intro(self, t):
-        T = self.S.INTRO_END
-        img = self.bg(True, t)
-        k = min(t / (T * 0.9), 1.0)
-        size = 6 * (2600 / 6) ** (k ** 1.6) if t > 0.04 else 0
-        rot = math.radians(-self.spin + self.spin * (1 - (1 - k) ** 2))  # slow clockwise turn
+        T = self.S.INTRO_LEN
+        dark, light = self.bg(True, t), self.bg(False, t)
+        if self.skull:   # skull clip stretched to fit the intro: no pause, no fade
+            i = min(len(self.skull) - 1, int(t / T * len(self.skull)))
+            v = np.asarray(Image.open(self.skull[i]), np.float32)[..., None] / 255
+            return dark * (1 - v) + light * v, 0.0
+        k = min(t / (T * 0.92), 1.0)
+        size = 6 * (2600 / 6) ** (k ** 1.5) if t > 0.03 else 0
+        rot = math.radians(-100 + 100 * (1 - (1 - k) ** 2))
         m = self.star_mask(size, rot)
-        if m is not None:
-            img = img * (1 - m[..., None]) + self.bg(False, t) * m[..., None]
+        img = dark if m is None else dark * (1 - m[..., None]) + light * m[..., None]
         return img, k
 
     # -- follow card
     def draw_follow(self, img, u, color, t):
-        f = small_font(132)
-        m, _ = self.text_mask("follow for more", f, pad=40)
-        p = back_out(u / 0.18)
-        sc = 0.85 + 0.15 * p
-        arr = self.wave(np.asarray(m, np.float32) / 255, t, 0.5)
-        mi = Image.fromarray((np.clip(arr, 0, 1) * 255).astype(np.uint8))
-        mi = mi.resize((int(mi.width * sc), int(mi.height * sc)), Image.BICUBIC)
-        arr = np.asarray(mi, np.float32) / 255
-        self.over(img, arr, color, W // 2 - mi.width // 2, 400 - mi.height // 2, min(1.0, u / 0.06))
-        q = back_out((u - 0.3) / 0.2)
-        if u > 0.3:
-            lg = self.logo_big
-            li = Image.fromarray((lg * 255).astype(np.uint8))
-            sc2 = 0.8 + 0.2 * q
-            li = li.resize((int(li.width * sc2), int(li.height * sc2)), Image.BICUBIC)
-            la = np.asarray(li, np.float32) / 255
-            self.over(img, la, color, W // 2 - la.shape[1] // 2, 640 - la.shape[0] // 2,
-                      min(1.0, (u - 0.3) / 0.06))
+        items = [("follow for more", serif(128, 760), 360, 0.0, 0.5),
+                 (self.S.SONG_CREDIT, serif(40, 650), 880, 0.5, 0.4)]
+        for txt, f, cy, delay, s in items:
+            if u < delay:
+                continue
+            e = ease_out((u - delay) / GLIDE)
+            m, _ = self.text_mask(txt, f, pad=40)
+            mi = m.filter(ImageFilter.GaussianBlur(4 * (1 - e))) if e < 1 else m
+            arr = self.wave(np.asarray(mi, np.float32) / 255, t, s)
+            self.over(img, arr, self.glint(arr.shape, color, t), W // 2 - m.width // 2,
+                      cy - m.height // 2 + int(46 * (1 - e)), min(1.0, 0.15 + e))
+        if u > 0.25:
+            e = ease_out((u - 0.25) / GLIDE)
+            self.over(img, self.logo_big, color, W // 2 - self.logo_big.shape[1] // 2,
+                      620 - self.logo_big.shape[0] // 2 + int(46 * (1 - e)), min(1.0, 0.15 + e))
 
     def watermark(self, img, color, a=0.92):
         lg = self.logo_wm
         self.over(img, lg, color, W // 2 - lg.shape[1] // 2, H - lg.shape[0] - 26, a)
 
-    def flash_amt(self, t):
-        b = (t - self.S.BEAT0) / self.beat
-        return 1.0 if abs((b - round(b)) * self.beat) < 0.5 / FPS else 0.0
-
     def render(self, t):
         S = self.S
-        if t < S.INTRO_END:
+        if t < S.INTRO_LEN:
             img, k = self.draw_intro(t)
-            if k > 0.6:
+            if self.skull is not None:
+                self.watermark(img, self.c_light, 0.9)
+            elif k > 0.6:
                 self.watermark(img, self.c_dark, 0.9 * ease_out((k - 0.6) / 0.15))
             return img
         sg = self.seg_at(t)
-        u, dur = t - sg.t0, sg.t1 - sg.t0
-        dark = sg.dark
-        fg = self.c_light if dark else self.c_dark
-        fl = 0.0
-        if dark and sg.kind in ("big", "small", "notes") and u > 0.12:
-            fl = self.flash_amt(t) * 0.14
-        img = self.bg(dark, t, fl)
+        fg = self.c_light if sg.dark else self.c_dark
+        img = self.bg(sg.dark, t)
+        self.draw_snow(img, t, self.c_light if sg.dark else np.array([255, 255, 255], np.float32))
         if sg.kind == "small":
-            self.draw_small(img, sg.words, u, fg, t)
+            self.draw_small(img, sg, t, fg)
         elif sg.kind == "big":
-            self.draw_big(img, sg.word, u, dur, self.c_acc if self.c_acc is not None else fg, t, dark)
+            self.draw_big(img, sg, t, fg)
         elif sg.kind == "notes":
-            f = ImageFont.truetype(F_SYM, 96)
-            m, _ = self.text_mask("♪ ♪ ♪", f, pad=20)
+            f = ImageFont.truetype(F_SYM, 84)
+            m, _ = self.text_mask("♪♪♪", f, pad=20)
             arr = self.wave(np.asarray(m, np.float32) / 255, t, 0.4)
-            a = (0.85 + 0.15 * math.sin(u * 5)) * min(1.0, u / 0.1)
-            self.over(img, arr, fg, W // 2 - m.width // 2, H // 2 - m.height // 2, a)
+            self.over(img, arr, fg, W // 2 - m.width // 2, H // 2 - m.height // 2,
+                      min(1.0, (t - sg.t0) / 0.1))
         elif sg.kind == "follow":
-            self.draw_follow(img, u, fg, t)
+            self.draw_follow(img, t - sg.t0, fg, t)
             return img
         self.watermark(img, fg)
         return img
 
+    def moving(self, t):
+        """Sub-frames to average for motion blur, kept inside one segment (hard cuts stay hard)."""
+        if t < self.S.INTRO_LEN:
+            return (1, 0, 0) if self.skull else (5, 0.0, self.S.INTRO_LEN - 1e-4)
+        sg = self.seg_at(t)
+        u = t - sg.t0
+        if (sg.kind == "big" and u < ZOOM + 0.03) or (sg.kind in ("small", "follow") and u < GLIDE + 0.03):
+            return 5, sg.t0, sg.t1 - 1e-4
+        return 1, 0, 0
+
     def frame(self, n):
         t = n / FPS
-        if t < self.S.INTRO_END:   # light motion blur on the spinning star only
-            k, shutter = 5, 0.2
-            ts = [min(max(t + (i - (k - 1) / 2) * shutter / (FPS * k), 0), self.S.INTRO_END - 1e-4)
-                  for i in range(k)]
-            img = sum(self.render(x) for x in ts) / k
-        else:
+        k, lo, hi = self.moving(t)
+        if k == 1:
             img = self.render(t)
+        else:
+            ts = [min(max(t - i * 0.5 / (FPS * k), lo), hi) for i in range(k)]   # trail behind
+            img = sum(self.render(x) for x in ts) / k
         return np.clip(img, 0, 255).astype(np.uint8)
 
 
@@ -353,23 +410,14 @@ def load(proj):
     spec = importlib.util.spec_from_file_location("song", os.path.join(proj, "song.py"))
     S = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(S)
+    S.AUDIO_START = getattr(S, "AUDIO_START", 0.0)
+    S.INTRO_AUDIO = getattr(S, "INTRO_AUDIO", None)          # (a, b) source seconds, if no instrumental
+    S.PRE = (S.INTRO_AUDIO[1] - S.INTRO_AUDIO[0]) if S.INTRO_AUDIO else 0.0
+    S.OFFSET = S.PRE - S.AUDIO_START                       # source time -> output time
+    S.BEAT0_OUT = S.BEAT0 + S.OFFSET
+    first = S.LINES[0][0] + S.OFFSET
+    assert S.INTRO_LEN <= first - LEAD - 0.15, f"intro must end before the first lyric ({first:.2f}s)"
     return S
-
-
-def onsets_of(audio_wav):
-    import wave
-    w = wave.open(audio_wav)
-    sr = w.getframerate()
-    x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768
-    hop, n = 256, 1024
-    win = np.hanning(n)
-    fr = np.lib.stride_tricks.sliding_window_view(x, n)[::hop] * win
-    Sx = np.log1p(np.abs(np.fft.rfft(fr, axis=1)) * 10)
-    fl = np.r_[0, np.maximum(0, np.diff(Sx, axis=0)).sum(1)]
-    fl = np.convolve(fl, np.ones(3) / 3, "same")
-    thr = np.percentile(fl, 70)
-    pk = [i for i in range(2, len(fl) - 2) if fl[i] == fl[i - 2:i + 3].max() and fl[i] > thr]
-    return np.array(pk) * hop / sr
 
 
 def main():
@@ -382,17 +430,13 @@ def main():
     proj = os.path.abspath(a.proj)
     S = load(proj)
     src = os.path.join(proj, S.SOURCE)
-    wav = os.path.join(proj, "song.wav")
-    if not os.path.exists(wav):
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", src, "-vn", "-ac", "1", "-ar", "22050",
-                        "-t", str(S.AUDIO_END), wav], check=True)
-    segs = build_timeline(S, onsets_of(wav))
+    segs = build_timeline(S)
     R = Renderer(S, segs)
     total = int(round(segs[-1].t1 * FPS))
 
     if a.preview:
         ts = [float(v) for v in a.preview.split(",")]
-        tiles = [Image.fromarray(R.frame(int(t * FPS))).resize((640, 360)) for t in ts]
+        tiles = [Image.fromarray(R.frame(int(round(t * FPS)))).resize((640, 360)) for t in ts]
         cols = 4
         sheet = Image.new("RGB", (640 * cols, 360 * ((len(tiles) + cols - 1) // cols)))
         for i, tl in enumerate(tiles):
@@ -409,16 +453,14 @@ def main():
         out = os.path.join(proj, f"part{i}.mp4")
         p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
                               "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264",
-                              "-preset", "slow", "-crf", "10", "-tune", "animation", "-profile:v", "high",
-                              "-pix_fmt", "yuv420p", out],
-                             stdin=subprocess.PIPE)
+                              "-preset", "slow", "-crf", "10", "-tune", "animation", "-pix_fmt", "yuv420p",
+                              out], stdin=subprocess.PIPE)
         for n_ in range(lo, hi):
             p.stdin.write(R.frame(n_).tobytes())
         p.stdin.close()
         p.wait()
         return
 
-    # full render: parallel parts, then concat + audio
     procs = [subprocess.Popen([sys.executable, __file__, proj, "--part", f"{i}/{a.jobs}"])
              for i in range(a.jobs)]
     for p in procs:
@@ -429,19 +471,28 @@ def main():
             fh.write(f"file 'part{i}.mp4'\n")
     os.makedirs(os.path.join(HERE, "output"), exist_ok=True)
     out = os.path.join(HERE, "output", S.OUTPUT)
-    end = S.AUDIO_END
+    st, end = S.AUDIO_START, S.AUDIO_END
+    body = end - st
     dur = total / FPS
-    # song up to the end, with a short echo tail so it rings out under the follow card
-    af = (f"[1:a]atrim=0:{end},asetpts=PTS-STARTPTS,afade=t=in:d=0.05,"
-          f"afade=t=out:st={end - 0.35}:d=0.35[a1];"
-          f"[1:a]atrim={end - 0.7}:{end},asetpts=PTS-STARTPTS,aecho=0.8:0.6:420|840|1260:0.45|0.3|0.18,"
-          f"afade=t=in:d=0.3,apad=pad_dur=4,afade=t=out:st=0.4:d=2.6,adelay={int((end - 0.35) * 1000)}:all=1[a2];"
-          f"[a1][a2]amix=inputs=2:normalize=0,atrim=0:{dur}[a]")
+    chain = []
+    if S.INTRO_AUDIO:
+        ia, ib = S.INTRO_AUDIO
+        chain.append(f"[1:a]atrim={ia}:{ib},asetpts=PTS-STARTPTS,afade=t=in:d=0.05[a0];")
+    chain.append(f"[1:a]atrim={st}:{end},asetpts=PTS-STARTPTS,afade=t=in:d=0.04,"
+                 f"afade=t=out:st={body - 0.35}:d=0.35[a1];")
+    chain.append(f"[1:a]atrim={end - 0.7}:{end},asetpts=PTS-STARTPTS,aecho=0.8:0.6:420|840|1260:0.45|0.3|0.18,"
+                 f"afade=t=in:d=0.3,apad=pad_dur=4,afade=t=out:st=0.4:d=2.6,"
+                 f"adelay={int((S.PRE + body - 0.35) * 1000)}:all=1[a2];")
+    if S.INTRO_AUDIO:
+        chain.append("[a0][a1]concat=n=2:v=0:a=1[a01];[a01][a2]amix=inputs=2:normalize=0")
+    else:
+        chain.append("[a1][a2]amix=inputs=2:normalize=0")
+    chain.append(f",atrim=0:{dur}[a]")
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-i", src,
-                    "-filter_complex", af, "-map", "0:v", "-map", "[a]", "-c:v", "libx264", "-preset", "slow", "-crf", "18",
-                    "-tune", "animation", "-maxrate", "7M", "-bufsize", "14M", "-pix_fmt", "yuv420p",
-                    "-movflags", "+faststart", "-c:a", "aac",
-                    "-b:a", "192k", "-shortest", out], check=True)
+                    "-filter_complex", "".join(chain), "-map", "0:v", "-map", "[a]",
+                    "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-tune", "animation",
+                    "-maxrate", "7M", "-bufsize", "14M", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+                    "-c:a", "aac", "-b:a", "192k", out], check=True)
     for i in range(a.jobs):
         os.remove(os.path.join(proj, f"part{i}.mp4"))
     print(out)
