@@ -481,7 +481,9 @@ def main():
           f"afade=t=in:d=0.3,apad=pad_dur=4,afade=t=out:st=0.4:d=2.6,adelay={int((end - 0.35) * 1000)}:all=1[a2];"
           f"[a1][a2]amix=inputs=2:normalize=0,atrim=0:{dur}[a]")
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-i", src,
-                    "-filter_complex", af, "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac",
+                    "-filter_complex", af, "-map", "0:v", "-map", "[a]", "-c:v", "libx264", "-preset", "slow", "-crf", "18",
+                    "-tune", "animation", "-maxrate", "7M", "-bufsize", "14M", "-pix_fmt", "yuv420p",
+                    "-movflags", "+faststart", "-c:a", "aac",
                     "-b:a", "192k", "-shortest", out], check=True)
     for i in range(a.jobs):
         os.remove(os.path.join(proj, f"part{i}.mp4"))
