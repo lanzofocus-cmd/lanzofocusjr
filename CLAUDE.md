@@ -220,3 +220,7 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   whole clip + `tools_autopin` gives usable times. Kinetic-word references (E114, E101): read words and their first frame from the
   refevents sheet, pin them with `{t}` and let voice snap move them to the onsets. Ambiguous words (E101 lyrics, E104 "lately", E110 oohs,
   E112 last word) are flagged to the user, not guessed.
+- **Batch 12 (E116-E158, `batch11_tools/`):** the user re-sent the same files several times - compare audio streams first (`ffmpeg -map 0:a:0 -c copy -f md5`)
+  and skip exact repeats; also compare against old songs (`dup.py`). `realign.py` re-times a project's pins from the full-clip Whisper words when the
+  per-line `tools_autopin` windows match 0 words (E143, E156, E157). When Whisper garbles a Roblox/captions clip, copy the caption text from the sheet
+  (user: "copy it or check Google the lyrics"). Don't build clips whose vocals are processed/unheard (E136, E153) - ask the user for timing/lyrics.

@@ -1,10 +1,10 @@
-"""mk.py eNN : build /tmp/claude-0/b11/p/eNN from SPEC (below), run autopin, convert pins to exact pins, pick a 1.5 s pre-roll."""
+"""mk.py eNN : build /tmp/claude-0/b12/p/eNN from SPEC (below), run autopin, convert pins to exact pins, pick a 1.5 s pre-roll."""
 import os, sys, re, glob, subprocess, json
 import numpy as np
 sys.path.insert(0, "/home/user/lanzofocusjr/video")
 U = "/root/.claude/uploads/f6d978c0-380d-5f3b-8900-b29136dfebd4"
-B = "/tmp/claude-0/b11/p"
-SPEC = json.load(open("/tmp/claude-0/b11/spec.json"))
+B = "/tmp/claude-0/b12/p"
+SPEC = json.load(open("/tmp/claude-0/b12/spec.json"))
 
 def build(n):
     d = SPEC[n]; proj = f"{B}/{n}"; os.makedirs(proj, exist_ok=True)

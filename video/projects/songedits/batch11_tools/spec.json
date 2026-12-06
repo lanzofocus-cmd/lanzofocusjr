@@ -1,108 +1,409 @@
 {
-"e100":{"ref":"d0c16451","out":"E100_Dance_All_Day","title":"dance all day around it","clip":[0.0,33.0],"lines":[
-"[0.00] it's been a long time since you fell in *LOVE*",
-"[5.26] you ain't coming out your *SHELL*",
-"[7.20] you ain't really been your *SELF*",
-"[9.94] tell me what must I do, to tell my *LOVE*",
-"[13.88] 'cause luckily I'm good at *READING*",
-"[15.56] I wouldn't bug him but he won't stop *CHEESIN'*",
-"[17.84] and we can dance all day around *IT*",
-"[22.62] if you frontin', I'll be *BOUNCIN'*",
-"[26.58] if you want it, scream it, shout it, *BABY*"]},
-"e102":{"ref":"817e7bc6","out":"E102_Grammy","title":"gonna win the grammy","clip":[0.0,26.0],"lines":[
-"[0.00] gonna win a *GRAMMY,* move my family out the *PROJECTS*",
-"[3.24] we went from chillin' in the projects to making *PROJECTS*",
-"[6.94] we was tryna get to the top and they tried to stop *US*",
-"[10.72] I talk for myself, b*tch, I don't need no f*ckin' *VOUCHER*",
-"[14.24] she looked at my wrist and she looked at a hundred *THOUSAND*",
-"[18.12] we're so icy, wonder why she like me, b*tch, I'm drownin' in *WATER*",
-"[22.42] I just bought a cube and dipped it in a *FOUNTAIN*"]},
-"e103":{"ref":"27cf5980","out":"E103_Badonkadonk_2","title":"badonkadonk","clip":[3.0,25.0],"lines":[
-"[3.48] hey girl, it's yo song, let's see that *BADONKADONK*",
-"[8.24] I'ma try to do the things that you *DON'T*",
-"[10.74] maybe it's yo party, I just wanna *PLAY*",
-"[13.56] what's that sound? what's that thing that's got me like, *WOW*",
-"[17.32] I'm tryna beat it up *12* *ROUNDS*",
-"[19.72] girl, look at that body, I just gotta *SAY*",
-"[23.02] when you *BACK* it up"]},
-"e105":{"ref":"7f16c6f1","out":"E105_Nice_Place","title":"moving on","clip":[0.0,46.0],"lines":[
-"[0.00] we started off in such a nice *PLACE*",
-"[3.02] we were talking the same *LANGUAGE*",
-"[5.88] I open and I'm closing, you can't stand the thought of a real *FEELING*",
-"[14.28] having to put up on it, you admit that I am *HOLDING*",
-"[20.64] if I want to stay around my *MOOD*",
-"[28.88] can't stop me, you know I'll still *LOSE*",
-"[34.06] I want to move from *YOU*",
-"[39.88] so I'm nice to know you, I'll be moving *ON*"]},
-"e106":{"ref":"d23bfcf4","out":"E106_Emergency","title":"paging dr beat","clip":[1.5,18.0],"lines":[
-"[1.74] this is the police *SPEAKING*",
-"[4.28] *EMERGENCY*",
-"[5.18] paging dr. *BEAT*",
-"[6.48] *EMERGENCY*",
-"[7.76] *EMERGENCY*",
-"[8.56] paging dr. *BEAT*",
-"[9.94] paging dr. *BEAT*",
-"[11.98] paging dr. *BEAT*",
-"[13.38] paging dr. *BEAT*",
-"[15.32] paging dr. *BEAT*"]},
-"e107":{"ref":"cae20e4f","out":"E107_Go_Back","title":"can we go back","clip":[0.0,28.5],"lines":[
-"[0.00] I'm big and you're big and you've got to make the *DIFFERENCE*",
-"[3.90] can we go back to the days I *LOVED* you",
-"[9.38] oh, *BABY*",
-"[11.24] can you tell me now what we've been *THROUGH*",
-"[16.70] don't know what we've been *THROUGH*",
-"[19.62] can somebody tell me how we'll get *THERE*",
-"[23.84] can we go back to the days we used to *BE*"]},
-"e108":{"ref":"1b9d6062","out":"E108_No_Lie","title":"no lie","clip":[0.0,29.0],"lines":[
-"[0.00] no lie, tell it never *MEANT* it",
-"[1.58] feel your eyes, they're all over *ME*",
-"[3.82] don't be shy, take control of *ME*",
-"[6.18] it's the vibe, it's gonna be lit *TONIGHT*",
-"[8.78] no *LIE,* it's alright",
-"[11.84] pull another one, it's *ALRIGHT*",
-"[14.18] I know what they want, it's the *VIBE*",
-"[16.52] it's gonna be lit *TONIGHT*",
-"[18.20] no lie, tell it never *MEANT* it",
-"[20.34] it's the vibe, it's gonna be lit *TONIGHT*",
-"[22.40] no lie, tell it never *MEANT* it",
-"[23.58] it's the vibe, it's gonna be lit *TONIGHT*",
-"[27.60] no *LIE*"]},
-"e109":{"ref":"6d512f38","out":"E109_Needle_In_The_Bed","title":"needle in the bed","clip":[1.0,19.0],"lines":[
-"[1.60] needle in the bed, gotta get you outta my *HEAD*",
-"[4.54] needle in the bed, gonna wind up *DEAD*",
-"[7.16] needle in the bed, gotta get you outta my *HEAD*",
-"[10.40] needle in the bed, gonna wind up *DEAD*",
-"[12.94] needle in the bed, gotta get you outta my *HEAD*",
-"[16.12] needle in the bed, gonna wind up *DEAD*"]},
-"e111":{"ref":"c06c1bb8","out":"E111_Friday_Night","title":"friday night","clip":[0.0,32.0],"lines":[
-"[0.00] come on, come on, turn the radio *ON*",
-"[2.62] it's Friday night and I won't be *LONG*",
-"[5.22] gotta do my hair, put my makeup *ON*",
-"[7.92] it's Friday night and I won't be *LONG*",
-"[10.58] till I hit the *DANCE FLOOR*",
-"[13.18] I got all I *NEED*",
-"[15.44] no, I ain't got *CASH*",
-"[18.64] but I got you, *BABY*",
-"[22.10] baby, I don't need dollar *BILLS*",
-"[24.04] to have fun *TONIGHT*",
-"[25.24] I love cheap *THRILLS*",
-"[26.64] baby I don't need dollar *BILLS*",
-"[29.06] to have fun *TONIGHT*",
-"[30.60] I love cheap *THRILLS*"]},
-"e113":{"ref":"bb8d88e3","out":"E113_Shut_Up_And_Dance","title":"shut up and dance with me","name":"Shut Up and Dance - Walk the Moon","clip":[0.0,25.0],"lines":[
-"[0.00] she took my *ARM*",
-"[1.60] I don't know how it *HAPPENED*",
-"[3.96] we took the floor and she *SAID*",
-"[6.10] oh, don't you dare look *BACK*",
-"[8.68] just keep your eyes on *ME*",
-"[10.58] I said, you're holding *BACK*",
-"[12.46] she said, shut up and dance with *ME*",
-"[15.22] this woman is my *DESTINY*",
-"[17.90] she said, ooh, *OOH*",
-"[20.22] shut up and dance with *ME*"]},
-"e115":{"ref":"2b90a3d1","out":"E115_Ice_On_My_Wrist","title":"ice on my wrist","clip":[0.0,19.0],"lines":[
-"[0.00] I just want some ice on my *WRIST,* so I look better when I *DANCE*",
-"[3.72] have you looking at it, put you in a *TRANCE*",
-"[13.22] I just want some ice on my *WRIST*",
-"[15.34] so I look better when I *DANCE*"]}
+ "e116": {
+  "ref": "f75d6fc2",
+  "out": "E116_Paparazzi",
+  "title": "paparazzi",
+  "clip": [
+   0.0,
+   10.0
+  ],
+  "lines": [
+   "[0.00] I'm your biggest *FAN,* I'll follow you until you love *ME*",
+   "[5.42] papa, papa-*RAZZI*",
+   "[8.08] baby, there's no *ONE*"
+  ]
+ },
+ "e118": {
+  "ref": "af6aac56",
+  "out": "E118_Thats_What_I_Like",
+  "title": "that's what i like",
+  "name": "That's What I Like - Bruno Mars",
+  "clip": [
+   35.9,
+   58.5
+  ],
+  "lines": [
+   "[37.42] you deserve it baby, you deserve it *ALL*",
+   "[41.68] and I'm gonna give it to *YOU*",
+   "[43.92] gold jewelry shining so *BRIGHT*",
+   "[47.16] strawberry champagne, ooh, *NICE*",
+   "[50.74] lucky for you, that's what I *LIKE*",
+   "[52.88] that's what I like, lucky for you, that's what I *LIKE*"
+  ]
+ },
+ "e119": {
+  "ref": "1e1cc10a",
+  "out": "E119_You_And_Me",
+  "title": "you and me",
+  "clip": [
+   0.0,
+   36.0
+  ],
+  "lines": [
+   "[0.00] what you say, you and *ME*",
+   "[2.96] just forget about the *PAST*",
+   "[6.00] throw it in the *TRASH,* what you say",
+   "[8.56] you and *ME*",
+   "[10.82] live the life we never *HAD*",
+   "[13.24] like I'm never going *BACK*",
+   "[18.74] feel like sun on my *SKIN*",
+   "[23.20] this is *LOVE*",
+   "[24.90] I know it *IS*",
+   "[27.28] I know it sounds super *CLICHE*",
+   "[29.10] but you make me feel some type of *WAY*",
+   "[31.46] this is falling, falling in *LOVE*"
+  ]
+ },
+ "e123": {
+  "ref": "97e91549",
+  "out": "E123_Real_Life",
+  "title": "made for each other",
+  "clip": [
+   0.0,
+   27.5
+  ],
+  "lines": [
+   "[0.00] you the type of one to marry and keep it *MARRIED*",
+   "[3.08] I put the ring on when you're *READY*",
+   "[5.10] we play our fantasies out in real life *WAYS*",
+   "[7.54] no final *FANTASY,* can we end these games *THOUGH?*",
+   "[10.62] you give me *ENERGY,* make me feel *LIGHTWEIGHT*",
+   "[12.54] like the birds of a *FEATHER,* *BABY*",
+   "[14.24] we real life made for each *OTHER*",
+   "[16.12] and it's hard to keep my *COOL*",
+   "[18.20] when b*tches tryna get in my *COOP*",
+   "[23.36] 'cause you're a one in a *MILLION*",
+   "[24.84] there ain't no man like *YOU*"
+  ]
+ },
+ "e124": {
+  "ref": "22c89a58",
+  "out": "E124_Dancing_All_Night",
+  "title": "dancing all night long",
+  "clip": [
+   0.0,
+   27.0
+  ],
+  "lines": [
+   "[0.00] sleeping until the *MIDNIGHT*",
+   "[3.80] get up on the *FLOOR*",
+   "[5.90] dancing all night *LONG*",
+   "[8.06] get up on the *FLOOR*",
+   "[9.90] dancing till the break of *DAWN*",
+   "[16.04] get up on the *FLOOR*",
+   "[19.82] dancing is what to *DO*",
+   "[22.04] dancing is what clears my *SOUL*",
+   "[24.00] dancing is what makes me *WHOLE*"
+  ]
+ },
+ "e125": {
+  "ref": "7ddf68e4",
+  "out": "E125_With_My_Baby",
+  "title": "when i'm with my baby",
+  "clip": [
+   0.0,
+   16.0
+  ],
+  "lines": [
+   "[0.00] 'cause I don't care when I'm with my *BABY*",
+   "[3.26] yeah, all the bad things *DISAPPEAR*",
+   "[6.24] you're making me feel like maybe I am *SOMEBODY*",
+   "[10.24] I can deal with the bad *NIGHTS*",
+   "[13.08] when I'm with my *BABY*",
+   "[14.88] yeah, *YEAH*"
+  ]
+ },
+ "e126": {
+  "ref": "bd3f1b8f",
+  "out": "E126_No_Good_Without_You",
+  "title": "no good without you",
+  "clip": [
+   0.5,
+   25.0
+  ],
+  "lines": [
+   "[0.80] I'm no good without *YOU,* no, *NO*",
+   "[6.38] scared of my own *IMAGE,* scared of my own *IMPURITIES,* scared of my own *CEILING*",
+   "[12.06] scared of that *UNCERTAINTY,* fear might be the death of *ME*",
+   "[16.58] fear leads to *ANXIETY,* don't know what's inside of *ME*",
+   "[20.48] don't forget about, about, about *ME*"
+  ]
+ },
+ "e127": {
+  "ref": "6b49895b",
+  "out": "E127_Love_Story",
+  "title": "it's a love story",
+  "clip": [
+   3.0,
+   22.0
+  ],
+  "lines": [
+   "[4.38] I'll be *WAITING,*",
+   "[9.06] all I've got to do is find *YOU,*",
+   "[11.58] be the *PRINCE* and I'll be the *PRINCESS,*",
+   "[15.74] it's a love *STORY,* baby just say *YES*"
+  ]
+ },
+ "e132": {
+  "ref": "26ae0c16",
+  "out": "E132_Beautiful_Girls",
+  "title": "beautiful girls",
+  "name": "Beautiful Girls - Sean Kingston",
+  "clip": [
+   0.0,
+   18.0
+  ],
+  "lines": [
+   "[0.00] go, go, *GO*",
+   "[1.90] beautiful *GIRLS*",
+   "[3.90] all over the *WORLD*",
+   "[5.80] I could be chasing but my time would be *WASTED*",
+   "[10.22] they got nothing on *YOU,* baby",
+   "[14.54] nothing, nothing on *YOU*"
+  ]
+ },
+ "e133": {
+  "ref": "232e493d",
+  "out": "E133_Me_And_My_Girlfriend",
+  "title": "me and my girlfriend",
+  "clip": [
+   5.2,
+   14.0
+  ],
+  "lines": [
+   "[6.62] it's me and my *GIRLFRIEND,* me and my *GIRLFRIEND*",
+   "[9.68] down the road to the very *END,*",
+   "[12.38] it's me and my *BOYFRIEND*"
+  ]
+ },
+ "e134": {
+  "ref": "884efbd2",
+  "out": "E134_Birthday_Suit",
+  "title": "birthday suit",
+  "clip": [
+   0.0,
+   22.0
+  ],
+  "lines": [
+   "[0.00] no, I ain't gonna comb my *HAIR*",
+   "[3.58] 'cause I ain't going *ANYWHERE*",
+   "[6.90] no, no, no, no, no, no, no, no, *NO*",
+   "[10.78] I'll just strut in my birthday *SUIT*",
+   "[14.24] and let everything hang *LOOSE*",
+   "[17.56] yeah, yeah, yeah, yeah, yeah, yeah, yeah, *YEAH*"
+  ]
+ },
+ "e137": {
+  "ref": "16a31a0c",
+  "out": "E137_Savage_Love",
+  "title": "savage love",
+  "clip": [
+   0.5,
+   12.8
+  ],
+  "lines": [
+   "[0.98] when you kiss me, I know you *DON'T* give *TWO*",
+   "[3.96] but I still want *THAT*",
+   "[5.92] your savage *LOVE*",
+   "[9.30] your savage *LOVE*"
+  ]
+ },
+ "e138": {
+  "ref": "1f40f1e5",
+  "out": "E138_Beautiful_Girls_2",
+  "title": "beautiful girls",
+  "name": "Beautiful Girls - Sean Kingston",
+  "clip": [
+   21.0,
+   43.0
+  ],
+  "lines": [
+   "[22.60] beautiful girls, all over the *WORLD*",
+   "[26.32] I could be chasing but my time would be *WASTED*",
+   "[31.02] they got nothing on *YOU,* baby",
+   "[33.30] nothing on *YOU,* nothing on *YOU*",
+   "[36.70] nothing on *YOU,* nothing on *YOU*",
+   "[39.86] nothing on *YOU,* nothing on *YOU*"
+  ]
+ },
+ "e140": {
+  "ref": "fde1ea67",
+  "out": "E140_Cant_Save_Me",
+  "title": "can't save me",
+  "clip": [
+   0.0,
+   15.0
+  ],
+  "lines": [
+   "[0.00] can't save me, man, save *YOURSELF*",
+   "[2.10] 'cause I do not need no *HELP*",
+   "[6.16] keep on *WISHIN'*",
+   "[8.32] keep on *WISHIN'*",
+   "[11.08] keep on *WISHIN'*"
+  ]
+ },
+ "e141": {
+  "ref": "bf6b15ef",
+  "out": "E141_Only_Exception",
+  "title": "the only exception",
+  "name": "The Only Exception - Paramore",
+  "clip": [
+   0.0,
+   10.0
+  ],
+  "lines": [
+   "[0.30] you are the only *EXCEPTION*",
+   "[5.08] you are the only *EXCEPTION*"
+  ]
+ },
+ "e142": {
+  "ref": "bbf8ee99",
+  "out": "E142_Its_A_Wrap",
+  "title": "it's a wrap",
+  "clip": [
+   0.0,
+   21.0
+  ],
+  "lines": [
+   "[0.00] let me take a breath and regain my *COMPOSURE*",
+   "[3.78] told you one more time, if you fed up, it's *OVER*",
+   "[7.38] 'cause when it's gone, it's *GONE*",
+   "[11.36] you dead *WRONG,* so *WRONG*",
+   "[15.42] so just scoo-doo-doo-doo-*DOOT*",
+   "[19.32] it's a *WRAP*"
+  ]
+ },
+ "e143": {
+  "ref": "8ea02393",
+  "out": "E143_No_Hands",
+  "title": "no hands",
+  "clip": [
+   0.0,
+   23.5
+  ],
+  "lines": [
+   "[0.00] go, go, *GO!*",
+   "[1.84] and do your *DANCE* right now",
+   "[3.22] and I'ma throw this *MONEY* while you do it with no *HANDS*",
+   "[7.58] go, girl, the way you're *MOVING*",
+   "[9.70] got me in a *TRANCE*",
+   "[11.16] DJ, turn me *UP*",
+   "[13.46] ladies, this yo *JAM*",
+   "[15.04] I'ma sip *MOSCATO*",
+   "[17.20] and you gon' lose them *PANTS*",
+   "[18.86] then I'ma throw this *MONEY* while you do it with no *HANDS*"
+  ]
+ },
+ "e144": {
+  "ref": "93def1e4",
+  "out": "E144_Earrings",
+  "title": "you lost your earrings",
+  "clip": [
+   0.0,
+   23.5
+  ],
+  "lines": [
+   "[0.00] love is in your *HEAD,* you lost your *EARRINGS* in her bed",
+   "[3.62] you couldn't tell her that you lost *THEM*",
+   "[8.22] 'cause you're scared and you're not *TALKING*",
+   "[11.08] so you think of what to say, then save it for another *DAY*",
+   "[16.88] 'cause you just never had the *HEART*",
+   "[19.84] now they just drift further *APART*"
+  ]
+ },
+ "e145": {
+  "ref": "27c41858",
+  "out": "E145_Treat_You_Better",
+  "title": "treat you better",
+  "name": "Treat You Better - Shawn Mendes",
+  "clip": [
+   3.0,
+   38.5
+  ],
+  "lines": [
+   "[4.24] give me a sign, take my hand, we'll be *FINE*",
+   "[11.12] promise I won't let you *DOWN*",
+   "[14.68] just know that you don't have to do this *ALONE*",
+   "[22.06] promise I'll never let you *DOWN*",
+   "[27.06] 'cause I know I can treat you *BETTER* than he *CAN*",
+   "[32.98] and any girl like you deserves a *GENTLEMAN*"
+  ]
+ },
+ "e149": {
+  "ref": "844aa6ab",
+  "out": "E149_Player",
+  "title": "i'm a player",
+  "clip": [
+   0.0,
+   21.0
+  ],
+  "lines": [
+   "[0.00] I'm a player, yeah, it's *TRUE*",
+   "[2.76] but I change the game for *YOU*",
+   "[4.50] I wanna see what it *DO*",
+   "[6.94] can I be for *REAL*",
+   "[8.70] this is how I *FEEL*",
+   "[12.00] I'm in need of *LOVE*",
+   "[13.32] so let's dip up out of *HERE*",
+   "[16.60] oh, you're just my *TYPE*",
+   "[19.30] everything is so *RIGHT*"
+  ]
+ },
+ "e151": {
+  "ref": "2658e32b",
+  "out": "E151_Number_One",
+  "title": "number one party anthem",
+  "clip": [
+   0.5,
+   46.2
+  ],
+  "lines": [
+   "[2.03] it's not that I'm falling in love, I just want ya to do me no *GOOD*",
+   "[9.78] you look like you *COULD*",
+   "[15.70] come *ON,* come *ON,* come *ON*",
+   "[19.88] come *ON,* come *ON,* come *ON*",
+   "[23.22] number *ONE* party *ANTHEM*",
+   "[27.72] come *ON,* come *ON,* come *ON*",
+   "[33.10] before the moment's *GONE*",
+   "[36.27] number *ONE* party *ANTHEM*",
+   "[41.37] yeah, *YEAH*",
+   "[44.47] the look of *LOVE*"
+  ]
+ },
+ "e156": {
+  "ref": "07bceadb",
+  "out": "E156_Ringleader",
+  "title": "put on a show",
+  "clip": [
+   0.0,
+   31.5
+  ],
+  "lines": [
+   "[0.00] there's only two types of people in the *WORLD*",
+   "[4.32] the ones that *ENTERTAIN* and the ones that *OBSERVE*",
+   "[9.34] well, baby, I'm a put-on-a-show kind of *GIRL*",
+   "[13.86] don't like the *BACKSEAT,* gotta be *FIRST*",
+   "[18.72] I'm like the *RINGLEADER,* I call the *SHOTS*",
+   "[24.32] I'm like a *FIRECRACKER,* I make it *HOT*",
+   "[28.12] when I put on a *SHOW*"
+  ]
+ },
+ "e157": {
+  "ref": "ac6016fd",
+  "out": "E157_Beautiful_Tonight",
+  "title": "you look beautiful tonight",
+  "clip": [
+   0.5,
+   18.5
+  ],
+  "lines": [
+   "[0.00] Saint Laurent *JEANS,*",
+   "[2.02] still in my *VANS* though",
+   "[4.90] all *VVS'S,* put you in a *NECKLACE*",
+   "[8.42] girl, you look *BEAUTIFUL* tonight",
+   "[11.90] *STARS* on the roof, they matching with the *JEWELRY*",
+   "[14.76] damn, my AP goin' *PSYCHO*",
+   "[16.96] lil' mama bad like *MICHAEL*"
+  ]
+ }
 }
