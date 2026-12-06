@@ -3,3 +3,4 @@ projects/*/source.mp4
 projects/*/song.wav
 projects/*/preview.jpg
 projects/*/parts.txt
+__pycache__/
