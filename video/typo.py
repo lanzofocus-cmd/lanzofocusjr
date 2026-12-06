@@ -390,6 +390,9 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
     flip_beats: song edits also flip the background every N beats inside a long phrase card."""
     style = mod.STYLE
     pfont = getattr(mod, "FONT", "serif") if style == "burgundy" else "grotesk"
+    lead = getattr(mod, "WORD_LEAD", 0.04) if fast else 0.0  # words start this much BEFORE their pin so they are readable ON the sung frame
+    if lead:
+        cards = [(c[0], c[1], [t - lead for t in c[2]], c[3] - lead) if c[0] in "pxb" else c for c in cards]
     starts = [c[3] for c in cards]
     import bisect
     all_wt = sorted(t for c in cards if c[0] in "pxb" for t in c[2])
@@ -403,7 +406,7 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
     ramp_p, ramp_x, exit_d = (0.05, 0.06, 0.04) if fast else (0.15, 0.12, 0.13)
     smooth = getattr(mod, "SMOOTH", True)  # glide-in with motion blur instead of a hard pop (song edits)
     if smooth and fast:
-        ramp_p, ramp_x, exit_d = 0.20, 0.20, 0.07
+        ramp_p, ramp_x, exit_d = 0.12, 0.14, 0.07  # quicker landing: readable within ~2 frames of the pin
     star_wipe = getattr(mod, "STAR_WIPE", True) and (not cards or cards[0][3] >= 1.0)  # never over the first lyric
     # ---- precomputed backgrounds / textures
     rng = np.random.default_rng(7)
