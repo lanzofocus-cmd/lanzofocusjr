@@ -111,7 +111,7 @@ class Renderer:
         r = np.sqrt(((xx - W / 2) / (W * 0.62)) ** 2 + ((yy - H / 2) / (H * 0.62)) ** 2)
         self.vig = np.clip(1.04 - 0.22 * r ** 2, 0.70, 1.04)[..., None]
         rng = np.random.default_rng(7)
-        self.grain = [np.asarray(Image.fromarray(rng.integers(0, 255, (H // 2, W // 2), dtype=np.uint8))
+        self.grain = [np.asarray(Image.fromarray(rng.integers(0, 255, (H, W), dtype=np.uint8))
                                  .resize((W, H), Image.BILINEAR), np.float32)[..., None] / 255 - 0.5
                       for _ in range(6)]
         self.f_small = serif(92)
@@ -140,7 +140,7 @@ class Renderer:
         flick = 1 + 0.012 * math.sin(fr * 12.9898) * math.sin(fr * 78.233)
         vig = self.vig if dark else 1 - (1 - self.vig) * 0.55
         img = base[None, None, :] * vig * flick
-        img = img + self.grain[fr % 6] * (7 if dark else 9)
+        img = img + self.grain[fr % 6] * (4 if dark else 5)
         return img
 
     @staticmethod
@@ -216,9 +216,14 @@ class Renderer:
         dx = (4.5 * np.sin(yy / 46.0 + t * 2.3) + 1.1 * np.sin(yy / 14.0 + ph[0])
               + 0.5 * np.sin(yy / 4.0 + ph[1]))
         dy = 2.0 * np.sin(xx / 70.0 + t * 1.7 + ph[2])
-        sx = np.clip((xx + dx).astype(np.int32), 0, w - 1)
-        sy = np.clip((yy + dy).astype(np.int32), 0, h - 1)
-        return m[sy, sx]
+        # bilinear sampling keeps the wavy edges clean and sharp
+        fx = np.clip(xx + dx, 0, w - 1.001)
+        fy = np.clip(yy + dy, 0, h - 1.001)
+        x0, y0 = fx.astype(np.int32), fy.astype(np.int32)
+        ax, ay = fx - x0, fy - y0
+        top = m[y0, x0] * (1 - ax) + m[y0, x0 + 1] * ax
+        bot = m[y0 + 1, x0] * (1 - ax) + m[y0 + 1, x0 + 1] * ax
+        return top * (1 - ay) + bot * ay
 
     def draw_big(self, img, word, u, dur, color, t, dark):
         base = self.big_base(word)
@@ -231,7 +236,7 @@ class Renderer:
         mi = Image.fromarray((m * 255).astype(np.uint8))
         if abs(sc - 1) > 0.002:
             mi = mi.resize((int(mi.width * sc), int(mi.height * sc)), Image.BILINEAR)
-        mi = blur(mi, rad + 0.6)
+        mi = blur(mi, rad)
         arr = np.asarray(mi, np.float32) / 255
         x, y = W // 2 - mi.width // 2, H // 2 - mi.height // 2 - 20
         # glow
@@ -447,7 +452,8 @@ def main():
         out = os.path.join(proj, f"part{i}.mp4")
         p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
                               "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264",
-                              "-preset", "medium", "-crf", "16", "-pix_fmt", "yuv420p", out],
+                              "-preset", "slow", "-crf", "10", "-tune", "animation", "-profile:v", "high",
+                              "-pix_fmt", "yuv420p", out],
                              stdin=subprocess.PIPE)
         for n_ in range(lo, hi):
             p.stdin.write(R.frame(n_).tobytes())
