@@ -105,7 +105,8 @@ class Renderer:
     def __init__(self, S, segs):
         self.S, self.segs = S, segs
         th = S.THEME
-        self.c_dark, self.c_light, self.c_acc = hx(th["dark"]), hx(th["light"]), hx(th["accent"])
+        self.c_dark, self.c_light = hx(th["dark"]), hx(th["light"])
+        self.c_acc = hx(th["accent"]) if th.get("accent") else None  # None: big words use the text colour
         yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
         r = np.sqrt(((xx - W / 2) / (W * 0.62)) ** 2 + ((yy - H / 2) / (H * 0.62)) ** 2)
         self.vig = np.clip(1.04 - 0.22 * r ** 2, 0.70, 1.04)[..., None]
@@ -343,7 +344,7 @@ class Renderer:
             if sg.ghost and u < 0.14:
                 self.draw_small(img, sg.ghost, 9, fg, enter=False, alpha=0.55 * (1 - u / 0.14),
                                 blur_all=6 + 40 * u)
-            col = self.c_acc
+            col = self.c_acc if self.c_acc is not None else fg
             self.draw_big(img, sg.word, u, dur, col, t, dark)
         elif sg.kind == "notes":
             f = ImageFont.truetype(F_SYM, 64)
