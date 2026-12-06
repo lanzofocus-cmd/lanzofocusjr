@@ -260,7 +260,7 @@ class Renderer:
         n = 400
         th = np.linspace(0, 2 * np.pi, n, endpoint=False)
         c, s = np.cos(th), np.sin(th)
-        p = 0.62
+        p = 0.66
         r = 1.0 / (np.abs(c) ** p + np.abs(s) ** p) ** (1 / p)
         xs, ys = r * c * size, r * s * size
         cr, sr = math.cos(rot), math.sin(rot)
@@ -275,7 +275,7 @@ class Renderer:
         img = self.bg(True, t)
         k = min(t / (T * 0.86), 1.0)
         size = 6 * (2600 / 6) ** (k ** 1.35) if t > 0.04 else 0
-        rot = math.radians(-28 + 46 * ease_out(k))
+        rot = math.radians(-300 + 345 * (1 - (1 - k) ** 2))  # spins clockwise the whole way, slowing as it fills
         m = self.star_mask(size, rot)
         if m is not None:
             light = self.bg(False, t)
