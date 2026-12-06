@@ -3,11 +3,11 @@
 SOURCE = "source.mp4"
 OUTPUT = "L02_Shut_Up_and_Dance_16x9.mp4"
 SONG_CREDIT = "Song name: Shut Up and Dance - WALK THE MOON"
-AUDIO_START = 4.075            # on a beat; 1.5 s of the instrumental intro stays for the skull
+AUDIO_START = 3.95             # keeps 1.68 s of the instrumental intro for the skull
 AUDIO_END = 19.50              # TikTok outro after this
 BPM, BEAT0 = 84.7, 0.535
 INTRO = "skull"
-INTRO_LEN = 1.30
+INTRO_LEN = 41 / 30           # reference skull clip, frame for frame (1.37 s)
 
 LINES = [
     (5.633, "deep in her EYES", [5.633, 5.833, 6.000, 6.200]),

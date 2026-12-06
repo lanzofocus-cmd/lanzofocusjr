@@ -325,8 +325,8 @@ class Renderer:
         dark, light = self.bg(True, t), self.bg(False, t)
         if self.skull:   # skull clip stretched to fit the intro: no pause, no fade
             i = min(len(self.skull) - 1, int(t / T * len(self.skull)))
-            v = np.asarray(Image.open(self.skull[i]), np.float32)[..., None] / 255
-            return dark * (1 - v) + light * v, 0.0
+            v = np.asarray(Image.open(self.skull[i]), np.float32)[..., None] / 200   # >1 = reference flash frames
+            return np.clip(dark + (light - dark) * v, 0, 255), 0.0
         k = min(t / (T * 0.92), 1.0)
         size = 6 * (2600 / 6) ** (k ** 1.5) if t > 0.03 else 0
         rot = math.radians(-100 + 100 * (1 - (1 - k) ** 2))
