@@ -300,14 +300,14 @@ def hold_text(word, T, wt, longest=False):
             if not single and len(m) >= 2:
                 # multi-syllable, built up like it is sung: MI, MII, MIII, MIIIDNI, MIIIDNII ... MIIIDNIIIIIIGHT
                 # (only ever adds letters; later syllables appear with their vowel, the final consonants last)
-                Rs = [3] + [6] * (len(m) - 1)
+                Rs = [5] + [max(2, min(9, int((he - hs) / 0.06)))] * (len(m) - 1)
                 stages = []           # (start time, text)
                 t = wt
                 for gi, g in enumerate(m):
                     lead = core[(m[gi - 1].end() if gi else 0):g.start()]
                     base = "".join(core[(m[j - 1].end() if j else 0):m[j].start()] + m[j].group()[0] * Rs[j] for j in range(gi))
                     if gi:
-                        t = hs
+                        t = max(t, hs)
                         step = min(0.12, (he - hs) / (Rs[gi] + 1))
                     else:
                         step = HOLD_LETTER
@@ -613,6 +613,8 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
                 if style == "burgundy":
                     base = getattr(mod, "PHRASE_SIZE", 240 if pfont == "serif" else 185)
                     maxw = W * getattr(mod, "PHRASE_WIDTH", 0.6 if pfont == "serif" else 0.7)
+                    origw = list(words)
+                    words = [hold_text(w, 0, times[i], longest=True) if (i < len(times) and w != "¦") else w for i, w in enumerate(origw)]
                     size, lines, widths, lh, sp = fit(words, pfont, base, maxw, H * 0.6, "c")
                     f = font(pfont, size)
                     asc = f.getmetrics()[0]
@@ -626,7 +628,7 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
                         x = W / 2 - lw / 2
                         if fast:  # song edits: the line re-centres as each word arrives (like the references)
                             idx = [j_ for j_, w in enumerate(ln) if T >= times[k + j_] and w != "¦"]
-                            shown = [ln[j_] for j_ in idx]
+                            shown = [hold_text(origw[k + j_], T, times[k + j_]) for j_ in idx]
                             if shown:
                                 tw_ = sum(f.getlength(w) for w in shown) + sp * (len(shown) - 1)
                                 if smooth and len(shown) > 1:  # glide to the new centre instead of jumping
@@ -639,11 +641,15 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
                                 k += 1
                                 continue
                             wt = times[k] - (0.0 if fast else 0.05); k += 1  # song edits: never before it's sung
-                            w_full = w
+                            ow_ = origw[k - 1]
+                            w = ow_
+                            w_full = hold_text(ow_, T, times[k - 1])
                             if getattr(mod, "SYLLABLES", False):
                                 nx = times[k] if k < len(times) else (starts[ci + 1] if ci + 1 < len(cards) else None)
                                 w = syl_text(w, T, times[k - 1], nx)
-                            w = hold_text(w, T, times[k - 1])
+                            hw_ = hold_text(ow_, T, times[k - 1])
+                            if hw_ != ow_:
+                                w = hw_
                             a = clamp((T - wt) / ramp_p)
                             if a > 0:
                                 sheen = 0.0 if fast else clamp(1 - (T - wt) / 0.55)
