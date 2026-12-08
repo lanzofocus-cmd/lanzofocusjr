@@ -484,14 +484,18 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
     starts = [c[3] for c in cards]
     # handle line (@account) below the lyrics every 3rd/4th lyric (user: so the watermark can't just be cropped off)
     HANDLE = getattr(mod, "HANDLE", "@lyriclooppp_" if getattr(mod, "WATERMARK", "lanzowav") == "astre" else "@lanzowavvvvv_")
-    handle_cards, _cnt, _gi = set(), 0, 0
-    for _i, _c in enumerate(cards):
-        if _c[0] in "pb" or (_c[0] == "x" and (_i == 0 or cards[_i - 1][0] not in "pb")):
-            _cnt += 1
-            if _cnt == (3, 4)[_gi % 2]:
-                handle_cards.add(_i); _cnt = 0; _gi += 1
-        if _c[0] == "x" and _i > 0 and (_i - 1) in handle_cards and cards[_i - 1][0] in "pb":
-            handle_cards.add(_i)
+    handle_cards = set()
+    if style == "burgundy":
+        _hb = getattr(mod, "PHRASE_SIZE", 240 if pfont == "serif" else 185)
+        _hm = W * getattr(mod, "PHRASE_WIDTH", 0.6 if pfont == "serif" else 0.7)
+        _longs = []
+        for _i, _c in enumerate(cards):
+            if _c[0] in "pb":
+                _ws = [w.replace("_", "") for w in _c[1]]
+                _sz, _ln, _wd, _lh, _sp = fit(_ws, pfont, _hb, _hm, H * 0.6, "c")
+                if len(_ln) >= 2 or (_wd and max(_wd) > 0.42 * W):
+                    _longs.append(_i)
+        handle_cards = set(_longs[::2])   # long lyrics only, every other one
     import bisect
     all_wt = sorted(t for c in cards if c[0] in "pxb" for t in c[2])
     # background flips on a word only if the last flip was at least MIN_FLIP s ago, so fast runs of words
@@ -771,29 +775,19 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
         frame.alpha_composite(layer)
         if in_intro:
             frame, fg = intros.frame(intro_name, T - intro_t0, intro_dur, mod, font, beats)
-        if ci in handle_cards and cards[ci][0] in "pxb" and not in_intro and not in_skull and HANDLE:
-            # @handle tucked at the lower right (or left, alternating) corner of the lyrics, about half their size (user's reference)
-            _k = cards[ci][0]
-            _base = getattr(mod, "PHRASE_SIZE", 240 if pfont == "serif" else 185)
-            _hs = int(0.5 * (min(size, _base) if _k in "pb" else _base * 0.85))
-            _hf = font(pfont, _hs)
-            _hw = _hf.getlength(HANDLE)
-            if _k in "pb":
-                _bl, _bw = blk_ext_
-                _by = H * 0.45 + lh * len(lines) / 2 + lh * 0.04
-            else:
-                _bw = font("punch", size).getlength(words[0])
-                _by = H * 0.47 + size * 0.42 + 10
-            _right = (sorted(handle_cards).index(ci) if _k in "pb" else sorted(handle_cards).index(ci) - 1) % 2 == 0
-            if _k in "pb":
-                _x = (_bl + _bw - _hw) if _right else _bl
-            else:
-                _x = (W / 2 + _bw / 2 - _hw) if _right else (W / 2 - _bw / 2)
-            _y = min(_by, H * 0.84)
-            _ha = ease(clamp(local / 0.3)) * (1 - out_p) * 0.9
-            _tl = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-            paste(_tl, HANDLE, pfont, _hs, fg, _x, _y, alpha=_ha)
-            frame.alpha_composite(_tl)
+        if ci in handle_cards and cards[ci][0] in "pb" and not in_intro and not in_skull and HANDLE:
+            # @handle: only on long lyrics, fixed at the very left, tight under the finished lyric, shown from when the
+            # last word has landed until the lyric changes (user's reference)
+            _t_done = max(cards[ci][2]) + 0.12
+            if T >= _t_done:
+                _base = getattr(mod, "PHRASE_SIZE", 240 if pfont == "serif" else 185)
+                _hs = int(0.5 * min(size, _base))
+                _x = W / 2 - max(widths) / 2
+                _y = H * 0.45 + lh * len(lines) / 2 - lh * 0.02
+                _ha = ease(clamp((T - _t_done) / 0.1)) * (1 - out_p) * 0.9
+                _tl = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+                paste(_tl, HANDLE, pfont, _hs, fg, _x, _y, alpha=_ha)
+                frame.alpha_composite(_tl)
         # the only watermark: the lanzowavvvv_ signature, bottom centre, in the text colour
         if not (ci >= 0 and cards[ci][0] == "f"):
             lg = logo(fg, LOGO_W)
