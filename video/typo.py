@@ -482,6 +482,16 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
     if lead:
         cards = [(c[0], c[1], [t - lead for t in c[2]], c[3] - lead) if c[0] in "pxb" else c for c in cards]
     starts = [c[3] for c in cards]
+    # handle line (@account) below the lyrics every 3rd/4th lyric (user: so the watermark can't just be cropped off)
+    HANDLE = getattr(mod, "HANDLE", "@lyriclooppp_" if getattr(mod, "WATERMARK", "lanzowav") == "astre" else "@lanzowavvvvv_")
+    handle_cards, _cnt, _gi = set(), 0, 0
+    for _i, _c in enumerate(cards):
+        if _c[0] in "pb" or (_c[0] == "x" and (_i == 0 or cards[_i - 1][0] not in "pb")):
+            _cnt += 1
+            if _cnt == (3, 4)[_gi % 2]:
+                handle_cards.add(_i); _cnt = 0; _gi += 1
+        if _c[0] == "x" and _i > 0 and (_i - 1) in handle_cards and cards[_i - 1][0] in "pb":
+            handle_cards.add(_i)
     import bisect
     all_wt = sorted(t for c in cards if c[0] in "pxb" for t in c[2])
     # background flips on a word only if the last flip was at least MIN_FLIP s ago, so fast runs of words
@@ -758,6 +768,16 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
         frame.alpha_composite(layer)
         if in_intro:
             frame, fg = intros.frame(intro_name, T - intro_t0, intro_dur, mod, font, beats)
+        if ci in handle_cards and cards[ci][0] in "pxb" and not in_intro and not in_skull and HANDLE:
+            _k = cards[ci][0]
+            _base = getattr(mod, "PHRASE_SIZE", 240 if pfont == "serif" else 185)
+            _hs = int(0.5 * (min(size, _base) if _k in "pb" else _base * 0.85))
+            _hf = font(pfont, _hs)
+            _y = (min(H * 0.45 + lh * len(lines) / 2 + size * 0.12, H * 0.8) if _k in "pb" else H * 0.76)
+            _ha = ease(clamp(local / 0.3)) * (1 - out_p) * 0.9
+            _tl = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+            paste(_tl, HANDLE, pfont, _hs, fg, W / 2 - _hf.getlength(HANDLE) / 2, _y, alpha=_ha)
+            frame.alpha_composite(_tl)
         # the only watermark: the lanzowavvvv_ signature, bottom centre, in the text colour
         if not (ci >= 0 and cards[ci][0] == "f"):
             lg = logo(fg, LOGO_W)

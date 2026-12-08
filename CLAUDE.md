@@ -257,3 +257,18 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   (edit.py without INTRO/SKULL/PREROLL, `STAR_WIPE = False`). Songs with an instrumental before the first word keep the intro. First test: E159 (Dancing,
   `/tmp/.../b13`), sent in both lanzowav and ASTRE copies.
 - The bitrate now adapts to the length (about 7.5 MB per video: maxrate ~ 7.5e6*8/duration - 130 kbps, between 1.1 and 2.8 Mbps).
+
+## Batch 13/14 additions (this chat)
+- **Handle line (user rule, every song edit, both copies):** every 3rd/4th lyric a small `@account` line sits BELOW the lyrics at about half the lyric
+  size (fades in/out with its card), so the bottom logo can't simply be cropped off: lanzowav copy `@lanzowavvvvv_` (Lanzo), ASTRE copy
+  `@lyriclooppp_` (Astre). typo.py (`HANDLE`, `handle_cards`; override with `HANDLE = "..."` in edit.py). Spelling as the user typed it - confirm if unsure.
+- **Timing from the AUDIO only (user: "don't follow the timing of the video I sent"):** reference captions give the words and the order, never the times.
+  Pipeline in /tmp/claude-0/b14 (copy into video/projects/songedits/batch14_tools if needed): `mk.py` (spec.json -> edit.py), `tools_autopin.py`, normalise to `{=t}`,
+  `wh.py` (whole-clip Whisper -> wh.json), `fin.py` (Whisper word start -> strongest vocal onset in [W-0.16, W+0.05]; unmatched words spread between anchors),
+  `fixcol.py` (words stacked <0.10 s apart are spread; pins 0.25-0.6 s off a Whisper match are moved), `snapref.py` (when Whisper garbles: rough reference times -> onsets in [t-0.3, t+0.06]),
+  `audit.py` (flags stacked words, pins far from any onset, Whisper disagreements), `both2.sh` (renders lanzowav + ASTRE copy, runs `fixholds.py`).
+- **Held notes grow letter by letter (`HOLDS = [(pin_time, hold_start, hold_end)]`, times must equal the word's pin; `fixholds.py` snaps them):** one letter / 0.07 s, never removes letters;
+  single-syllable: FLO > FLOO > ... > FLOOOOOORR (rest of the word + doubled last letter only at the end); multi-syllable: MI, MII, MIII, MIIIDNI ... MIIIDNIIIIIIGHT; stretches the sounded vowel
+  (silent final e ignored: MAAAADE), keeps EA/OU groups (LEEEAVE). Add holds where the spectrogram shows a long steady note.
+- Same audio sent twice under different references (E168 = E175) and exact repeats (E160 = E102): make it once and tell the user.
+- Spanish/French and unreadable captions (E161, E170): ask the user for the lyrics/spelling instead of guessing. Unknown song names: leave SONG_NAME unset and ask.
