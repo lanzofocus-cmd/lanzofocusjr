@@ -783,7 +783,11 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
                 _base = getattr(mod, "PHRASE_SIZE", 240 if pfont == "serif" else 185)
                 _hs = int(0.5 * min(size, _base))
                 _x = W / 2 - max(widths) / 2
-                _y = H * 0.45 + lh * len(lines) / 2 - lh * 0.02
+                _hf = font(pfont, _hs)
+                _asc = f.getmetrics()[0]
+                _yw = H * 0.45 - lh * len(lines) / 2 + (len(lines) - 1) * lh + (lh - _asc) * 0.5 - size * 0.08   # origin of the last line
+                _desc = _yw + f.getbbox("gjpqy")[3]                                                                  # bottom of its descenders
+                _y = _desc + 3 - _hf.getbbox(HANDLE)[1]                                                              # handle's glyph top sits right under them
                 _ha = ease(clamp((T - _t_done) / 0.1)) * (1 - out_p) * 0.9
                 _tl = Image.new("RGBA", (W, H), (0, 0, 0, 0))
                 paste(_tl, HANDLE, pfont, _hs, fg, _x, _y, alpha=_ha)

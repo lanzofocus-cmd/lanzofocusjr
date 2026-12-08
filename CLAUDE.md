@@ -272,3 +272,8 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   (silent final e ignored: MAAAADE), keeps EA/OU groups (LEEEAVE). Add holds where the spectrogram shows a long steady note.
 - Same audio sent twice under different references (E168 = E175) and exact repeats (E160 = E102): make it once and tell the user.
 - Spanish/French and unreadable captions (E161, E170): ask the user for the lyrics/spelling instead of guessing. Unknown song names: leave SONG_NAME unset and ask.
+- **TikTok end sound (user: "remove the tiktok ending sound yourself in all audios"):** the reference videos end with TikTok's outro card + jingle, which is inside the extracted
+  `song.m4a`. Never let CLIP run into it: find the card with `video/tools_outro.py <upload id>` (first frame with the red/cyan end-card bar, ~0.1 s late) and set
+  `CLIP = (start, min(end, outro - 0.3))`. Applies to every edit, both copies (E162-E190 were re-rendered with it).
+- **Handle position (user: "no space between the lyric and the @username"):** it is placed from the last line's real glyph metrics (bottom of the descenders + 3 px), left edge of the lyric block, long lyrics only.
+- **Whisper anchors:** `fin.py`/`fixcol.py` now search 30 words ahead (|Whisper - pin| < 0.8/0.6 s): a hallucinated first word ("he got the velcro") no longer kills the match for the whole clip (E185/E190 matched 0-4 words before).
