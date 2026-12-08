@@ -282,19 +282,31 @@ HOLDS = []        # [(word pin time, hold start, hold end)] in output time (from
 
 
 def hold_text(word, T, wt, longest=False):
-    """Held note: repeat the last vowel every HOLD_STEP s while it is held (max 3 extra, then a '~'), e.g.
-    Ambulance -> Ambulancee -> Ambulanceee -> Ambulanceee~ . longest=True gives the widest version (for sizing)."""
+    """Held note grows while it is sung: FLO -> FLOO -> FLOOOO -> FLOOOOO -> FLOOOOORR (vowel repeats, last stage also
+    doubles the final letter). Single-syllable words start from the part before the vowel; longer words start whole.
+    Stays at the last stage once the note ends. longest=True = widest version (for sizing)."""
     for h in HOLDS:
         if abs(h[0] - wt) < 0.03:
             hs, he = h[1], h[2]
-            if not longest and not (hs <= T < he):
-                return word
             core = word.rstrip("*,.!?'\"~")
             tail = word[len(core):]
-            i = max((j for j, ch in enumerate(core.lower()) if ch in "aeiouy"), default=len(core) - 1)
-            n = 3 if longest else min(3, int((T - hs) / HOLD_STEP) + 1)
-            more = longest or (T - hs) > 3 * HOLD_STEP + 0.3
-            return core[:i + 1] + core[i] * n + core[i + 1:] + ("~" if more else "") + tail
+            m = list(re.finditer(r"[aeiouyAEIOUY]+", core))
+            g0, g1 = (m[-1].start(), m[-1].end()) if m else (len(core) - 1, len(core))
+            single = syllables(core) == 1
+            t0 = wt if single else hs
+            if not longest and T < t0:
+                return word
+            nst = max(2, min(5, int(round((he - t0) / 0.18))))
+            seq = [1, 2, 4, 5, 6][:nst] if single else [2 + j for j in range(nst)]
+            k = nst - 1 if longest else min(nst - 1, int((T - t0) / ((he - t0) / nst)))
+            v = seq[k]
+            pre = core[:g0 + 1] + core[g0] * (v - 1)
+            rest = core[g1:]
+            if single and k < nst - 1:
+                rest = ""                # FLO, FLOO, FLOOOO ... the rest of the word only at the end
+            elif k == nst - 1 and rest:
+                rest = rest + rest[-1]   # FLOOOOORR
+            return pre + rest + tail
     return word
 
 
