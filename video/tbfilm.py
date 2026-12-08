@@ -81,7 +81,7 @@ def apply_camera(c, cam):
     c.translate(-cx, -cy)
 
 
-def narr_caption(c, text, t0, d, t, hot=(), until=1e9, size=76, y=215):
+def narr_caption(c, text, t0, d, t, hot=(), until=1e9, size=76, y=215, pop_s=2.5):
     """Narrator line revealed word by word at the top of the frame; words in `hot` turn yellow."""
     if not (t0 - 0.1 <= t < min(until, t0 + d + 0.6)):
         return
@@ -100,7 +100,7 @@ def narr_caption(c, text, t0, d, t, hot=(), until=1e9, size=76, y=215):
             st = starts[n]
             n += 1
             if t >= st:
-                pop = max(0.01, back_out((t - st) / 0.18, 2.5))
+                pop = max(0.01, back_out((t - st) / 0.18, pop_s))
                 col = rgb("#ffd23a") if w.strip(".,!?").startswith(tuple(hot)) else (1, 1, 1)
                 c.save()
                 c.translate(x + ww / 2, y - 28)

@@ -284,7 +284,7 @@ def frame(t):
     overlays(c, t, meta)
     F.flash(c, t, S.T_DROP, 0.22, 0.55, (0.9, 0.95, 1.0))
     for k, (txt, hot) in NARR.items():
-        F.narr_caption(c, txt, S.START[k], V.dur[k], t, hot=hot, y=CAP_Y[k], size=64, until=UNTIL[k])
+        F.narr_caption(c, txt, S.START[k], V.dur[k], t, hot=hot, y=CAP_Y[k], size=64, until=UNTIL[k], pop_s=0.7)
     F.vignette(c, 0.45 + (0.25 if S.T_SILENCE <= t < S.T_DROP else 0.0))
     if t > S.T_BLACK - 0.12:
         c.set_source_rgba(0, 0, 0, seg(t, S.T_BLACK - 0.12, S.T_BLACK))
