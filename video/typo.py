@@ -292,6 +292,8 @@ def hold_text(word, T, wt, longest=False):
             core = word.rstrip("*,.!?'\"~")
             tail = word[len(core):]
             m = list(re.finditer(r"[aeiouyAEIOUY]+", core))
+            if len(m) >= 2 and core.lower().endswith("e") and m[-1].end() == len(core) and m[-1].group().lower() == "e":
+                m = m[:-1]       # silent final e: stretch the sounded vowel (MAAADE, not MADEEEE)
             g0, g1 = (m[-1].start(), m[-1].end()) if m else (len(core) - 1, len(core))
             single = syllables(core) == 1
             t0 = wt if single else hs
@@ -331,11 +333,15 @@ def hold_text(word, T, wt, longest=False):
             stages = full[:nfit]
             if len(stages) < len(full):                   # short hold: stop early, but the word still ends whole
                 stages[-1] = (stages[-1][0], True, False)
-            k = len(stages) - 1 if longest else min(len(stages) - 1, int((T - t0) / HOLD_LETTER))
+            k = len(stages) - 1 if longest else max(0, min(len(stages) - 1, int((T - t0) / HOLD_LETTER)))
             v, show_rest, dbl = stages[k]
-            pre = core[:g0 + 1] + core[g0] * (v - 1)
+            grp = core[g0:g1]
+            gtail = "" if len(set(grp.lower())) == 1 else grp[1:]     # EA, OU ...: keep the rest of the vowel group
+            pre = core[:g0] + core[g0] * v + (gtail if (len(grp) > 1 and len(set(grp.lower())) == 1 and v < len(grp)) else gtail)
+            if len(set(grp.lower())) == 1:
+                pre = core[:g0 + 1] + core[g0] * (v - 1)
             rest = core[g1:] if show_rest else ""
-            if dbl and rest:
+            if dbl and rest and not rest.lower().endswith("e"):
                 rest = rest + rest[-1]   # FLOOOOOORR
             return pre + rest + tail
     return word
