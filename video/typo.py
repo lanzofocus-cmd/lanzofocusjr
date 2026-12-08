@@ -295,36 +295,35 @@ def hold_text(word, T, wt, longest=False):
             g0, g1 = (m[-1].start(), m[-1].end()) if m else (len(core) - 1, len(core))
             single = syllables(core) == 1
             t0 = wt if single else hs
-            if not longest and T < t0:
+            if not longest and T < wt:
                 return word
             if not single and len(m) >= 2:
-                # multi-syllable: stretch each vowel group in turn, doubling the consonant after it (MIDNIGHT -> MIIIIDDNIIIIGHTT)
-                R = 3
-                reps = [1] * len(m); dbl = [False] * len(m); dbl_end = False
-                states = [(tuple(reps), tuple(dbl), dbl_end)]
-                for gi in range(len(m)):
-                    for _ in range(R):
-                        reps[gi] += 1; states.append((tuple(reps), tuple(dbl), dbl_end))
-                    if gi < len(m) - 1:
-                        dbl[gi] = True; states.append((tuple(reps), tuple(dbl), dbl_end))
-                nfit = max(2, int((he - hs) / HOLD_LETTER))
-                states = states[:nfit]
-                k = len(states) - 1 if longest else min(len(states) - 1, int((T - hs) / HOLD_LETTER))
-                if not longest and T < hs:
-                    return word
-                reps_k, dbl_k, end_k = states[k]
-                out, pos = "", 0
+                # multi-syllable, built up like it is sung: MI, MII, MIII, MIIIDNI, MIIIDNII ... MIIIDNIIIIIIGHT
+                # (only ever adds letters; later syllables appear with their vowel, the final consonants last)
+                Rs = [3] + [6] * (len(m) - 1)
+                stages = []           # (start time, text)
+                t = wt
                 for gi, g in enumerate(m):
-                    out += core[pos:g.start()] + g.group()[0] * reps_k[gi] + g.group()[1:]
-                    pos = g.end()
-                    nxt_c = core[pos:pos + 1]
-                    if dbl_k[gi] and nxt_c:
-                        out += nxt_c; 
-                        out += nxt_c; pos += 1
-                out += core[pos:]
-                if end_k and out:
-                    out += out[-1]
-                return out + tail
+                    lead = core[(m[gi - 1].end() if gi else 0):g.start()]
+                    base = "".join(core[(m[j - 1].end() if j else 0):m[j].start()] + m[j].group()[0] * Rs[j] for j in range(gi))
+                    if gi:
+                        t = hs
+                        step = min(0.12, (he - hs) / (Rs[gi] + 1))
+                    else:
+                        step = HOLD_LETTER
+                    for r in range(1, Rs[gi] + 1):
+                        stages.append((t, base + lead + g.group()[0] * r)); t += step
+                full_s = "".join(core[(m[j - 1].end() if j else 0):m[j].start()] + m[j].group()[0] * Rs[j] for j in range(len(m)))
+                stages.append((t, full_s + core[m[-1].end():]))
+                if longest:
+                    return stages[-1][1] + tail
+                if T < wt:
+                    return word
+                cur = stages[0][1]
+                for st, tx in stages:
+                    if T >= st:
+                        cur = tx
+                return cur + tail
             V = 6                                   # most vowel letters shown
             vs = list(range(1, V + 1))
             full = [(v, False, False) for v in vs] + [(vs[-1], True, False), (vs[-1], True, True)]
