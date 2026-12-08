@@ -277,6 +277,7 @@ def syl_text(word, T, wt, nxt):
     return parts[k] + ("~" if k < len(parts) - 1 else "")  # partial words end in "~" until the whole word is sung
 
 
+HOLD_LETTER = 0.07  # held note: one more letter every 0.07 s
 HOLD_STEP = 0.3   # held note: one more letter every 0.3 s
 HOLDS = []        # [(word pin time, hold start, hold end)] in output time (from mod.HOLDS)
 
@@ -296,16 +297,22 @@ def hold_text(word, T, wt, longest=False):
             t0 = wt if single else hs
             if not longest and T < t0:
                 return word
-            nst = max(2, min(5, int(round((he - t0) / 0.18))))
-            seq = [1, 2, 4, 5, 6][:nst] if single else [2 + j for j in range(nst)]
-            k = nst - 1 if longest else min(nst - 1, int((T - t0) / ((he - t0) / nst)))
-            v = seq[k]
+            V = 6                                   # most vowel letters shown
+            vs = list(range(1, V + 1)) if single else list(range(2, V + 2))
+            full = [(v, False, False) for v in vs] + [(vs[-1], True, False), (vs[-1], True, True)]
+            if not single:
+                full = [(v, True, False) for v in vs] + [(vs[-1], True, True)]
+            nfit = max(2, int((he - t0) / HOLD_LETTER))   # one letter per HOLD_LETTER s, never skipping
+            stages = full[:nfit]
+            if len(stages) < len(full):                   # short hold: stop early, but the word still ends whole
+                v, _, _ = stages[-1]
+                stages[-1] = (v, True, False)
+            k = len(stages) - 1 if longest else min(len(stages) - 1, int((T - t0) / HOLD_LETTER))
+            v, show_rest, dbl = stages[k]
             pre = core[:g0 + 1] + core[g0] * (v - 1)
-            rest = core[g1:]
-            if single and k < nst - 1:
-                rest = ""                # FLO, FLOO, FLOOOO ... the rest of the word only at the end
-            elif k == nst - 1 and rest:
-                rest = rest + rest[-1]   # FLOOOOORR
+            rest = core[g1:] if show_rest else ""
+            if dbl and rest:
+                rest = rest + rest[-1]   # FLOOOOOORR
             return pre + rest + tail
     return word
 
