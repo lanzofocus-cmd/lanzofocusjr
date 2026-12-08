@@ -642,6 +642,7 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
                     k = 0
                     for li, (ln, lw) in enumerate(zip(lines, widths)):
                         x = W / 2 - lw / 2
+                        vis_w_ = lw
                         if fast:  # song edits: the line re-centres as each word arrives (like the references)
                             idx = [j_ for j_, w in enumerate(ln) if T >= times[k + j_] and w != "¦"]
                             shown = [hold_text(origw[k + j_], T, times[k + j_]) for j_ in idx]
@@ -652,6 +653,8 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
                                     g_ = expo((T - times[k + idx[-1]]) / 0.24)
                                     tw_ = pw_ + (tw_ - pw_) * g_
                                 x = W / 2 - tw_ / 2
+                                vis_w_ = tw_
+                        blk_ext_ = (x, vis_w_)
                         for w in ln:
                             if w == "¦":
                                 k += 1
@@ -769,14 +772,27 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
         if in_intro:
             frame, fg = intros.frame(intro_name, T - intro_t0, intro_dur, mod, font, beats)
         if ci in handle_cards and cards[ci][0] in "pxb" and not in_intro and not in_skull and HANDLE:
+            # @handle tucked at the lower right (or left, alternating) corner of the lyrics, about half their size (user's reference)
             _k = cards[ci][0]
             _base = getattr(mod, "PHRASE_SIZE", 240 if pfont == "serif" else 185)
             _hs = int(0.5 * (min(size, _base) if _k in "pb" else _base * 0.85))
             _hf = font(pfont, _hs)
-            _y = (min(H * 0.45 + lh * len(lines) / 2 + size * 0.12, H * 0.8) if _k in "pb" else H * 0.76)
+            _hw = _hf.getlength(HANDLE)
+            if _k in "pb":
+                _bl, _bw = blk_ext_
+                _by = H * 0.45 + lh * len(lines) / 2 + lh * 0.04
+            else:
+                _bw = font("punch", size).getlength(words[0])
+                _by = H * 0.47 + size * 0.42 + 10
+            _right = (sorted(handle_cards).index(ci) if _k in "pb" else sorted(handle_cards).index(ci) - 1) % 2 == 0
+            if _k in "pb":
+                _x = (_bl + _bw - _hw) if _right else _bl
+            else:
+                _x = (W / 2 + _bw / 2 - _hw) if _right else (W / 2 - _bw / 2)
+            _y = min(_by, H * 0.84)
             _ha = ease(clamp(local / 0.3)) * (1 - out_p) * 0.9
             _tl = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-            paste(_tl, HANDLE, pfont, _hs, fg, W / 2 - _hf.getlength(HANDLE) / 2, _y, alpha=_ha)
+            paste(_tl, HANDLE, pfont, _hs, fg, _x, _y, alpha=_ha)
             frame.alpha_composite(_tl)
         # the only watermark: the lanzowavvvv_ signature, bottom centre, in the text colour
         if not (ci >= 0 and cards[ci][0] == "f"):
