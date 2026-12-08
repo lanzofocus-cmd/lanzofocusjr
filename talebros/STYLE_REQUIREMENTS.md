@@ -61,3 +61,8 @@ Read this together with `CHARACTER_BIBLE.md` before planning any TaleBros episod
 - Camera moves: smooth, no sudden jumps; bros stay grounded (feet on the floor, shadows) and move believably.
 - If a flaw is found: fix it (re-render only the affected frames), re-check, then deliver. Keep the previous version
   under a _v1 name.
+
+## No source credits (user rule)
+- Never show or mention where a story/script came from: no "Source:" lines, no outlet names (HISTORY, FBI, NASA, etc.), no
+  "inspired by", no film/book/show names as the origin, on screen, in captions, narration or post text. The event itself
+  (e.g. the Mary Celeste) is named only as part of the narration the user wrote.
