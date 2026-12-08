@@ -297,16 +297,41 @@ def hold_text(word, T, wt, longest=False):
             t0 = wt if single else hs
             if not longest and T < t0:
                 return word
+            if not single and len(m) >= 2:
+                # multi-syllable: stretch each vowel group in turn, doubling the consonant after it (MIDNIGHT -> MIIIIDDNIIIIGHTT)
+                R = 3
+                reps = [1] * len(m); dbl = [False] * len(m); dbl_end = False
+                states = [(tuple(reps), tuple(dbl), dbl_end)]
+                for gi in range(len(m)):
+                    for _ in range(R):
+                        reps[gi] += 1; states.append((tuple(reps), tuple(dbl), dbl_end))
+                    if gi < len(m) - 1:
+                        dbl[gi] = True; states.append((tuple(reps), tuple(dbl), dbl_end))
+                nfit = max(2, int((he - hs) / HOLD_LETTER))
+                states = states[:nfit]
+                k = len(states) - 1 if longest else min(len(states) - 1, int((T - hs) / HOLD_LETTER))
+                if not longest and T < hs:
+                    return word
+                reps_k, dbl_k, end_k = states[k]
+                out, pos = "", 0
+                for gi, g in enumerate(m):
+                    out += core[pos:g.start()] + g.group()[0] * reps_k[gi] + g.group()[1:]
+                    pos = g.end()
+                    nxt_c = core[pos:pos + 1]
+                    if dbl_k[gi] and nxt_c:
+                        out += nxt_c; 
+                        out += nxt_c; pos += 1
+                out += core[pos:]
+                if end_k and out:
+                    out += out[-1]
+                return out + tail
             V = 6                                   # most vowel letters shown
-            vs = list(range(1, V + 1)) if single else list(range(2, V + 2))
+            vs = list(range(1, V + 1))
             full = [(v, False, False) for v in vs] + [(vs[-1], True, False), (vs[-1], True, True)]
-            if not single:
-                full = [(v, True, False) for v in vs] + [(vs[-1], True, True)]
             nfit = max(2, int((he - t0) / HOLD_LETTER))   # one letter per HOLD_LETTER s, never skipping
             stages = full[:nfit]
             if len(stages) < len(full):                   # short hold: stop early, but the word still ends whole
-                v, _, _ = stages[-1]
-                stages[-1] = (v, True, False)
+                stages[-1] = (stages[-1][0], True, False)
             k = len(stages) - 1 if longest else min(len(stages) - 1, int((T - t0) / HOLD_LETTER))
             v, show_rest, dbl = stages[k]
             pre = core[:g0 + 1] + core[g0] * (v - 1)
@@ -546,7 +571,9 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
                 full_w = word
                 if getattr(mod, "SYLLABLES", False):
                     word = syl_text(word, T, times[0], starts[ci + 1] if ci + 1 < len(cards) else None)
-                word = hold_text(word, T, times[0])
+                hw = hold_text(full_w, T, times[0])
+                if hw != full_w:
+                    word = hw
                 longest = hold_text(full_w, T, times[0], longest=True)
                 maxw, maxh = W * 0.72, H * 0.5
                 size = 700
