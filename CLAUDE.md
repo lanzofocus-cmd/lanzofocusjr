@@ -252,3 +252,8 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   only stretch vowels (`madeee` yes, `mindd` no -> `miiind`). In edit.py: `HOLDS = [(word_song_time, hold_start, hold_end), ...]` (song time; hold_start optional).
 - Look up the song name (ask if it can't be found); don't ask for the full song; tell the user about repeats; re-check and say what you are unsure of.
 - Higgsfield cannot post to TikTok by itself (each post needs the user's Submit, free plan ~1.9 credits): the user downloads and posts videos himself.
+- **NO INTRO when the song already starts with singing (user, later rule; it overrides "intro on every edit" only for these songs):** if the first sung word
+  is at the very start of the clip (no instrumental before it), do NOT add a star/skull intro and do NOT use a pre-roll: start straight on the lyrics
+  (edit.py without INTRO/SKULL/PREROLL, `STAR_WIPE = False`). Songs with an instrumental before the first word keep the intro. First test: E159 (Dancing,
+  `/tmp/.../b13`), sent in both lanzowav and ASTRE copies.
+- The bitrate now adapts to the length (about 7.5 MB per video: maxrate ~ 7.5e6*8/duration - 130 kbps, between 1.1 and 2.8 Mbps).
