@@ -224,3 +224,31 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   and skip exact repeats; also compare against old songs (`dup.py`). `realign.py` re-times a project's pins from the full-clip Whisper words when the
   per-line `tools_autopin` windows match 0 words (E143, E156, E157). When Whisper garbles a Roblox/captions clip, copy the caption text from the sheet
   (user: "copy it or check Google the lyrics"). Don't build clips whose vocals are processed/unheard (E136, E153) - ask the user for timing/lyrics.
+
+## ADDITIONS FROM THE USER'S ASTRÉ CHAT HANDOFF (added, nothing above was replaced)
+- **TWO COPIES OF EVERY SONG (main rule from the ASTRÉ chat):** every song edit is made twice, identical except the watermark:
+  (1) **lanzowav copy** = lanzowavvvv_ logo, (2) **ASTRÉ copy** = ASTRÉ logo. Name them `E139_Song_Name_16x9.mp4` and
+  `E139_Song_Name_ASTRE_16x9.mp4`; send both with ONE preview sheet. For OLD lanzowav edits the user sends, just swap the watermark
+  to ASTRÉ - do not remake the edit (saves tokens). In edit.py: `WATERMARK = "astre"` (typo.py then uses `video/assets/astre/astre_mask.png`,
+  cropped to the artwork, tinted to the text colour, bottom centre ~300 px wide, end-card logo ~600 px wide). The user's original files for
+  this live on branch `claude/gifted-bohr-vjg6au` under `lyrics/` (renderer `lyrics/render_lyrics.py`, `lyrics/tools/swap_watermark.py`,
+  clean skull frames `lyrics/assets/skull/`, `STYLE.md`, `TILDE_RULE.md`).
+- **ASTRÉ account:** the user's second TikTok account for song lyric edits (the first is lanzowavvvv_; the motivational @lanzofocusjr account is separate).
+  Same placement as lanzowav: bottom centre, tinted to the text colour, no background, no @handle/star/TikTok logo. End card: "follow for more", the
+  ASTRÉ logo, "Song name: Title - Artist".
+- **File size: keep every video about 5-8 MB (never 100 MB+; the user cannot download big files).** The encoder is now crf 23 with maxrate 2.8 Mbps
+  (a 25 s edit is ~8 MB). Long clips (40 s+) will be bigger: cut them or lower the bitrate further.
+- **NO glow** (user rule): the soft glow behind big words is off by default (`GLOW = True` in edit.py brings it back). Text that is sitting still
+  must look SHARP (blur only while a word is moving); no plain fonts.
+- **Slow visible wave on ALL lyrics** (phrases and big words), gold glint, faint flicker, near-invisible beat flashes, small background pulse, snow only
+  behind the lyrics (no other shapes), no grain/static, no rain, no highlights/bars.
+- **Star intro SPINS while it grows** (not only small -> big); keep the spin slow and smooth. **Skull:** copy the user's reference skull frame for frame
+  (smooth, no pause, no fade, finishes completely, recoloured, with the bite); the watermark area must not be blurred.
+- **"~" syllables (TILDE rule):** a long word sung syllable by syllable shows only the part sung so far, with "~", changing on the exact frame each
+  syllable is sung: `Am~` -> `Ambu~` -> `Ambulance`. Big Anton words too (`IN~` -> `INSIDE`); the partial word stays centred and big words are
+  sized for the FULL word so the size never jumps. (typo.py: `syl_text` adds the "~"; ideally pin each syllable's real time.)
+- **Held notes add letters:** while the end of a word is held, add one more of its last vowel every 0.3 s (`Ambulance` -> `Ambulancee` -> `Ambulanceee`),
+  stop the moment the singer stops; after ~3 extra letters add "~" (`Ambulanceee~`); never run off screen (big words are sized for the longest version);
+  only stretch vowels (`madeee` yes, `mindd` no -> `miiind`). In edit.py: `HOLDS = [(word_song_time, hold_start, hold_end), ...]` (song time; hold_start optional).
+- Look up the song name (ask if it can't be found); don't ask for the full song; tell the user about repeats; re-check and say what you are unsure of.
+- Higgsfield cannot post to TikTok by itself (each post needs the user's Submit, free plan ~1.9 credits): the user downloads and posts videos himself.

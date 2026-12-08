@@ -183,14 +183,22 @@ LOGO_W = 330
 _logo = {}
 
 
+ASTRE_MASK = os.path.join(HERE, "assets", "astre", "astre_mask.png")
+ENDLOGO_W = 760
+
+
 def logo(color, width):
-    """The signature logo (transparent PNG) tinted to color, scaled to width."""
-    k = (color, width)
+    """The signature logo (transparent PNG, or the ASTRE alpha mask) tinted to color, scaled to width."""
+    k = (LOGO, color, width)
     if k not in _logo:
-        src = Image.open(LOGO).convert("RGBA")
-        src = src.resize((width, round(src.height * width / src.width)), Image.LANCZOS)
-        im = Image.new("RGBA", src.size, color + (0,))
-        im.putalpha(src.getchannel("A"))
+        raw = Image.open(LOGO)
+        a = raw.getchannel("A") if raw.mode == "RGBA" else raw.convert("L")
+        bb = a.getbbox()
+        if bb and LOGO == ASTRE_MASK:  # the mask is padded: crop to the artwork
+            a = a.crop((max(0, bb[0] - 6), max(0, bb[1] - 6), bb[2] + 6, bb[3] + 6))
+        a = a.resize((width, round(a.height * width / a.width)), Image.LANCZOS)
+        im = Image.new("RGBA", a.size, color + (0,))
+        im.putalpha(a)
         _logo[k] = im
     return _logo[k]
 
@@ -265,7 +273,29 @@ def syl_text(word, T, wt, nxt):
     if span < 0.16:  # next word follows at once: show it whole (never a half word next to the next one)
         return word
     k = int((T - wt) / (span / len(parts)))
-    return parts[min(len(parts) - 1, max(0, k))]
+    k = min(len(parts) - 1, max(0, k))
+    return parts[k] + ("~" if k < len(parts) - 1 else "")  # partial words end in "~" until the whole word is sung
+
+
+HOLD_STEP = 0.3   # held note: one more letter every 0.3 s
+HOLDS = []        # [(word pin time, hold start, hold end)] in output time (from mod.HOLDS)
+
+
+def hold_text(word, T, wt, longest=False):
+    """Held note: repeat the last vowel every HOLD_STEP s while it is held (max 3 extra, then a '~'), e.g.
+    Ambulance -> Ambulancee -> Ambulanceee -> Ambulanceee~ . longest=True gives the widest version (for sizing)."""
+    for h in HOLDS:
+        if abs(h[0] - wt) < 0.03:
+            hs, he = h[1], h[2]
+            if not longest and not (hs <= T < he):
+                return word
+            core = word.rstrip("*,.!?'\"~")
+            tail = word[len(core):]
+            i = max((j for j, ch in enumerate(core.lower()) if ch in "aeiouy"), default=len(core) - 1)
+            n = 3 if longest else min(3, int((T - hs) / HOLD_STEP) + 1)
+            more = longest or (T - hs) > 3 * HOLD_STEP + 0.3
+            return core[:i + 1] + core[i] * n + core[i + 1:] + ("~" if more else "") + tail
+    return word
 
 
 # ------------------------------------------------------------------ word timings
@@ -390,6 +420,15 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
     flip_beats: song edits also flip the background every N beats inside a long phrase card."""
     style = mod.STYLE
     pfont = getattr(mod, "FONT", "serif") if style == "burgundy" else "grotesk"
+    global LOGO, LOGO_W, ENDLOGO_W, HOLDS
+    if getattr(mod, "HOLDS", None):
+        _po = (mod.PREROLL[1] - mod.PREROLL[0]) if getattr(mod, "PREROLL", None) else 0.0
+        _ho = _po - mod.CLIP[0]
+        HOLDS = [(h[0] + _ho, (h[1] if len(h) > 2 else h[0] + 0.35) + _ho, h[-1] + _ho) for h in mod.HOLDS]
+    else:
+        HOLDS = []
+    if getattr(mod, "WATERMARK", "lanzowav") == "astre":  # ASTRE copy: only the logo changes
+        LOGO, LOGO_W, ENDLOGO_W = ASTRE_MASK, 300, 600
     lead = getattr(mod, "WORD_LEAD", 0.0) if fast else 0.0  # words start this much BEFORE their pin so they are readable ON the sung frame
     if lead:
         cards = [(c[0], c[1], [t - lead for t in c[2]], c[3] - lead) if c[0] in "pxb" else c for c in cards]
@@ -432,7 +471,7 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
         bgfx_w = [(a + _off, b + _off, k, o) for a, b, k, o in mod.BGFX]
     nframes = int(math.ceil(end * FPS))
     proc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
-                             "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "18",
+                             "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "23", "-maxrate", "2800k", "-bufsize", "5600k",
                              "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE)
 
     for fi in range(nframes):
@@ -484,13 +523,17 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
                                     T, st, en, fg, bgc, font, paste)
             elif kind == "x":
                 word = words[0]
+                full_w = word
                 if getattr(mod, "SYLLABLES", False):
                     word = syl_text(word, T, times[0], starts[ci + 1] if ci + 1 < len(cards) else None)
+                word = hold_text(word, T, times[0])
+                longest = hold_text(full_w, T, times[0], longest=True)
                 maxw, maxh = W * 0.72, H * 0.5
                 size = 700
                 f = font("punch", size)
-                l, t_, r, b = f.getbbox(word)
+                l, t_, r, b = f.getbbox(longest)  # size for the longest version so it never changes or runs off screen
                 size = int(size * min(maxw / (r - l), maxh / (b - t_)))
+                l, t_, r, b = f.getbbox(word)
                 size = min(size, 720)
                 f = font("punch", size)
                 l, t_, r, b = f.getbbox(word)
@@ -498,7 +541,7 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
                 sc = (1.12 - 0.12 * p_in) if fast else (1.22 - 0.22 * p_in)
                 zoom = sc * (1 + 0.035 * prog)
                 blur = (1 - p_in) * 10 + out_p * 12
-                if fx:  # soft glow behind the big words
+                if fx and getattr(mod, "GLOW", False):  # soft glow behind the big words (off: user rule "no glow")
                     paste(layer, word, "punch", size, fg, W / 2 - (l + r) / 2, H * 0.47 - (t_ + b) / 2,
                           alpha=0.45 * min(1, p_in * 1.6) * (1 - out_p), blur=26)
                 if smooth and fast:  # zoom motion blur: fading copies trail outward while it lands
@@ -554,6 +597,7 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
                             if getattr(mod, "SYLLABLES", False):
                                 nx = times[k] if k < len(times) else (starts[ci + 1] if ci + 1 < len(cards) else None)
                                 w = syl_text(w, T, times[k - 1], nx)
+                            w = hold_text(w, T, times[k - 1])
                             a = clamp((T - wt) / ramp_p)
                             if a > 0:
                                 sheen = 0.0 if fast else clamp(1 - (T - wt) / 0.55)
@@ -609,7 +653,7 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
                           H * 0.36, alpha=a, blur=(1 - a) * 8)
                     a2 = ease((local - 0.45) / 0.35)
                     if a2 > 0:  # the signature logo, big, under the line
-                        lg = logo(fg, 760)
+                        lg = logo(fg, ENDLOGO_W)
                         lg = lg.copy(); lg.putalpha(lg.getchannel("A").point(lambda v, q=a2: int(v * q)))
                         layer.alpha_composite(lg, (int(W / 2 - lg.width / 2), int(H * 0.56)))
                     song_name = getattr(mod, "SONG_NAME", "")
