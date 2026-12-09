@@ -180,9 +180,9 @@ def state(who, t):
         u = t - 17.4
         if who == "jax":
             p.update(expr="shock", look=lerp(8, -8, seg(t, 18.0, 19.0)), looky=-4, la=70 * seg(t, 18.4, 19.0) + 10, le=30)
-            return ret(-5.25, 0.9, DECK_Z)
-        gx = {"rex": -6.1, "theo": -6.9}[who]
-        gy = {"rex": -0.3, "theo": 1.2}[who]
+            return ret(-5.4, 0.7, DECK_Z)
+        gx = {"rex": -6.0, "theo": -6.4}[who]
+        gy = {"rex": -0.3, "theo": 0.9}[who]
         dl = {"rex": 0.0, "theo": 0.5}[who]
         k = ease(seg(u, dl, dl + 1.1))
         x, y = lerp(-4.0, gx, k), lerp(0.0, gy, k)
@@ -200,9 +200,9 @@ def state(who, t):
             return away
         if who == "rex":
             p.update(expr="deadpan", look=lerp(-6, 8, seg(t, 20.2, 21.4)), looky=4, la=40, le=60)
-            return ret(-10.2, -0.75, DECK_Z)
+            return ret(-10.2, -0.6, DECK_Z)
         p.update(expr="skeptical", look=lerp(8, -6, seg(t, 20.4, 21.6)), looky=2, la=20, ra=60, re=40)
-        return ret(-10.5, 0.75, DECK_Z)
+        return ret(-10.5, 0.6, DECK_Z)
 
     # ---------------------------------------------------------------- D2 / D3 / E1: on deck, the empty chocks, the open sea
     if sh == "D2":
