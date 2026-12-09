@@ -23,7 +23,7 @@ CARD_L, CARD_R, CARD_T, CARD_B = -300, 300, -700, 40
 WHO = ("theo", "rex", "jax")
 BROS = WHO
 
-START = {"h": 0.15, "n1": 5.30, "n2": 9.90, "n3": 13.80, "n4": 19.00, "n5": 24.40}
+START = {"h": 0.15, "n1": 5.30, "n2": 9.90, "n3": 13.80, "n4": 19.10, "n5": 24.60}
 SPEAKER = {}
 T_SILENCE = 20.2
 T_DROP = 21.0

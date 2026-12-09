@@ -39,7 +39,7 @@ NARR = {
     "n4": ("The leading explanation? A space rock exploded in the atmosphere before reaching the ground.", ("SPACE", "ROCK", "EXPLODED")),
     "n5": ("The explosion became known as the Tunguska event.", ("TUNGUSKA",)),
 }
-UNTIL = {"h": 5.3, "n1": 9.9, "n2": 13.8, "n3": 19.0, "n4": 24.4, "n5": 28.2}
+UNTIL = {"h": 5.3, "n1": 9.9, "n2": 13.8, "n3": 19.0, "n4": 24.6, "n5": 28.2}
 CAP_Y = {"h": 200, "n1": 200, "n2": 200, "n3": 200, "n4": 200, "n5": 200}
 
 
@@ -129,6 +129,15 @@ def composite(i, t):
     rgb3 = a3[:, :, :3] * a3[:, :, 3:4]
     ca = ch[:, :, 3:4] * vis
     out = rgb3 * (1 - ca) + ch[:, :, :3] * vis
+    out = np.clip(out, 0, 1)
+    out = (out - 0.5) * 1.12 + 0.5                                           # punchier contrast
+    gray = out.mean(axis=2, keepdims=True)
+    out = np.clip(gray + (out - gray) * 1.16, 0, 1)                          # richer colour
+    fl = S.world_state(t)["flash"]
+    if fl > 0.05:                                                            # chromatic split on blasts
+        sh_ = int(13 * fl)
+        out[:, :, 0] = np.roll(out[:, :, 0], sh_, axis=1)
+        out[:, :, 2] = np.roll(out[:, :, 2], -sh_, axis=1)
     img = Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8), "RGB")
     img = img.filter(ImageFilter.UnsharpMask(radius=2, percent=40, threshold=3))
     a = np.asarray(img.convert("RGBA"), dtype=np.uint8)[:, :, [2, 1, 0, 3]].copy()
@@ -185,7 +194,54 @@ def place_tag(c, t):
     c.paint_with_alpha(k)
 
 
+BEAT = 60.0 / 73.7
+BLASTS = [(4.4, 10.0), (9.2, 16.0), (S.T_DROP, 24.0)]
+
+
+def energy(t):
+    """-> (zoom, dx, dy): slow push per shot, beat pulses on the music, build-up in the silence, a kick and shake on blasts."""
+    sh = S.shot_at(t)
+    t0, t1 = S.shot_span(sh)
+    z = 1.05 + 0.06 * ease(seg(t, t0, t1))
+    ph = ((t - S.T_DROP) % BEAT) / BEAT
+    if 0.4 < t < S.T_SILENCE or t > S.T_DROP + 0.2:
+        z += (0.032 if S.T_DROP <= t < 24.6 else 0.014) * math.exp(-ph * 6.0)
+    z += 0.09 * seg(t, S.T_SILENCE, S.T_DROP)
+    if t >= S.T_DROP:
+        z += 0.10 * math.exp(-(t - S.T_DROP) * 6.0)
+    dx = dy = 0.0
+    for te, amp in BLASTS:
+        a = t - te
+        if a >= 0:
+            k = amp * math.exp(-a * 3.5)
+            dx += k * math.sin(t * 71.0)
+            dy += k * math.cos(t * 59.0 + 1.0)
+    if 9.4 < t < 12.6:
+        dx += 6.0 * math.sin(t * 43.0)
+        dy += 6.0 * math.cos(t * 37.0)
+    return z, dx, dy
+
+
+def speed_lines(c, t):
+    for te, _ in BLASTS:
+        a = t - te
+        if 0 <= a < 0.6:
+            k = math.exp(-a * 5.0)
+            c.save()
+            c.translate(W / 2, H * 0.4)
+            for i in range(46):
+                ang = 2 * math.pi * i / 46 + 0.5 * rnd(i)
+                r0 = 380 + 300 * rnd(i, 1)
+                c.set_source_rgba(1, 0.95, 0.85, 0.38 * k)
+                c.set_line_width(3 + 7 * rnd(i, 2))
+                c.move_to(r0 * math.cos(ang), r0 * math.sin(ang))
+                c.line_to(1700 * math.cos(ang), 1700 * math.sin(ang))
+                c.stroke()
+            c.restore()
+
+
 def overlays(c, t, meta):
+    speed_lines(c, t)
     place_tag(c, t)
 
 
@@ -205,8 +261,14 @@ def frame(t):
     idx = min(LAST, int(round(t * FPS)))
     ti = idx / FPS
     img, _keep, meta = composite(idx, ti)
+    z, dx, dy = energy(t)
+    c.save()
+    c.translate(W / 2 + dx, H / 2 + dy)
+    c.scale(z, z)
+    c.translate(-W / 2, -H / 2)
     c.set_source_surface(img, 0, 0)
     c.paint()
+    c.restore()
     overlays(c, t, meta)
     F.flash(c, t, 4.4, 0.18, 0.4, (1.0, 0.92, 0.78))
     F.flash(c, t, 9.2, 0.22, 0.5, (1.0, 0.92, 0.78))
@@ -265,7 +327,7 @@ def mix():
         crack(float(tk) + 0.05 * math.sin(tk * 9), 0.03)
     # --- A2: the streak, the flash, the shock arrives
     fx.whoosh(8.0, 1.2, 0.3)
-    fx.boom(9.2, 0.7, 48)
+    fx.boom(9.2, 1.0, 48)
     # --- B1: the shock wave rolls through the forest
     rumble = fx.lp(fx.noise(n / SR), 70) * env([(0, 0), (9.3, 0), (10.5, 0.5), (12.4, 0.35), (14.0, 0)])
     fx.out += (rumble * 0.55).astype(np.float32)
@@ -280,8 +342,13 @@ def mix():
         b = S.T_SILENCE + 0.05 + k * 0.4
         fx.thud(b, 0.5)
         fx.thud(b + 0.2, 0.32)
+    # --- the riser into the silence
+    xr = tt(1.35)
+    fr = 220 + 2400 * (xr / 1.35) ** 2
+    rise = (np.sin(2 * np.pi * np.cumsum(fr) / SR) * 0.5 + fx.noise(1.35) * 0.5) * (xr / 1.35) ** 2
+    fx.put(18.85, rise, 0.22)
     # --- the drop: the airburst
-    fx.boom(S.T_DROP, 0.8, 46)
+    fx.boom(S.T_DROP, 1.1, 46)
     fx.boom(S.T_DROP + 0.5, 0.5, 38)
     fx.out += (rumble * 0.0).astype(np.float32)
     fx.out += (fx.lp(fx.noise(n / SR), 60) * env([(0, 0), (S.T_DROP, 0), (S.T_DROP + 0.3, 0.45), (24.4, 0.2), (B, 0.0)]) * 0.5).astype(np.float32)
@@ -290,11 +357,11 @@ def mix():
     fx.logo(S.T_LOGO)
     for t0, _ in S.SHOTS[1:-1]:
         if t0 != S.T_DROP:
-            fx.whoosh(t0 - 0.15, 0.3, 0.07)
+            fx.whoosh(t0 - 0.15, 0.3, 0.12)
 
     music = F.song_at(os.path.join(ROOT, "assets", "music_twofaced.m4a"), n, 27.67, S.T_DROP)
-    gain = env([(0, 0.0), (0.4, 0.0), (1.6, 0.1), (S.T_SILENCE - 0.15, 0.12), (S.T_SILENCE, 0.0), (S.T_DROP - 0.01, 0.0),
-                (S.T_DROP, 0.3), (B - 0.05, 0.3), (B, 0.0)])
+    gain = env([(0, 0.0), (0.4, 0.0), (1.6, 0.15), (S.T_SILENCE - 0.15, 0.17), (S.T_SILENCE, 0.0), (S.T_DROP - 0.01, 0.0),
+                (S.T_DROP, 0.42), (B - 0.05, 0.38), (B, 0.0)])
     out = voice * 1.05 + music * gain * F.duck_curve(voice, 0.55) + fx.out * F.duck_curve(voice, 0.3)
     return F.master(out)
 
