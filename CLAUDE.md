@@ -283,3 +283,7 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
 - **Overlapping parts of one song (user rule): merge them.** If the user sends different parts of the same song and they overlap (or follow each other), stitch the audio into ONE longer
   edit (join at a shared word/onset with a ~60 ms crossfade, shift the later part's pins by the join offset, keep both parts' lyrics once). If it is exactly the same audio, make only one.
   Find the alignment with `/tmp/claude-0/stitch_find.py A B` (waveform cross-correlation; >0.8 = same master) or by shared Whisper words when the masters differ. Examples: Shake It Off E188 (+0.78 s of E214), Happier E175 + E162.
+- **Forced alignment (user: "timing is still trash: some delayed, some too fast"):** word starts now come from CTC forced alignment of the lyrics against the isolated vocals
+  (`/tmp/claude-0/align.py`, wav2vec2-base-960h from Hugging Face in a venv `/tmp/claude-0/aln` with torch, `HF_HOME=/tmp/claude-0/hf`; needs the user's OK to install/download). `applyfa.py` refines each aligned start to the
+  strongest vocal onset in [s-0.22, s+0.03] (keeps the old Whisper pin when the two differ by > 0.6 s), sets `WORD_LEAD = 0.0`, and adds HOLDS to every word followed by a gap >= 0.55 s that is still sung.
+  Whisper alone often starts a line's first word too early (segment start) - that was the "too fast". Crop the audio to the clip window before aligning long songs (E211).
