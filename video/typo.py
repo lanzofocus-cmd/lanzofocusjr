@@ -479,6 +479,7 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
         HOLDS = []
     if getattr(mod, "WATERMARK", "lanzowav") == "astre":  # ASTRE copy: only the logo changes
         LOGO, LOGO_W, ENDLOGO_W = ASTRE_MASK, 300, 600
+    cards = [(c[0], [w.replace("\u00a7", "*") for w in c[1]], c[2], c[3]) if c[0] in "pxb" else c for c in cards]   # \u00a7 = censor asterisk (b\u00a7tch -> b*tch)
     lead = getattr(mod, "WORD_LEAD", -0.08) if fast else 0.0  # words start this much BEFORE their pin so they are readable ON the sung frame
     if lead:
         cards = [(c[0], c[1], [t - lead for t in c[2]], c[3] - lead) if c[0] in "pxb" else c for c in cards]
