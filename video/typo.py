@@ -278,6 +278,7 @@ def syl_text(word, T, wt, nxt):
 
 
 HOLD_LETTER = 0.07  # held note: one more letter every 0.07 s
+MOTION_T = 0.26   # seconds a word's glide / motion blur lasts (alpha lands faster, so the text still starts on the sung frame)
 HOLD_STEP = 0.3   # held note: one more letter every 0.3 s
 HOLDS = []        # [(word pin time, hold start, hold end)] in output time (from mod.HOLDS)
 
@@ -478,7 +479,7 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
         HOLDS = []
     if getattr(mod, "WATERMARK", "lanzowav") == "astre":  # ASTRE copy: only the logo changes
         LOGO, LOGO_W, ENDLOGO_W = ASTRE_MASK, 300, 600
-    lead = getattr(mod, "WORD_LEAD", 0.0) if fast else 0.0  # words start this much BEFORE their pin so they are readable ON the sung frame
+    lead = getattr(mod, "WORD_LEAD", -0.08) if fast else 0.0  # words start this much BEFORE their pin so they are readable ON the sung frame
     if lead:
         cards = [(c[0], c[1], [t - lead for t in c[2]], c[3] - lead) if c[0] in "pxb" else c for c in cards]
     starts = [c[3] for c in cards]
@@ -611,17 +612,16 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
                     paste(layer, word, "punch", size, fg, W / 2 - (l + r) / 2, H * 0.47 - (t_ + b) / 2,
                           alpha=0.45 * min(1, p_in * 1.6) * (1 - out_p), blur=26)
                 if smooth and fast:  # zoom motion blur: fading copies trail outward while it lands
-                    e = expo(local / min(ramp_x, 0.45 * (en - st)))  # fast cards land quicker
-                    zoom = (1.18 - 0.18 * e) * (1 + 0.035 * prog)
-                    for gk in (1, 2, 3):
-                        ga = 0.22 * (1 - e) * (1 - out_p) / gk
+                    e = expo(local / min(MOTION_T, 0.6 * (en - st)))  # motion-blur landing (fast cards land quicker)
+                    zoom = (1.24 - 0.24 * e) * (1 + 0.035 * prog)
+                    for gk in (1, 2, 3, 4):
+                        ga = 0.34 * (1 - e) * (1 - out_p) / (0.7 * gk)
                         if ga > 0.01:
-                            gs = int(size * (1 + 0.07 * gk * (1 - e)))
+                            gs = int(size * (1 + 0.075 * gk * (1 - e)))
                             gf = font("punch", gs); gl, gt, gr, gb = gf.getbbox(word)
                             paste(layer, word, "punch", gs, fg, W / 2 - (gl + gr) / 2, H * 0.47 - (gt + gb) / 2,
-                                  alpha=ga, blur=4 + 4 * gk)
-                    blur = (1 - e) * 6 + out_p * 10
-                    p_in = e
+                                  alpha=ga, blur=5 + 5 * gk)
+                    blur = (1 - e) * 11 + out_p * 10
                 paste(layer, word, "punch", size, fg, W / 2 - (l + r) / 2, H * 0.47 - (t_ + b) / 2,
                       alpha=min(1, p_in * 1.6) * (1 - out_p), blur=blur)
             elif kind in "pb":
@@ -683,12 +683,12 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
                                                                     fill=tcol + (int(255 * ease(a) * (1 - out_p)),))
                                     c = fg if tcol == bgc else bgc
                                 yw = y0 + li * lh + (lh - asc) * 0.5 - size * 0.08
-                                if smooth:  # rises ~0.3 em into place; streak + soft focus while it moves
+                                if smooth:  # rises into place; streak + soft focus while it moves (motion runs 0.26 s, alpha lands in 0.12 s)
                                     e = expo(a)
-                                    vel = (1 - e)  # remaining distance ~ speed for an exponential ease
-                                    paste(layer, w, pfont, size, c, x, yw + vel * size * 0.32 - out_p * size * 0.12,
-                                          alpha=min(1.0, e * 1.25) * (1 - out_p), blur=vel * 5 + out_p * 6,
-                                          vtrail=vel * size * 0.28)
+                                    vel = 1 - expo(clamp((T - wt) / MOTION_T))
+                                    paste(layer, w, pfont, size, c, x, yw + vel * size * 0.45 - out_p * size * 0.12,
+                                          alpha=min(1.0, e * 1.25) * (1 - out_p), blur=vel * 9 + out_p * 6,
+                                          vtrail=vel * size * 0.55)
                                 else:
                                     paste(layer, w, pfont, size, c, x, yw + (1 - ease(a)) * 10,
                                           alpha=ease(a) * (1 - out_p), blur=(1 - a) * 7 + out_p * 8)
