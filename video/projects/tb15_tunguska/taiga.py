@@ -62,7 +62,7 @@ def build(seed=15):
     M["ground"] = K.noisy("ground", hexc("#47502d"), hexc("#756c3e"), 9.0, 0.95, 0.5, 0.3, 0.7)
     M["bark"] = K.noisy("bark", hexc("#2a1c12"), hexc("#4a3524"), 12.0, 0.9, 0.4)
     M["needle"] = K.noisy("needle", hexc("#16301c"), hexc("#27472a"), 6.0, 0.9, 0.3)
-    M["needle_f"] = K.noisy("needle_f", hexc("#4a4a2a"), hexc("#736838"), 6.0, 0.9, 0.3)
+    M["needle_f"] = K.noisy("needle_f", hexc("#3e3a28"), hexc("#5e5434"), 6.0, 0.9, 0.3)
     M["bark_f"] = K.noisy("bark_f", hexc("#a08060"), hexc("#d0b088"), 12.0, 0.9, 0.4)
     M["canvas"] = K.noisy("canvas", hexc("#b9ae8a"), hexc("#d1c8a6"), 14.0, 0.95, 0.3)
     M["wood"] = K.noisy("wood", hexc("#6a4a2e"), hexc("#8d6a43"), 5.0, 0.55, 0.2, stretch=(1, 8, 1))
@@ -120,7 +120,7 @@ def build(seed=15):
         z = hgt(x, y) + 0.35
         tip = (x + dx * h * 0.85, y + dy * h * 0.85, hgt(x + dx * h * 0.85, y + dy * h * 0.85) + 0.5)
         rod(gb, (x, y, z), tip, 0.5, 4)
-        cone(gl, (x + dx * h * 0.25, y + dy * h * 0.25, z + 0.5), (tip[0] + dx * h * 0.12, tip[1] + dy * h * 0.12, tip[2] + 0.2), r * 0.5, 5)
+        cone(gl, (x + dx * h * 0.25, y + dy * h * 0.25, z + 0.5), (tip[0] + dx * h * 0.12, tip[1] + dy * h * 0.12, tip[2] + 0.2), r * 0.28, 5)
 
     ring_w = BLAST_R / NRING
     stand = [[MB(K, f"st{k}"), None] for k in range(NRING)]
