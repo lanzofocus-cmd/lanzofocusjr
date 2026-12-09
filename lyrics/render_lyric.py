@@ -291,6 +291,8 @@ class Renderer:
         intro = getattr(s, "INTRO", None)
         if intro and intro.get("kind") == "star" and t < intro["end"]:
             return self.draw_star_intro(t, intro["end"])
+        if intro and intro.get("kind") == "skull" and t < intro["end"]:
+            return self.draw_skull_intro(t, intro["end"])
         if t >= self.end_t:
             self.draw_end(frame, fg, t)
         elif idx is not None and idx >= 0:
@@ -331,6 +333,25 @@ class Renderer:
         lit = light[None, None, :] * (1 - 0.10 * (1 - self.vig[..., None])) \
             + (255 - light)[None, None, :] * (0.07 if light.mean() < 128 else 0.035) * self.vig[..., None]
         frame = frame * (1 - m) + lit * m       # same shading as the first lyric screen: seamless cut
+        return np.clip(frame, 0, 255).astype(np.uint8)
+
+    def draw_skull_intro(self, t, T):
+        """Skull intro from the E190 reference (45 frames, ASTRE logo removed), time-resampled to end at T.
+        Skull in screen 0's background colour on the text colour; hard cut to screen 0 at T."""
+        if not hasattr(self, "_skull"):
+            self._skull = np.load(os.path.join(HERE, "assets", "skull_intro.npz"))["masks"]
+            self._skull_cache = {}
+        light, dark = self.scheme(0)
+        i = min(len(self._skull) - 1, int(t / T * len(self._skull)))
+        if i not in self._skull_cache:
+            self._skull_cache = {i: np.asarray(Image.fromarray(self._skull[i]).resize((W, H), Image.BILINEAR),
+                                              np.float32)[..., None] / 255}
+        m = self._skull_cache[i]
+        base = dark[None, None, :] * (1 - 0.10 * (1 - self.vig[..., None]))
+        frame = base + (255 - dark)[None, None, :] * 0.07 * self.vig[..., None]
+        frame = frame * (1 - m) + light[None, None, :] * m
+        lg = self.logo_s
+        self.paste(frame, lg, (W - lg.shape[1]) / 2, H - lg.shape[0] - 44, light, 0.92)
         return np.clip(frame, 0, 255).astype(np.uint8)
 
     def draw_big(self, frame, idx, sc, fg, t, op, pulse):

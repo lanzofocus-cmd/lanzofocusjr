@@ -87,3 +87,8 @@ Renderer: `python3 render_lyric.py projects/<song>/spec.py sonance|wavory output
 ## 9. Lyrics
 - Exact words, ALL words (I/a/you/that get missed), include ooh/aah when sung.
 - Different parts of one song are different parts; overlapping parts merged. Two voices at once: both lines stacked.
+
+## Skull intro (even edits)
+- `INTRO = dict(kind="skull", end=<first word - 0.2>)`. Frames come from `assets/skull_intro.npz` (the E190 reference with
+  the ASTRE logo removed; rebuild with `tools/make_skull_mask.py`). The skull is drawn in screen 0's background colour on
+  the text colour, time-resampled to end at `end`, then hard-cuts to the first lyric screen.
