@@ -1,2 +1,3 @@
 lyrics/projects/*/*.wav
 lyrics/output/*.mp4
+__pycache__/
