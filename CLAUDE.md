@@ -295,3 +295,13 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
 - **QA before every send (user: "recheck everything like 10 times"):** `/tmp/claude-0/qa.py [--fix] proj...` compares every pin with forced alignment (fa.json), Whisper (wh.json) and the vocal onsets and flags words none of them support;
   align.py crops to [first pin - 0.6 s, last pin + 2.5 s] (a transcript shorter than the audio squeezes words into earlier singing - E211/E166/E182 failed that way); regenerate wh.json after stitching/trimming a song.
   Then check the rendered file: audio offset, cards.json vs pins, sample frames around pins, handle count 1-3, no TikTok sound at the end.
+
+## Delivery + QA rules (user, latest batches E212-E253)
+- **Send NOTHING until the whole batch is finished, then send everything at once** (both copies of every edit + one preview sheet).
+- **Before sending, check every edit many times**: no word delayed, none early, no missing/misspelled words, nothing lingering. Verify every word against the vocal spectrogram
+  (`/tmp/claude-0/zs.py proj t0 t1 out.png` draws pins (red) and forced-alignment starts (cyan) on the isolated vocals), the pin table (`rev.py`: pin | FA | Whisper),
+  and rendered frames around the changed words. Held/long words: FA reports the END of the word, autopin/Whisper the START - decide by the spectrogram.
+- **Intro only when there is time**: if the first sung word is < ~1.2 s into the clip (no room for the intro), use NO intro (`STAR_WIPE = False`, no INTRO/SKULL).
+- `[t]` timestamp rows must be `[m:ss.xx]` (e.g. `[0:01.60]`); `[1.60]` is printed as text.
+- Repeated sections of a song repeat at a fixed offset: measure it from the strong vocal onsets and lock the second round to the first (E213: +8.55 s).
+- Re-generate HOLDS from the final pins with `mkholds.py` (the old per-pin holds go stale when pins move).
