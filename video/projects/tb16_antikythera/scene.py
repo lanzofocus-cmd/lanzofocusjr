@@ -200,11 +200,27 @@ def far(t, ks):
 
 
 LAB_C = (500.0, 0.03, 1.45)
+T = S.T
+
+
+def span(name):
+    return S.shot_span(name)
+
+
+def U(name, t, e=True):
+    t0, t1 = span(name)
+    u = seg(t, t0, t1)
+    return ease(u) if e else u
+
+
+def group(t):
+    ps = [S.state(w, t)[0] for w in S.WHO]
+    return (sum(p[0] for p in ps) / 3.0, sum(p[1] for p in ps) / 3.0)
 
 
 @cam_fn("H1")
 def _h1(t):
-    u = ease(seg(t, 0.0, 2.5))
+    u = U("H1", t)
     a = math.radians(S.lerp(-125.0, -62.0, u))
     r = S.lerp(1.05, 0.85, u)
     return (LAB_C[0] + r * math.cos(a), LAB_C[1] + r * math.sin(a), 1.62 - 0.1 * u), (LAB_C[0] + 0.02, LAB_C[1], 1.45), 28
@@ -212,78 +228,123 @@ def _h1(t):
 
 @cam_fn("H2")
 def _h2(t):
-    u = ease(seg(t, 2.5, 5.2))
+    u = U("H2", t)
     return L((-3.0, -13.0, 7.5), (-1.5, -9.0, 2.7), u), L((0.5, 3.0, 0.5), (1.0, 1.5, 0.6), u), 16
 
 
 @cam_fn("A1")
 def _a1(t):
-    u = ease(seg(t, 5.2, 8.5))
-    return L((-8.0, -9.5, 1.5), (-5.0, -9.4, 1.4), u), L((-3.0, -4.2, 1.2), (-1.5, -4.2, 1.2), u), 16
+    u = U("A1", t, False)
+    gx, gy = group(t)
+    z = S.floor_z("sea", gx, gy)
+    return (gx + S.lerp(-4.2, 2.2, ease(u)), gy - 4.6, z + 1.15), (gx, gy, z + 1.05), 19
 
 
 @cam_fn("A2")
 def _a2(t):
-    u = ease(seg(t, 8.5, 12.2))
-    return L((-3.5, -10.0, 1.7), (-0.8, -8.6, 1.5), u), L((0.2, -4.2, 1.3), (0.6, -4.0, 1.3), u), 17
+    u = U("A2", t)
+    gx, gy = group(t)
+    z = S.floor_z("sea", gx, gy)
+    return (gx + S.lerp(-3.6, 2.4, u), gy - S.lerp(5.2, 4.2, u), z + S.lerp(1.5, 1.9, u)), (gx, gy, z + 1.05), 18
 
 
 @cam_fn("B1")
 def _b1(t):
-    u = ease(seg(t, 12.2, 14.4))
+    u = U("B1", t)
     return L((-1.4, -7.8, 1.1), (0.8, -6.4, 0.9), u), L((2.6, -2.4, 0.9), (2.9, -1.4, 0.6), u), 14
 
 
 @cam_fn("B2")
 def _b2(t):
-    u = ease(seg(t, 14.4, 16.5))
+    u = U("B2", t)
     return L((0.0, -7.4, 1.2), (1.2, -6.6, 1.4), u), L((2.8, -1.8, 0.9), (2.9, -1.5, 1.2), u), 14
 
 
-@cam_fn("C1")
-def _c1(t):
-    u = ease(seg(t, 16.5, 20.0))
+@cam_fn("C0")
+def _c0(t):
+    u = U("C0", t)
     return L((499.9, -4.5, 1.7), (500.0, -3.4, 1.6), u), L((500.0, 0.8, 1.35), (500.0, 0.2, 1.4), u), 17
 
 
 @cam_fn("C2")
 def _c2(t):
-    u = ease(seg(t, 20.0, 23.4))
+    u = U("C2", t)
     return L((499.82, -1.35, 1.52), (500.18, -1.05, 1.46), u), L((500.0, 0.0, 1.46), (500.04, 0.0, 1.45), u), 24
 
 
 @cam_fn("D1")
 def _d1(t):
-    u = ease(seg(t, 23.4, S.T_DROP))
+    u = U("D1", t)
     return L((-1011.0, -0.3, 1.5), (-1010.0, -0.3, 1.5), u), L((-1000.0, 0.0, 6.5), (-1000.0, 0.0, 8.0), u), 12
 
 
 @cam_fn("D2")
 def _d2(t):
-    u = ease(seg(t, S.T_DROP, 28.8))
+    u = U("D2", t)
     return L((-1010.0, -0.3, 1.5), (-1011.0, -0.3, 1.6), u), L((-1000.0, 0.0, 8.0), (-1000.0, 0.0, 7.0), u), 12
 
 
 @cam_fn("D3")
 def _d3(t):
-    u = ease(seg(t, 28.8, 31.6))
-    return L((-1011.0, -0.3, 1.6), (-1020.0, -4.0, 7.0), u), L((-1000.0, 0.0, 7.0), (-996.0, 0.0, 6.0), u), 13
+    u = U("D3", t)
+    return L((-1011.0, -0.3, 1.6), (-1022.0, -5.0, 6.0), u), L((-1000.0, 0.0, 7.0), (-996.0, 0.0, 5.5), u), 13
 
 
 @cam_fn("E1")
 def _e1(t):
-    u = ease(seg(t, 31.6, S.T_BLACK))
+    u = U("E1", t)
     return L((500.0, -2.4, 2.2), (499.0, -4.6, 3.1), u), L((500.0, 0.0, 1.4), (500.0, 0.4, 1.3), u), 19
+
+
+@cam_fn("E2")
+def _e2(t):
+    u = U("E2", t)
+    return L((499.0, -4.6, 3.1), (499.4, -5.4, 3.0), u), L((500.0, 0.4, 1.3), (500.0, 0.4, 1.3), u), 19
+
+
+@cam_fn("BLACK")
+def _blk(t):
+    return (499.0, -5.4, 3.0), (500.0, 0.4, 1.3), 19
+
+
+CU_SIDE = {"rex": -0.5, "theo": 0.55, "jax": 0.1}
+CU_LAB_X = {"theo": -1.6, "rex": 1.1, "jax": -1.2}
+
+
+def make_cu(name):
+    who = S.SPEAKER[name[3:]]
+    mode = S.MODE[name]
+
+    def f(t):
+        u = U(name, t, False)
+        (x, y), _, _, ex = S.state(who, t)
+        fz = ex["z"]
+        if mode == "sea":
+            d = S.lerp(2.7, 2.3, u)
+            return (x + CU_SIDE[who] * d * 1.4, y - d, fz + 1.08), (x, y, fz + 0.95), 26
+        if mode == "lab":
+            return (x + CU_LAB_X[who] * (1.0 - 0.06 * u), -0.8, 1.55), (x, y, 0.93), S.lerp(31, 36, u)
+        d = S.lerp(2.3, 1.9, u)
+        return (x + d, y + CU_SIDE[who] * 0.9, fz + 1.08), (x, y, fz + 0.95), 26
+    return f
+
+
+for _n in [n for _, n, _ in S.SHOTS if n.startswith("CU_")]:
+    CAM_FN[_n] = make_cu(_n)
 
 
 def cameras():
     for name, f in CAM_FN.items():
-        t0, t1 = S.shot_span(name)
+        if name not in S.MODE:
+            continue
+        t0, t1 = S.shot_span(name) if name != "BLACK" else (S.T_BLACK, S.T_BLACK + 6.0)
         cam, tgt = make_cam(name, f(t0)[2])
         for fr in range(s2f(t0), s2f(t1) + 1):
             p, tg, lens = f(fr / FPS)
             key_loc(cam, fr, p)
             key_loc(tgt, fr, tg)
+            cam.data.lens = lens
+            cam.data.keyframe_insert("lens", frame=fr)
         CAMS[name] = cam
 
 

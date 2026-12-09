@@ -61,6 +61,25 @@ def build(seed=16):
 
     # ---------------------------------------------------------------- materials
     M["sand"] = K.noisy("sand", hexc("#6f6a52"), hexc("#958a66"), 7.0, 0.95, 0.5, 0.3, 0.7)
+    _nt = M["sand"].node_tree
+    _vo = _nt.nodes.new("ShaderNodeTexVoronoi")
+    _vo.voronoi_dimensions = "4D"
+    _vo.feature = "DISTANCE_TO_EDGE"
+    _vo.inputs["Scale"].default_value = 1.1
+    _tcs = _nt.nodes.new("ShaderNodeTexCoord")
+    _nt.links.new(_tcs.outputs["Object"], _vo.inputs["Vector"])
+    D["caus_w"] = _vo.inputs["W"]
+    _pw = _nt.nodes.new("ShaderNodeMath"); _pw.operation = "POWER"; _pw.inputs[1].default_value = 3.0
+    _inv = _nt.nodes.new("ShaderNodeMath"); _inv.operation = "SUBTRACT"; _inv.inputs[0].default_value = 1.0; _inv.use_clamp = True
+    _nt.links.new(_vo.outputs["Distance"], _inv.inputs[1])
+    _nt.links.new(_inv.outputs[0], _pw.inputs[0])
+    _bs = _nt.nodes["Principled BSDF"]
+    _mu = _nt.nodes.new("ShaderNodeMath"); _mu.operation = "MULTIPLY"; _mu.inputs[1].default_value = 0.55
+    _nt.links.new(_pw.outputs[0], _mu.inputs[0])
+    _bs.inputs["Emission Color"].default_value = (0.55, 0.95, 1.0, 1)
+    _nt.links.new(_mu.outputs[0], _bs.inputs["Emission Strength"])
+    M["fish"] = K.mat("fish", hexc("#c9d6dc"), 0.3, 0.5)[0]
+    M["fish2"] = K.mat("fish2", hexc("#d98d3c"), 0.35, 0.2)[0]
     M["wood"] = K.noisy("wood", hexc("#2f2218"), hexc("#5a4330"), 10.0, 0.85, 0.5, stretch=(1, 7, 1))
     M["woodl"] = K.noisy("woodl", hexc("#6b5236"), hexc("#9a7b52"), 6.0, 0.7, 0.3, stretch=(1, 6, 1))
     M["clay"] = K.noisy("clay", hexc("#9c5a33"), hexc("#c98655"), 8.0, 0.8, 0.4)
@@ -239,6 +258,14 @@ def build(seed=16):
     D["lumpgear"].location = (lx - 0.05, ly - 0.30, hsea(lx, ly) + 0.34)
     D["lumpgear"].rotation_euler = (math.radians(20), 0, math.radians(8))
     tag("sea", [D["lump"], D["lumpgear"]])
+    # fish schools (animated)
+    D["fish"] = []
+    for i in range(26):
+        mt = M["fish"] if i < 18 else M["fish2"]
+        fb = K.prim("ico_sphere", f"fish{i}", (0, 0, -99), mt, scale=(0.3, 0.07, 0.1), subdivisions=2, smooth=True)
+        ft = K.prim("cone", f"ftail{i}", (0, 0, -99), mt, scale=(0.08, 0.02, 0.1), vertices=4, radius1=1.0, radius2=0.1, depth=1.2, smooth=False)
+        D["fish"].append((fb, ft, rnd.uniform(0, 6.28), rnd.uniform(2.5, 6.5), rnd.uniform(-5, 6), rnd.uniform(-6, 2), rnd.uniform(1.4, 4.2), rnd.uniform(0.25, 0.5) * (1 if i % 2 else -1)))
+        tag("sea", [fb, ft])
     # light shafts
     for i in range(7):
         sx, sy = rnd.uniform(-9, 9), rnd.uniform(-7, 9)
@@ -362,7 +389,10 @@ def build(seed=16):
         cb.box(gx - 0.8, gx + 0.8, gy - 0.8, gy + 0.8, gz, gz + 0.3, M["marble"])
         for s_ in range(8):                                                                    # column drum (octagon-ish: two crossed boxes)
             pass
-        cb.box(gx - 0.5, gx + 0.5, gy - 0.5, gy + 0.5, gz + 0.3, gz + ch, M["marble"])
+        tag("coast", K.prim("cylinder", f"col{i}", (gx, gy, gz + 0.3 + (ch - 0.3) / 2), M["marble"], scale=(0.55, 0.55, (ch - 0.3) / 2), vertices=16, radius=1.0, depth=2.0, smooth=True))
+        for fl_ in range(8):
+            fa = fl_ * math.pi / 4
+            cb.box(gx + 0.5 * math.cos(fa) - 0.03, gx + 0.5 * math.cos(fa) + 0.03, gy + 0.5 * math.sin(fa) - 0.03, gy + 0.5 * math.sin(fa) + 0.03, gz + 0.3, gz + ch, M["marble"])
         cb.box(gx - 0.7, gx + 0.7, gy - 0.7, gy + 0.7, gz + ch, gz + ch + 0.25, M["marble"])
     cb.box(COAST[0] + 9.2, COAST[0] + 17.0, COAST[1] + 5.4, COAST[1] + 6.6, hcoast(COAST[0] + 13, COAST[1] + 6) + 6.3, hcoast(COAST[0] + 13, COAST[1] + 6) + 6.9, M["marble"])
     for i in range(26):                                                                         # low wall + rubble
@@ -518,6 +548,17 @@ def update(D, st):
         _set("b" + o.name, o, "location", (bx + 0.25 * math.sin(t * 1.3 + ph), by + 0.2 * math.cos(t * 1.1 + ph), hsea(bx, by) + z), 1e-3)
     for o, bx, by, bz, ph in D["dust"]:
         _set("d" + o.name, o, "location", (bx + 0.6 * math.sin(t * 0.3 + ph) + t * 0.05 % 2, by + 0.4 * math.cos(t * 0.25 + ph), bz + 0.2 * math.sin(t * 0.5 + ph)), 1e-3)
+    _set("caus", D["caus_w"], "default_value", t * 0.35, 1e-3)
+    for fb, ft, ph, rad, cx_, cy_, cz_, sp_ in D["fish"]:
+        a = t * sp_ + ph
+        px, py, pz = cx_ + rad * math.cos(a), cy_ + rad * 0.7 * math.sin(a), cz_ + 0.3 * math.sin(a * 2.3 + ph)
+        yaw = a + (math.pi / 2 if sp_ > 0 else -math.pi / 2)
+        _set("fbl" + fb.name, fb, "location", (px, py, pz), 1e-3)
+        _set("fbr" + fb.name, fb, "rotation_euler", (0, 0, yaw), 1e-3)
+        sw = 0.35 * math.sin(t * 9 + ph)
+        tx_, ty_ = px - math.cos(yaw) * 0.38, py - math.sin(yaw) * 0.38
+        _set("ftl" + ft.name, ft, "location", (tx_, ty_, pz), 1e-3)
+        _set("ftr" + ft.name, ft, "rotation_euler", (0, math.pi / 2, yaw + sw), 1e-3)
     # eclipse: sun, moon, corona
     ec = st["eclipse"]
     sp = Vector((COAST[0] + SUN_DIR_COAST[0] * SUN_R, COAST[1] + SUN_DIR_COAST[1] * SUN_R, SUN_DIR_COAST[2] * SUN_R))
