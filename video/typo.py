@@ -568,7 +568,7 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
         _off = _pre - mod.CLIP[0]
         bgfx_w = [(a + _off, b + _off, k, o) for a, b, k, o in mod.BGFX]
     nframes = int(math.ceil(end * FPS))
-    mr = int(min(2800, max(1100, 7.5e6 * 8 / max(end, 1) / 1000 - 130)) * {30: 1.0, 60: 1.5}.get(FPS, 2.0))  # aim for <= ~7.5 MB per video (user: 5-8 MB)
+    mr = int(min(2800, max(1100, 7.5e6 * 8 / max(end, 1) / 1000 - 130)) * {30: 1.0, 60: 1.5}.get(FPS, 2.0)); mr = int(min(mr, max(1100, 7.8e6 * 8 / max(end, 1) / 1000 - 130)))  # never above ~7.8 MB (user: 5-8 MB)  # aim for <= ~7.5 MB per video (user: 5-8 MB)
     proc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
                              "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "23", "-maxrate", f"{mr}k", "-bufsize", f"{2*mr}k",
                              "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE)
