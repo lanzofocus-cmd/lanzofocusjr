@@ -346,6 +346,7 @@ class Renderer:
             px0 = (W - (pb[2] - pb[0])) / 2 - pb[0] - 4
             k = ease_out((t - te) / SLIDE)
             x0 = px0 * (1 - k) + x0 * k
+            x0 = min(x0, W - 70 - (bb[2] - bb[0]) - bb[0])   # never touch the right edge mid-slide
         a, wpad = wave_word(txt, f, ("anton", px), t, x0, WAVE_A * 1.3)
         a, dy, pad = self.entrance(a, t, sc["t"], BIG_GLIDE, BIG_DY)
         cy = (bb[1] + bb[3]) / 2 + 4
@@ -354,19 +355,45 @@ class Renderer:
         col = self.glint_col(a, fg, sc["t"], t)
         self.paste(frame, a, x0 - pad, y, col, opac)
 
-    def phrase_layout(self, words):
+    MAXW = 1560
+
+    def split_point(self, full):
+        """Line break for the FULL phrase (so words never jump lines while they appear): None = one line."""
+        widths = [self.pf.getlength(w) for w in full]
+        total = sum(widths) + self.space * (len(full) - 1)
+        if total <= self.MAXW or len(full) < 2:
+            return None
+        best, bk = None, None
+        for k in range(1, len(full)):
+            l1 = sum(widths[:k]) + self.space * (k - 1)
+            l2 = sum(widths[k:]) + self.space * (len(full) - k - 1)
+            sc_ = max(l1, l2) + (0 if l1 >= l2 else 60)   # balanced, prefer the longer line on top
+            if best is None or sc_ < best:
+                best, bk = sc_, k
+        return bk
+
+    def phrase_layout(self, words, split=None):
+        """x, y (top) of each word; 1 or 2 centred lines; the block is centred vertically."""
         widths = [self.pf.getlength(w) for w in words]
-        total = sum(widths) + self.space * (len(words) - 1)
-        xs, x = [], (W - total) / 2
-        for w in widths:
-            xs.append(x); x += w + self.space
-        return xs, widths
+        lines = [list(range(len(words)))] if split is None or len(words) <= split else \
+            [list(range(split)), list(range(split, len(words)))]
+        asc, desc = self.pf.getmetrics()
+        lh = int(PHRASE_PX * 1.12)
+        top = H / 2 - 20 - (asc + desc) / 2 - 10 - (len(lines) - 1) * lh / 2
+        xs, ys = [0.0] * len(words), [0.0] * len(words)
+        for li, ln in enumerate(lines):
+            tot = sum(widths[i] for i in ln) + self.space * (len(ln) - 1)
+            x = (W - tot) / 2
+            for i in ln:
+                xs[i] = x; ys[i] = top + li * lh; x += widths[i] + self.space
+        return xs, ys, widths
 
     def draw_phrase(self, frame, idx, sc, fg, t, op):
         words = sc["words"]
+        split = self.split_point([longest(w) for _, w in words])
         shown = [(wt, w) for wt, w in words if t >= wt - 1e-6]
         texts = [current_text(w, t) for _, w in shown]
-        xs, widths = self.phrase_layout(texts)
+        xs, ys, widths = self.phrase_layout(texts, split)
         # smooth re-centring after the latest change (a word added or a held word gaining a letter)
         evs = [wt for wt, _ in shown[1:]] + [c for _, w in shown for c in changes(w)[1:]]
         evs = [e for e in evs if e <= t + 1e-6]
@@ -375,28 +402,30 @@ class Renderer:
             if t - te < SLIDE:
                 prev = [(wt, w) for wt, w in words if te - 1e-4 >= wt - 1e-6]
                 ptexts = [current_text(w, te - 1e-4) for _, w in prev]
-                pxs, _ = self.phrase_layout(ptexts)
+                pxs, pys, _ = self.phrase_layout(ptexts, split)
                 k = ease_out((t - te) / SLIDE)
                 for i in range(len(xs)):
                     if i < len(pxs):
                         xs[i] = pxs[i] * (1 - k) + xs[i] * k
-                    else:   # newly added word rides on its left neighbour
+                        ys[i] = pys[i] * (1 - k) + ys[i] * k
+                    elif split is None or i != split:   # new word rides on its left neighbour
                         xs[i] = xs[i - 1] + widths[i - 1] + self.space
-        asc, desc = self.pf.getmetrics()
-        base_y = H / 2 - 20 - (asc + desc) / 2 - 10
+                        ys[i] = ys[i - 1]
+                    # (first word of line 2 starts at its final place)
         for i, ((wt, w), txt) in enumerate(zip(shown, texts)):
             a, wpad = wave_word(txt, self.pf, "fr", t, xs[i], WAVE_A)
             a, dy, pad = self.entrance(a, t, wt, GLIDE, GLIDE_DY, blur0=4.5)
             opac = op * min(1.0, OP0 + (1 - OP0) * (t - wt) / 0.05)
             col = self.glint_col(a, fg, wt, t, dur=0.45)
-            self.paste(frame, a, xs[i] - 4 - pad, base_y - wpad + dy - 4, col, opac)
-        for t_on, si in self.s.HANDLES:   # handle: fixed, left of the lyric block, tight under it
+            self.paste(frame, a, xs[i] - 4 - pad, ys[i] - wpad + dy - 4, col, opac)
+        for t_on, si in self.s.HANDLES:   # handle: fixed, left of the lyric block, tight under its last line
             if si == idx and t >= t_on:
                 full = [current_text(w, t) for _, w in words]
-                fxs, _ = self.phrase_layout(full)
+                fxs, fys, _ = self.phrase_layout(full, split)
+                asc, desc = self.pf.getmetrics()
                 ha, _ = glyph(self.c["handle"], self.hf, "hf")
-                hy = base_y + asc + desc - 8
-                self.paste(frame, ha, fxs[0] - 4, hy, fg, op * min(1, (t - t_on) / 0.08))
+                self.paste(frame, ha, min(fxs) - 4, max(fys) + asc + desc - 8, fg,
+                           op * min(1, (t - t_on) / 0.08))
 
     def draw_end(self, frame, fg, t):
         t0 = self.end_t
@@ -441,10 +470,11 @@ def main():
         sheet.save(out, quality=88)
         return
     nfr = int(round(spec.END * FPS))
+    vk = int(min(3000, max(1300, 6.2 * 8 * 1000 / spec.END - 170)))   # aim ~6 MB whatever the length
     cmd = ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
            "-r", str(FPS), "-i", "-", "-ss", str(getattr(spec, "AUDIO_OFFSET", 0.0)), "-i", spec.AUDIO,
            "-t", f"{spec.END:.3f}", "-map", "0:v", "-map", "1:a",
-           "-c:v", "libx264", "-preset", "slow", "-crf", "21", "-maxrate", "1700k", "-bufsize", "3400k",
+           "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-maxrate", f"{vk}k", "-bufsize", f"{2 * vk}k",
            "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k",
            "-af", f"afade=t=out:st={spec.END - 0.25:.3f}:d=0.25", "-movflags", "+faststart", out]
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
