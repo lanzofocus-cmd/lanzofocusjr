@@ -43,6 +43,10 @@ def seg(t, a, b):
 
 def points(t):
     out = {"name": (-15.0, 0.0, 2.1)}
+    for i in range(16):                                   # outline of the missing boat over the empty chocks
+        a = 2 * math.pi * i / 16
+        c, s = math.cos(a), math.sin(a)
+        out[f"ghost{i}"] = (0.6 + 1.8 * c, 1.0 * (abs(s) ** 0.8) * (1 if s >= 0 else -1) * (1 - 0.25 * max(0, c)), 2.45)
     for who in S.WHO:
         (x, y), _, _, ex = S.state(who, t)
         out["foot_" + who] = (x, y, ex["z"])
@@ -247,14 +251,14 @@ def _c2(t):
 
 @cam_fn("D1")
 def _d1(t):
-    u = ease(seg(t, 22.0, 24.1))
+    u = ease(seg(t, 22.0, S.T_DROP))
     return L((-12.0, -8.2, 0.7), (4.0, -8.2, 0.9), u), L((-8.0, -3.7, 1.7), (7.0, -3.7, 2.0), u), 20
 
 
 @cam_fn("D2")
 def _d2(t):
     u = ease(seg(t, S.T_DROP, 26.6))
-    return L((7.2, 0.0, 3.2), (4.2, 0.1, 3.0), u), L((0.4, 0.0, 2.3), (-0.6, -0.1, 2.5), u), 18
+    return L((5.0, 0.0, 3.0), (4.0, 0.0, 2.95), u), L((-0.3, 0.0, 2.3), (-0.5, 0.0, 2.4), u), 18
 
 
 @cam_fn("D3")

@@ -177,6 +177,27 @@ def tag(c, txt, x, y, k, size=44, fill=(1, 1, 1), box=None):
     c.restore()
 
 
+def ghost_boat(c, t, meta):
+    """D2: dashed outline of the missing boat over the empty chocks."""
+    k = seg(t, S.T_DROP + 0.25, S.T_DROP + 0.9)
+    ps = [scr(meta, f"ghost{i}") for i in range(16)]
+    if k <= 0 or not all(ps):
+        return
+    c.save()
+    c.move_to(*ps[0])
+    for p in ps[1:]:
+        c.line_to(*p)
+    c.close_path()
+    c.set_dash([34, 20])
+    c.set_source_rgba(*INK, 0.85 * k)
+    c.set_line_width(17)
+    c.stroke_preserve()
+    c.set_source_rgba(1.0, 0.82, 0.23, k)
+    c.set_line_width(9)
+    c.stroke()
+    c.restore()
+
+
 def ship_tag(c, t):
     k = seg(t, 7.2, 7.5) * (1 - seg(t, 9.6, 9.95))
     if k <= 0:
@@ -194,6 +215,8 @@ def overlays(c, t, meta):
         motes(c, t, 26, (1.0, 0.85, 0.6), 0.25)
     elif sh not in ("E1",):
         motes(c, t, 16, (0.85, 0.92, 1.0), 0.18)
+    if sh == "D2":
+        ghost_boat(c, t, meta)
     ship_tag(c, t)
 
 

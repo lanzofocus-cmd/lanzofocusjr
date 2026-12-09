@@ -28,8 +28,8 @@ DECK_Z = 2.0
 
 START = {"h": 0.15, "n1": 5.60, "n2": 12.80, "n3": 17.40, "n4": 22.20, "n5": 28.40}
 SPEAKER = {}
-T_SILENCE = 23.4
-T_DROP = 24.1
+T_SILENCE = 23.6
+T_DROP = 24.2
 T_BLACK = 32.6
 T_LOGO = 32.9
 END = 35.2
@@ -206,7 +206,7 @@ def state(who, t):
 
     # ---------------------------------------------------------------- D2 / D3 / E1: on deck, the empty chocks, the open sea
     if sh == "D2":
-        pos = {"rex": (-2.3, -0.9), "theo": (-3.0, 0.8), "jax": (-3.7, -0.3)}[who]
+        pos = {"rex": (-1.2, -0.9), "theo": (-1.5, 0.8), "jax": (-1.0, -0.05)}[who]
         u = t - T_DROP
         if who == "rex":
             p.update(expr="shock" if u > 0.3 else "deadpan", look=0, looky=lerp(-2, 8, seg(u, 0.3, 1.0)), la=20, ra=20)
