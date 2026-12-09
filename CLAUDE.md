@@ -290,3 +290,8 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
 - **Fewer stretched letters (user: "some extra letters are too much, it messes up the timings"):** every held word still stretches (user also: "some have no extra letters"), punch words from a 0.4 s gap, others from 0.55 s;
   caps: single-syllable words max 4 vowel letters (FLOOOOR), multi-syllable +2 per vowel group.
 - **Same exact lyric repeated = ONE colour change (user):** background flips per word (min 0.42 s) except that a lyric line identical to the previous one flips once, at its start (typo.py `_lines`/`flip_t`).
+- **Handle count (user: "only 1-3 watermarks on long lyrics, never 0 or more than 3"):** typo.py picks up to 3 long lyric cards that stay on screen >= 0.45 s after their last word, spread across the video; if none qualifies it takes the one phrase card that stays longest (never 0).
+- **Lyrics don't linger forever:** after a gap > 3.2 s with no next lyric the card leaves 2.5 s after its last word.
+- **QA before every send (user: "recheck everything like 10 times"):** `/tmp/claude-0/qa.py [--fix] proj...` compares every pin with forced alignment (fa.json), Whisper (wh.json) and the vocal onsets and flags words none of them support;
+  align.py crops to [first pin - 0.6 s, last pin + 2.5 s] (a transcript shorter than the audio squeezes words into earlier singing - E211/E166/E182 failed that way); regenerate wh.json after stitching/trimming a song.
+  Then check the rendered file: audio offset, cards.json vs pins, sample frames around pins, handle count 1-3, no TikTok sound at the end.

@@ -500,7 +500,15 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
                 _sz, _ln, _wd, _lh, _sp = fit(_ws, pfont, _hb, _hm, H * 0.6, "c")
                 if len(_ln) >= 2 or (_wd and max(_wd) > 0.42 * W):
                     _longs.append(_i)
-        handle_cards = set(_longs[::2])   # long lyrics only, every other one
+        # 1-3 handles per video (user: never 0, never more than 3), on long lyrics that stay on screen long enough after their last word
+        def _room(i):
+            nxt = starts[i + 1] if i + 1 < len(cards) else end
+            return nxt - (max(cards[i][2]) + 0.12)
+        _cand = [i for i in _longs if _room(i) >= 0.45]
+        if not _cand:      # no long lyric with room: take the phrase card that stays longest after its last word
+            _cand = sorted([i for i, c in enumerate(cards) if c[0] in "pb"], key=lambda i: -_room(i))[:1]
+        _n = min(3, len(_cand))
+        handle_cards = set(_cand[int((k + 0.5) * len(_cand) / _n)] for k in range(_n)) if _n else set()
     import bisect
     all_wt = sorted(t for c in cards if c[0] in "pxb" for t in c[2])
     # background flips on a word only if the last flip was at least MIN_FLIP s ago, so fast runs of words
@@ -602,6 +610,8 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
         if ci >= 0:
             kind, words, times, st = cards[ci]
             en = starts[ci + 1] if ci + 1 < len(cards) else end
+            if kind in ("p", "x", "b") and en - max(times) > 3.2:      # long instrumental gap: the lyric leaves 2.5 s after its last word
+                en = max(times) + 2.5
             local = T - st
             ed = min(exit_d, 0.2 * (en - st)) if smooth else exit_d  # very short cards: keep the exit tiny
             out_p = clamp((T - (en - ed)) / max(ed, 1e-3))  # exit
