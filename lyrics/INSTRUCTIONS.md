@@ -56,6 +56,9 @@ Renderer: `python3 render_lyric.py projects/<song>/spec.py sonance|wavory output
 - Odd-numbered edits: star intro (sparkle that grows and spins). Even: skull intro (reference skull, with the bite).
   References and frame-by-frame notes: ../video/assets/lyric_intros/.
 - Starts at 0:00, ends 0.2 s before the first sung word, about 1.5 s long. Skull can also be used mid-song on request.
+- If the singing starts early, the user still wants an intro when it fits: make it FAST (e.g. star in 0.57 s,
+  WYW edit) so it ends 0.2 s before the first word and no lyric is delayed. The star fills the screen with the first
+  lyric's background (same shading) a couple of frames before the cut, so the cut is seamless.
 
 ## 6. Watermark and handle
 - Bottom-centre logo, tinted to the text colour. No TikTok logo, no extra star, no @handle in the logo spot.
@@ -72,6 +75,12 @@ Renderer: `python3 render_lyric.py projects/<song>/spec.py sonance|wavory output
 - Method: demucs vocals -> Whisper words + wav2vec2 CTC forced alignment of the lyrics on the isolated vocals +
   vocal onsets -> verify every doubtful word on the vocal spectrogram. Held words: aligner reports the end,
   Whisper/onsets the start; decide on the spectrogram.
+- Place every word at the START of its sound (backtracked vocal onset = beginning of the consonant/energy rise),
+  NOT at the loudness peak: peaks are 0.03-0.08 s late, which reads as delayed lyrics. Never move a word later than
+  its sound start. Audit script compares each word with the aligner and onsets and flags late ones.
+- A word must be readable on its first frame: it starts at 75% opacity with only light blur, glides ~0.15 s
+  (quartic ease), sharp when settled. Sub-pixel placement everywhere (no 1-px stepping); phrases and big words
+  glide smoothly to their new centre when a word or letter is added.
 - Repeated sections repeat at a fixed offset: measure it from strong onsets and lock later rounds to round 1.
 - `[m:ss.xx]` format for timestamp rows. Re-check rendered frames at every changed word, the audio offset and the end.
 

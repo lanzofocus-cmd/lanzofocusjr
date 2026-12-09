@@ -8,7 +8,7 @@ AUDIO = os.path.join(HERE, "audio.wav")
 END = 30.70          # audio already fades out (low-passed tail), no TikTok outro sound in it
 END_CARD = 28.35     # last sung word "at" 28.08-28.30
 END_TITLE = ""       # song name unknown: left off until confirmed
-INTRO = None         # first sung word "says" at 0.85 s (< 1.2 s) -> no intro
+INTRO = dict(kind="star", end=0.566)   # fast star intro (user asked): ends 0.2 s before "says" (0.766)
 
 BEATS = [0.09, 0.6, 1.11, 1.65, 2.14, 2.67, 3.16, 3.69, 4.2, 4.72, 5.24, 5.75, 6.26, 6.83, 7.34, 7.77,
          8.31, 8.82, 9.34, 9.85, 10.36, 10.94, 11.44, 11.92, 12.41, 12.94, 13.43, 13.93, 14.47, 14.95,
@@ -89,3 +89,33 @@ HANDLES = [
     (9.95 + 0.0, _find(8.82)),     # my sweet thing (round 2)
     (15.64, _find(6.22 + 8.19)),   # place to my heart (round 3), after "heaart" completes
 ]
+
+
+# --- timing pass 2: snap every word to the START of its sound (backtracked vocal onset, the beginning of the
+# consonant/energy rise) instead of the loudness peak; never moved later. Verified on the spectrogram for the
+# moves > 0.05 s. Held-word steps shift with their word.
+SNAP = {0.85: 0.766, 3.69: 3.646, 4.04: 4.011, 4.72: 4.65, 5.75: 5.712, 6.22: 6.165, 6.52: 6.496, 6.77: 6.705,
+        7.02: 6.966, 7.78: 7.738, 8.13: 8.075, 8.3: 8.249, 8.82: 8.771, 9.17: 9.102, 9.85: 9.816, 10.32: 10.269,
+        10.62: 10.588, 10.87: 10.844, 11.12: 11.093, 11.59: 11.505, 11.88: 11.86, 12.22: 12.173, 12.46: 12.405,
+        12.91: 12.875, 13.94: 13.909, 14.41: 14.385, 14.71: 14.663, 14.96: 14.907, 15.21: 15.174, 15.97: 15.952,
+        16.32: 16.266, 16.49: 16.44, 17.03: 16.997, 18.06: 18.019, 18.53: 18.483, 18.83: 18.773, 19.08: 19.04,
+        19.33: 19.273, 20.09: 20.027, 20.31: 20.283, 20.45: 20.387, 20.58: 20.509, 20.86: 20.846, 21.17: 21.107,
+        21.37: 21.328, 22.62: 22.593, 23.1: 23.017, 23.7: 23.679, 24.68: 24.631, 24.96: 24.938, 25.25: 25.188,
+        25.47: 25.432, 26.74: 26.697, 27.21: 27.196, 27.61: 27.568, 27.81: 27.765}
+
+
+def _shift(w, d):
+    return w if isinstance(w, str) else [(tt + d, v) for tt, v in w]
+
+
+for _sc in SCREENS:
+    if _sc["kind"] == "big":
+        _n = SNAP.get(round(_sc["t"], 2))
+        if _n is not None:
+            _d = _n - _sc["t"]; _sc["t"] = _n; _sc["word"] = _shift(_sc["word"], _d)
+    else:
+        _new = []
+        for _t, _w in _sc["words"]:
+            _n = SNAP.get(round(_t, 2))
+            _new.append((_n, _shift(_w, _n - _t)) if _n is not None else (_t, _w))
+        _sc["words"] = _new

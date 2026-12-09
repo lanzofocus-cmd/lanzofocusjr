@@ -27,14 +27,16 @@ GOLD = np.array([0xE9, 0xC4, 0x6A], float)
 
 PHRASE_PX = 86
 HANDLE_PX = 43
-GLIDE = 0.16          # seconds a word takes to glide into place
-GLIDE_DY = 70         # px it rises
-BIG_GLIDE = 0.18
-BIG_DY = 140
+GLIDE = 0.15          # seconds a word takes to glide into place
+GLIDE_DY = 46         # px it rises
+BIG_GLIDE = 0.17
+BIG_DY = 90
+OP0 = 0.75            # opacity on the first frame (word readable the moment it is sung)
+SLIDE = 0.16          # s for smooth re-centring when a word/letter is added
 WAVE_A = 6.0          # px, per-letter baseline wave
 WAVE_T = 2.4          # s per cycle
 WAVE_K = 0.011        # phase per px (wave travels through the letters)
-BLUR0 = 13.0          # px gaussian blur at the start of a word's glide (fades to 0 = sharp)
+BLUR0 = 8.0           # px gaussian blur at the start of a word's glide (fades to 0 = sharp)
 
 
 def load_spec(path):
@@ -78,7 +80,7 @@ def wave_word(text, font, key, t, x_glob, amp):
     pad = int(math.ceil(amp)) + 2
     asc, desc = font.getmetrics()
     w = int(math.ceil(font.getlength(text))) + 8
-    out = np.zeros((asc + desc + 8 + 2 * pad, w), np.float32)
+    out = np.zeros((asc + desc + 9 + 2 * pad, w), np.float32)
     for i, ch in enumerate(text):
         if ch == " ":
             continue
@@ -92,9 +94,13 @@ def wave_word(text, font, key, t, x_glob, amp):
         x = int(round(font.getlength(text[:i])))
         cx = x_glob + x + font.getlength(ch) / 2
         dy = amp * math.sin(2 * math.pi * t / WAVE_T - WAVE_K * cx)
-        y = int(round(pad + dy))
-        gw = min(g.shape[1], w - x)
-        out[y:y + g.shape[0], x:x + gw] = np.maximum(out[y:y + g.shape[0], x:x + gw], g[:, :gw])
+        yf = pad + dy
+        y = int(math.floor(yf)); f = yf - y
+        gs = np.pad(g, ((0, 1), (0, 0)))
+        gs = gs * (1 - f) + np.roll(gs, 1, 0) * f          # sub-pixel letter height
+        gw = min(gs.shape[1], w - x)
+        hh = min(gs.shape[0], out.shape[0] - y)
+        out[y:y + hh, x:x + gw] = np.maximum(out[y:y + hh, x:x + gw], gs[:hh, :gw])
     return out, pad
 
 
@@ -133,10 +139,38 @@ def current_text(spec_word, t):
     return txt
 
 
+def changes(spec_word):
+    return [] if isinstance(spec_word, str) else [tt for tt, _ in spec_word]
+
+
+def last_change(spec_word, t):
+    c = [tt for tt in changes(spec_word) if tt <= t + 1e-6]
+    return max(c) if c else None
+
+
 def longest(spec_word):
     if isinstance(spec_word, str):
         return spec_word
     return max((v for _, v in spec_word), key=len)
+
+
+def star_mask(R, ang_deg, cx, cy, ss=2):
+    """Anti-aliased 4-point sparkle with concave sides (reference star intro), radius R px."""
+    im = Image.new("L", (W * ss, H * ss), 0)
+    pts = []
+    a0 = math.radians(ang_deg - 90)
+    for i in range(4):
+        t1 = a0 + i * math.pi / 2
+        t2 = t1 + math.pi / 2
+        p0 = (cx + R * math.cos(t1), cy + R * math.sin(t1))
+        p2 = (cx + R * math.cos(t2), cy + R * math.sin(t2))
+        c = (cx + 0.40 * R * math.cos(t1 + math.pi / 4), cy + 0.40 * R * math.sin(t1 + math.pi / 4))
+        for k in range(24):
+            u = k / 24
+            pts.append(((1 - u) ** 2 * p0[0] + 2 * (1 - u) * u * c[0] + u * u * p2[0],
+                        (1 - u) ** 2 * p0[1] + 2 * (1 - u) * u * c[1] + u * u * p2[1]))
+    ImageDraw.Draw(im).polygon([(x * ss, y * ss) for x, y in pts], fill=255)
+    return np.asarray(im.resize((W, H), Image.BILINEAR), np.float32) / 255.0
 
 
 class Renderer:
@@ -204,8 +238,15 @@ class Renderer:
 
     # ---------- drawing helpers ----------
     def paste(self, frame, alpha, x, y, col, opacity=1.0):
+        fx, fy = x - math.floor(x), y - math.floor(y)
+        if fx > 0.02 or fy > 0.02:   # sub-pixel placement: bilinear split, no 1-px stepping
+            a2 = np.pad(alpha, ((0, 1), (0, 1)))
+            a2 = a2 * (1 - fx) + np.roll(a2, 1, 1) * fx
+            alpha = a2 * (1 - fy) + np.roll(a2, 1, 0) * fy
+            if col.ndim == 3:
+                col = np.pad(col, ((0, 1), (0, 1), (0, 0)), mode="edge")
         h, w = alpha.shape
-        x, y = int(round(x)), int(round(y))
+        x, y = int(math.floor(x)), int(math.floor(y))
         x0, y0 = max(x, 0), max(y, 0)
         x1, y1 = min(x + w, W), min(y + h, H)
         if x1 <= x0 or y1 <= y0:
@@ -247,6 +288,9 @@ class Renderer:
         frame = frame * lum
         txt_op = self.flick[n]
 
+        intro = getattr(s, "INTRO", None)
+        if intro and intro.get("kind") == "star" and t < intro["end"]:
+            return self.draw_star_intro(t, intro["end"])
         if t >= self.end_t:
             self.draw_end(frame, fg, t)
         elif idx is not None and idx >= 0:
@@ -261,17 +305,33 @@ class Renderer:
             self.paste(frame, lg, (W - lg.shape[1]) / 2, H - lg.shape[0] - 44, fg, 0.92)
         return np.clip(frame, 0, 255).astype(np.uint8)
 
-    def entrance(self, a, t, t0, glide, dy0):
+    def entrance(self, a, t, t0, glide, dy0, blur0=BLUR0):
         """Glide-up offset plus smooth motion blur (gaussian + vertical streak) that ends sharp."""
         x = (t - t0) / glide
-        p = ease_out(x)
+        p = 1 - (1 - min(max(x, 0), 1)) ** 4
         dy = (1 - p) * dy0
         if x >= 1:
             return a, dy, 0
-        vel = dy0 * 3 * (1 - min(x, 1)) ** 2 / glide / FPS      # px per frame
-        a = vblur(a, vel * 1.4)
-        a, pad = gblur(a, BLUR0 * (1 - min(x, 1)) ** 1.6)
+        vel = dy0 * 4 * (1 - min(x, 1)) ** 3 / glide / FPS      # px per frame
+        a = vblur(a, vel * 1.2)
+        a, pad = gblur(a, blur0 * (1 - min(x, 1)) ** 2.2)
         return a, dy - pad, pad
+
+    def draw_star_intro(self, t, T):
+        """Star intro sped up from the E211 reference: tiny sparkle at centre, grows exponentially while spinning
+        clockwise (~65 deg, easing out), fills the screen with the first lyric's background colour at T."""
+        light, dark = self.scheme(0)        # screen 0: bg (star colour), text colour (intro background)
+        u = min(max(t / T, 0.0), 1.0)
+        R = 10 * math.exp(math.log(300) * u ** 1.05)      # 10 px -> 3000 px: fully covers the frame by ~93%
+        ang = 65 * (1 - (1 - u) ** 1.4)
+        cy = H / 2 - 66 * max(0.0, (u - 0.78) / 0.22)        # slight upward drift as it fills (as in reference)
+        base = dark[None, None, :] * (1 - 0.10 * (1 - self.vig[..., None]))
+        frame = base + (255 - dark)[None, None, :] * 0.07 * self.vig[..., None]
+        m = star_mask(R, ang, W / 2, cy)[..., None]
+        lit = light[None, None, :] * (1 - 0.10 * (1 - self.vig[..., None])) \
+            + (255 - light)[None, None, :] * (0.07 if light.mean() < 128 else 0.035) * self.vig[..., None]
+        frame = frame * (1 - m) + lit * m       # same shading as the first lyric screen: seamless cut
+        return np.clip(frame, 0, 255).astype(np.uint8)
 
     def draw_big(self, frame, idx, sc, fg, t, op, pulse):
         txt = current_text(sc["word"], t)
@@ -279,11 +339,18 @@ class Renderer:
         f = anton(px)
         bb = f.getbbox(txt)
         x0 = (W - (bb[2] - bb[0])) / 2 - bb[0] - 4
+        te = last_change(sc["word"], t)          # a letter was just added: glide to the new centre
+        if te is not None and te > sc["t"] + 1e-6 and t - te < SLIDE:
+            pt = current_text(sc["word"], te - 1e-4)
+            pb = f.getbbox(pt)
+            px0 = (W - (pb[2] - pb[0])) / 2 - pb[0] - 4
+            k = ease_out((t - te) / SLIDE)
+            x0 = px0 * (1 - k) + x0 * k
         a, wpad = wave_word(txt, f, ("anton", px), t, x0, WAVE_A * 1.3)
         a, dy, pad = self.entrance(a, t, sc["t"], BIG_GLIDE, BIG_DY)
         cy = (bb[1] + bb[3]) / 2 + 4
         y = H / 2 - 20 - cy - wpad + dy
-        opac = op * min(1.0, (t - sc["t"]) / 0.07 + 0.25)
+        opac = op * min(1.0, OP0 + (1 - OP0) * (t - sc["t"]) / 0.05)
         col = self.glint_col(a, fg, sc["t"], t)
         self.paste(frame, a, x0 - pad, y, col, opac)
 
@@ -300,17 +367,27 @@ class Renderer:
         shown = [(wt, w) for wt, w in words if t >= wt - 1e-6]
         texts = [current_text(w, t) for _, w in shown]
         xs, widths = self.phrase_layout(texts)
-        if len(shown) > 1:   # smooth re-centring when a word is added
-            k = ease_out((t - shown[-1][0]) / 0.14)
-            pxs, _ = self.phrase_layout(texts[:-1])
-            xs = [pxs[i] * (1 - k) + xs[i] * k if i < len(pxs) else xs[i] for i in range(len(xs))]
-            xs[-1] = xs[-2] + widths[-2] + self.space
+        # smooth re-centring after the latest change (a word added or a held word gaining a letter)
+        evs = [wt for wt, _ in shown[1:]] + [c for _, w in shown for c in changes(w)[1:]]
+        evs = [e for e in evs if e <= t + 1e-6]
+        if evs:
+            te = max(evs)
+            if t - te < SLIDE:
+                prev = [(wt, w) for wt, w in words if te - 1e-4 >= wt - 1e-6]
+                ptexts = [current_text(w, te - 1e-4) for _, w in prev]
+                pxs, _ = self.phrase_layout(ptexts)
+                k = ease_out((t - te) / SLIDE)
+                for i in range(len(xs)):
+                    if i < len(pxs):
+                        xs[i] = pxs[i] * (1 - k) + xs[i] * k
+                    else:   # newly added word rides on its left neighbour
+                        xs[i] = xs[i - 1] + widths[i - 1] + self.space
         asc, desc = self.pf.getmetrics()
         base_y = H / 2 - 20 - (asc + desc) / 2 - 10
         for i, ((wt, w), txt) in enumerate(zip(shown, texts)):
             a, wpad = wave_word(txt, self.pf, "fr", t, xs[i], WAVE_A)
-            a, dy, pad = self.entrance(a, t, wt, GLIDE, GLIDE_DY)
-            opac = op * min(1.0, (t - wt) / 0.08 + 0.2)
+            a, dy, pad = self.entrance(a, t, wt, GLIDE, GLIDE_DY, blur0=4.5)
+            opac = op * min(1.0, OP0 + (1 - OP0) * (t - wt) / 0.05)
             col = self.glint_col(a, fg, wt, t, dur=0.45)
             self.paste(frame, a, xs[i] - 4 - pad, base_y - wpad + dy - 4, col, opac)
         for t_on, si in self.s.HANDLES:   # handle: fixed, left of the lyric block, tight under it
