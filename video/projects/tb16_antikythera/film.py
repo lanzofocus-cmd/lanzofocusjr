@@ -27,7 +27,7 @@ FOG_K = 0.004
 
 V = F.Voices(HERE, S.START, S.SPEAKER)
 NARR = {
-    "h": ("Divers discovered a machine from ancient Greece... that looked like something from the future.", ("MACHINE", "FUTURE.")),
+    "h": ("Divers discovered a machine from ancient Greece that looked like something from the future.", ("MACHINE", "FUTURE.")),
     "n1": ("In 1901, divers exploring an ancient shipwreck near a Greek island found something extraordinary.", ("1901,", "SHIPWRECK", "EXTRAORDINARY.")),
     "n2": ("Among the wreckage was a corroded object covered in strange gears.", ("CORRODED", "GEARS.")),
     "n3": ("Scientists eventually discovered that it was an ancient mechanism used to calculate astronomical cycles.", ("ANCIENT", "MECHANISM", "ASTRONOMICAL")),

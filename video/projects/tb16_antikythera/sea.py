@@ -105,6 +105,14 @@ def build(seed=16):
     im.save(dial_path)
     M["dial"] = K.image_mat("dial", dial_path, emit=0.0, rough=0.4)[0]
     M["dial"].node_tree.nodes["Principled BSDF"].inputs["Metallic"].default_value = 0.7
+    _nt = M["dial"].node_tree
+    _tex = [n_ for n_ in _nt.nodes if n_.type == "TEX_IMAGE"][0]
+    _tc = _nt.nodes.new("ShaderNodeTexCoord")
+    _mp = _nt.nodes.new("ShaderNodeMapping")
+    _mp.inputs["Scale"].default_value = (0.5, 0.5, 1.0)
+    _mp.inputs["Location"].default_value = (0.5, 0.5, 0.0)
+    _nt.links.new(_tc.outputs["Object"], _mp.inputs["Vector"])
+    _nt.links.new(_mp.outputs["Vector"], _tex.inputs["Vector"])
     # emissive things
     M["sunmat"], D["sun_e"] = K.emis("sunmat", (1.0, 0.86, 0.6), 60.0)
     M["moonmat"] = K.mat("moonmat", (0.0, 0.0, 0.0), 1.0)[0]
@@ -245,18 +253,22 @@ def build(seed=16):
         tag("sea", o)
 
     # ================================================================ the mechanism (lab + coast copies)
-    def mechanism(name, ox, oy, oz, mode):
+    def mechanism(name, ox, oy, oz, mode, rotz=0.0):
+        mine = []
         mb = MB(K, name)
         mb.box(-0.32, 0.32, 0.0, 0.05, 0.0, 0.46, M["bronzed"])                                # back plate
         mb.box(-0.34, 0.34, -0.01, 0.02, 0.0, 0.02, M["bronze"])
         mb.box(-0.34, 0.34, -0.01, 0.02, 0.44, 0.46, M["bronze"])
         mb.box(-0.34, -0.31, -0.01, 0.02, 0.0, 0.46, M["bronze"])
         mb.box(0.31, 0.34, -0.01, 0.02, 0.0, 0.46, M["bronze"])
-        tag(mode, mb.build())
+        _b = mb.build()
+        mine += _b
+        tag(mode, _b)
         # dial
         dd = K.prim("cylinder", name + "_dial", (ox + 0.14, oy - 0.045, oz + 0.29), M["dial"], rot=(math.radians(90), 0, 0), scale=(0.15, 0.15, 0.012), vertices=48, radius=1.0, depth=2.0, smooth=False)
         d2 = K.prim("cylinder", name + "_dial2", (ox + 0.17, oy - 0.045, oz + 0.10), M["dial"], rot=(math.radians(90), 0, 0), scale=(0.085, 0.085, 0.012), vertices=36, radius=1.0, depth=2.0, smooth=False)
         tag(mode, [dd, d2])
+        mine += [dd, d2]
         spec = [(-0.2, 0.33, 0.115, 30, 1), (-0.085, 0.215, 0.085, 22, -1), (-0.19, 0.115, 0.075, 18, 1), (0.015, 0.1, 0.065, 15, -1), (0.0, 0.325, 0.07, 16, -1),
                 (-0.02, 0.2, 0.05, 12, 1)]
         for i, (gx, gz, gr, gt, dirn) in enumerate(spec):
@@ -267,11 +279,23 @@ def build(seed=16):
             ho = K.obj(f"{name}_h{i}", hub[0], hub[1], [M["bronzed"]])
             ho.parent = go
             tag(mode, [go, ho])
+            mine.append(go)
             D["gears"].append((go, gt, dirn, i))
+        if rotz:
+            em_ = bpy.data.objects.new(name + "_pivot", None)
+            bpy.context.collection.objects.link(em_)
+            em_.location = (ox, oy, oz)
+            bpy.context.view_layer.update()
+            inv = em_.matrix_world.inverted()
+            for o_ in mine:
+                o_.parent = em_
+                o_.matrix_parent_inverse = inv
+            em_.rotation_euler = (0, 0, rotz)
+            tag(mode, em_)
         return mb
 
     mechanism("mechL", LAB[0], LAB[1], 1.22, "lab")
-    mechanism("mechC", COAST[0] + 2.0, COAST[1], 1.22, "coast")
+    mechanism("mechC", COAST[0] + 2.0, COAST[1], hcoast(COAST[0] + 2.0, COAST[1]) + 1.12, "coast", rotz=math.radians(-90))
 
     # ================================================================ LAB set (a stone workshop, 14 x 10 x 5.5)
     lx0, lx1, ly0, ly1 = LAB[0] - 7, LAB[0] + 7, LAB[1] - 5, LAB[1] + 5
@@ -289,7 +313,7 @@ def build(seed=16):
     for sx in (-1, 1):
         for sy in (-1, 1):
             lb.box(LAB[0] + sx * 1.0 - 0.07, LAB[0] + sx * 1.0 + 0.07, LAB[1] + sy * 0.5 - 0.07, LAB[1] + sy * 0.5 + 0.07, 0.0, 1.0, M["woodl"])
-    lb.box(LAB[0] - 0.4, LAB[0] + 0.4, LAB[1] - 0.12, LAB[1] + 0.12, 1.1, 1.14, M["stone"])      # stand
+    lb.box(LAB[0] - 0.4, LAB[0] + 0.4, LAB[1] - 0.12, LAB[1] + 0.12, 1.1, 1.22, M["stone"])      # stand
     # shelves with jars along the back wall and the left wall
     for lvl in (1.1, 2.2, 3.3):
         lb.box(lx0 + 0.4, lx1 - 0.4, ly1 - 0.7, ly1 - 0.05, lvl, lvl + 0.06, M["woodl"])
@@ -331,7 +355,7 @@ def build(seed=16):
     for sx in (-1, 1):
         for sy in (-1, 1):
             cb.box(COAST[0] + 2.0 + sx * 1.1 - 0.08, COAST[0] + 2.0 + sx * 1.1 + 0.08, COAST[1] + sy * 0.5 - 0.08, COAST[1] + sy * 0.5 + 0.08, cz, cz + 1.0, M["marble"])
-    cb.box(COAST[0] + 1.6, COAST[0] + 2.4, COAST[1] - 0.15, COAST[1] + 0.15, cz + 1.1, cz + 1.14, M["stone"])
+    cb.box(COAST[0] + 1.6, COAST[0] + 2.4, COAST[1] - 0.15, COAST[1] + 0.15, cz + 1.1, cz + 1.12, M["stone"])
     for i, (cx_, cy_, ch) in enumerate(((10, 6, 6.0), (13, 6, 6.0), (16, 6, 3.4), (10, -7, 6.0), (13, -7, 4.2), (19, -2, 5.0))):
         gx, gy = COAST[0] + cx_, COAST[1] + cy_
         gz = hcoast(gx, gy)

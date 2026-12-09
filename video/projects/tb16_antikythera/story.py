@@ -93,7 +93,7 @@ def floor_z(mode, x, y):
     return W.hsea(x, y) if mode == "sea" else (W.hcoast(x, y) if mode == "coast" else 0.0)
 
 
-LABP = {"theo": (499.45, 1.45), "rex": (500.65, 1.5), "jax": (498.5, 1.6)}
+LABP = {"theo": (499.95, 1.45), "rex": (500.85, 1.5), "jax": (499.1, 1.6)}
 COASTP = {"theo": (-1004.2, -1.6), "rex": (-1004.4, 0.2), "jax": (-1004.0, 1.9)}
 
 
@@ -137,7 +137,7 @@ def state(who, t):
         return ret(x, y)
     # ---------------------------------------------------------------- B1 / B2: at the lump
     if sh in ("B1", "B2"):
-        goal = {"theo": (4.5, -2.4), "rex": (1.6, -2.7), "jax": (2.9, -3.8)}[who]
+        goal = {"theo": (3.9, -2.3), "rex": (1.4, -2.7), "jax": (2.6, -3.7)}[who]
         a0 = {"theo": (-1.4, -4.6), "rex": (0.4, -4.2), "jax": (1.8, -4.8)}[who]
         k = ease(seg(t, 12.2, 13.4))
         x, y = lerp(a0[0], goal[0], k), lerp(a0[1], goal[1], k)
