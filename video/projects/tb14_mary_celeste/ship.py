@@ -240,9 +240,9 @@ def build(seed=7):
     dh.box(-9.2, -7.0, -0.6, 0.6, DH_TOP + 0.14, DH_TOP + 0.5, M["woodd"])                  # skylight box
     dh.box(DH_X0, DH_X1, -DH_Y, DH_Y, DECK_Z, DECK_Z + 0.02, M["deckpale"])                 # interior floor
     # partition between cabin and saloon with a doorway (y -0.6..0.6)
-    dh.box(PART_X, PART_X + t, -DH_Y, -0.6, DECK_Z, DH_TOP, M["panel"])
-    dh.box(PART_X, PART_X + t, 0.6, DH_Y, DECK_Z, DH_TOP, M["panel"])
-    dh.box(PART_X, PART_X + t, -0.6, 0.6, 3.95, DH_TOP, M["panel"])
+    dh.box(PART_X, PART_X + t, -DH_Y, -1.2, DECK_Z, DH_TOP, M["panel"])
+    dh.box(PART_X, PART_X + t, 1.2, DH_Y, DECK_Z, DH_TOP, M["panel"])
+    dh.box(PART_X, PART_X + t, -1.2, 1.2, 3.95, DH_TOP, M["panel"])
     # inner panelling lining the walls
     dh.box(DH_X0 + t, DH_X0 + t + 0.05, -DH_Y + t, DH_Y - t, DECK_Z, DH_TOP, M["panel"])
     dh.box(DH_X0 + t, DH_X1 - t, -DH_Y + t, -DH_Y + t + 0.05, DECK_Z, DH_TOP, M["panel"])
@@ -276,7 +276,7 @@ def build(seed=7):
             K.prim("cylinder", "plate", (xx, yy, tz + 0.075), M["china"], scale=(0.13, 0.13, 0.015), vertices=14)
             K.prim("cylinder", "cup", (xx + 0.16, yy * 1.4, tz + 0.1), M["china"], scale=(0.045, 0.045, 0.045), vertices=10)
     it.box(-7.9, -7.5, -0.1, 0.1, tz + 0.06, tz + 0.14, M["bread"])
-    K.prim("uv_sphere", "teapot", (-7.7, 0.0, tz + 0.16), M["china"], scale=(0.13, 0.1, 0.11), segments=12, ring_count=8)
+    K.prim("uv_sphere", "teapot", (-8.3, 0.55, tz + 0.16), M["china"], scale=(0.13, 0.1, 0.11), segments=12, ring_count=8)
     it.box(-6.62, -6.55, -1.0, -0.2, DECK_Z + 1.4, DECK_Z + 1.9, M["woodd"])            # shelf units on the partition side
     for k in range(7):
         it.box(-6.9, -6.78, 2.2 - 0.0, 2.34, DECK_Z + 0.3 + k * 0.05, DECK_Z + 0.34 + k * 0.05, M["leather"])
