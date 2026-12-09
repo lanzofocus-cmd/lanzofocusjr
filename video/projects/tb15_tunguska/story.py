@@ -35,7 +35,7 @@ AWAY = (9000.0, 9000.0)
 
 SHOTS = [(0.0, "H1"), (2.6, "H2"), (5.3, "A1"), (8.0, "A2"), (9.9, "B1"), (13.8, "C1"), (16.4, "C2"), (19.0, "D1"),
          (T_DROP, "D2"), (22.8, "D3"), (24.4, "E1"), (T_BLACK, "BLACK")]
-EVENTS = [(2.6, 4.4, 5.3), (8.0, 9.2, T_BLACK), (20.2, T_DROP, 99.0)]        # streak start, airburst, effects end
+EVENTS = [(2.6, 4.4, 5.3), (8.0, 9.2, 19.0), (20.2, T_DROP, 99.0)]        # streak start, airburst, effects end
 WAVE = (9.4, 12.4)
 
 
@@ -168,8 +168,7 @@ def state(who, t):
         return ret(gx, gy)
     # ---------------------------------------------------------------- D1-D3: they look up as the fireball breaks apart
     if sh in ("D1", "D2", "D3"):
-        gx, gy = FIELD_P[who]
-        gx, gy = gx - 4.0, gy
+        gx, gy = -33.0, {"theo": -6.3, "rex": -4.0, "jax": -1.7}[who]
         u = t - T_DROP
         p.update(back=True, la=12, ra=12, bob=0.0)
         if sh == "D2":
