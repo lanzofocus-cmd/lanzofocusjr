@@ -12,7 +12,7 @@ Render: `scene.py --pct 50 --samples 14` as a run_in_background job (resumable, 
 | 1 | tb13 | Baker Street tunnel robbery (b1 #01) | sent |
 | 2 | tb14 | Mary Celeste (b2 #11) | sent |
 | 3 | tb15 | Tunguska (b2 #13) | sent |
-| 4 | tb16 | Antikythera mechanism (b2 #19) | queued |
+| 4 | tb16 | Antikythera mechanism (b2 #19) | sent |
 | 5 | tb17 | Great Emu War (b2 #17) | queued |
 | 6 | tb18 | Flannan Isles lighthouse (b2 #23) | queued |
 | 7 | tb19 | Roanoke (b2 #12) | queued |
