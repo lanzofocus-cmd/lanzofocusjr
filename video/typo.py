@@ -327,7 +327,7 @@ def hold_text(word, T, wt, longest=False):
                     if T >= st:
                         cur = tx
                 return cur + tail
-            V = 6                                   # most vowel letters shown
+            V = 4                                   # most vowel letters shown (user: too many extra letters mess up the timing)
             vs = list(range(1, V + 1))
             full = [(v, False, False) for v in vs] + [(vs[-1], True, False), (vs[-1], True, True)]
             nfit = max(2, int((he - t0) / HOLD_LETTER))   # one letter per HOLD_LETTER s, never skipping
@@ -503,10 +503,31 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
     # background flips on a word only if the last flip was at least MIN_FLIP s ago, so fast runs of words
     # change colour every 2-3 words instead of on every one
     min_flip = getattr(mod, "MIN_FLIP", 0.42)
+    # lyric lines = a phrase card (+ its big last word); a line that repeats the previous one EXACTLY flips the colour once
+    # (user: "same exact lyric: change colour one time, not two") - no flips inside it
+    import re as _re2
+    _lines = []
+    for _i, _c in enumerate(cards):
+        if _c[0] not in "pxb":
+            continue
+        _txt = " ".join(_c[1])
+        if _c[0] == "x" and _lines and _i > 0 and cards[_i - 1][0] in "pb":
+            _lines[-1]["txt"] += " " + _txt; _lines[-1]["t"] += list(_c[2])
+        else:
+            _lines.append({"txt": _txt, "t": list(_c[2])})
+    _norm = lambda q: _re2.sub(r"[^a-z0-9 ]", "", q.lower().replace("\u00a7", "")).strip()
     flip_t = []
-    for t in all_wt:
-        if not flip_t or t - flip_t[-1] >= min_flip:
-            flip_t.append(t)
+    _prev = None
+    for _ln in _lines:
+        _n = _norm(_ln["txt"]); _ts = sorted(_ln["t"])
+        if _prev is not None and _n and _n == _prev:      # exact repeat: one flip, at the line start
+            if not flip_t or _ts[0] - flip_t[-1] >= 0.15:
+                flip_t.append(_ts[0])
+        else:
+            for t in _ts:
+                if not flip_t or t - flip_t[-1] >= min_flip:
+                    flip_t.append(t)
+        _prev = _n
     ramp_p, ramp_x, exit_d = (0.05, 0.06, 0.04) if fast else (0.15, 0.12, 0.13)
     smooth = getattr(mod, "SMOOTH", True)  # glide-in with motion blur instead of a hard pop (song edits)
     if smooth and fast:

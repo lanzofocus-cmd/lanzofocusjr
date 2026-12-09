@@ -287,3 +287,6 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   (`/tmp/claude-0/align.py`, wav2vec2-base-960h from Hugging Face in a venv `/tmp/claude-0/aln` with torch, `HF_HOME=/tmp/claude-0/hf`; needs the user's OK to install/download). `applyfa.py` refines each aligned start to the
   strongest vocal onset in [s-0.22, s+0.03] (keeps the old Whisper pin when the two differ by > 0.6 s), sets `WORD_LEAD = 0.0`, and adds HOLDS to every word followed by a gap >= 0.55 s that is still sung.
   Whisper alone often starts a line's first word too early (segment start) - that was the "too fast". Crop the audio to the clip window before aligning long songs (E211).
+- **Fewer stretched letters (user: "some extra letters are too much, it messes up the timings"):** holds only on big (punch) words and the LAST word of a line (a stretched word in the middle of a line shifts the whole line);
+  caps: single-syllable words max 4 vowel letters (FLOOOOR), multi-syllable +2 per vowel group.
+- **Same exact lyric repeated = ONE colour change (user):** background flips per word (min 0.42 s) except that a lyric line identical to the previous one flips once, at its start (typo.py `_lines`/`flip_t`).
