@@ -18,8 +18,10 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 W, H, FPS = 1920, 1080, 60
 HERE = os.path.dirname(os.path.abspath(__file__))
 COPIES = {
-    "sonance": dict(dark=(0x11, 0x11, 0x17), light=(0xF4, 0xED, 0xE4), handle="@sonancee_"),
-    "wavory": dict(dark=(0x5A, 0x18, 0x9A), light=(0xFF, 0xD6, 0x0A), handle="@wavory_"),
+    "sonance": dict(dark=(0x11, 0x11, 0x17), light=(0xF4, 0xED, 0xE4), handle="@sonancee_",
+                    logo="assets/sonance_logo.png"),
+    "wavory": dict(dark=(0x5A, 0x18, 0x9A), light=(0xFF, 0xD6, 0x0A), handle="@wavory_",
+                   logo="assets/wavory_logo.png"),
 }
 GOLD = np.array([0xE9, 0xC4, 0x6A], float)
 
@@ -29,9 +31,10 @@ GLIDE = 0.16          # seconds a word takes to glide into place
 GLIDE_DY = 70         # px it rises
 BIG_GLIDE = 0.18
 BIG_DY = 140
-WAVE_A = 7.0          # px
-WAVE_T = 2.6          # s per cycle
-WAVE_K = 0.0042       # phase per px (wave travels across the line)
+WAVE_A = 6.0          # px, per-letter baseline wave
+WAVE_T = 2.4          # s per cycle
+WAVE_K = 0.011        # phase per px (wave travels through the letters)
+BLUR0 = 13.0          # px gaussian blur at the start of a word's glide (fades to 0 = sharp)
 
 
 def load_spec(path):
@@ -40,9 +43,9 @@ def load_spec(path):
     return m
 
 
-def fraunces(px, wght=650):
+def fraunces(px, wght=820):
     f = ImageFont.truetype(os.path.join(HERE, "fonts/Fraunces.ttf"), px)
-    f.set_variation_by_axes([min(144, px), wght, 50, 0])
+    f.set_variation_by_axes([min(144, px), wght, 100, 0])
     return f
 
 
@@ -65,6 +68,43 @@ def glyph(text, font, key):
     a = np.asarray(im, np.float32) / 255.0
     _cache[k] = (a, font.getlength(text))
     return _cache[k]
+
+
+_ccache = {}
+
+
+def wave_word(text, font, key, t, x_glob, amp):
+    """Alpha of a word whose letters sit on a travelling sine wave (per-letter baseline)."""
+    pad = int(math.ceil(amp)) + 2
+    asc, desc = font.getmetrics()
+    w = int(math.ceil(font.getlength(text))) + 8
+    out = np.zeros((asc + desc + 8 + 2 * pad, w), np.float32)
+    for i, ch in enumerate(text):
+        if ch == " ":
+            continue
+        k = (ch, key)
+        if k not in _ccache:
+            cw = int(math.ceil(font.getlength(ch))) + 12
+            im = Image.new("L", (cw, asc + desc + 8), 0)
+            ImageDraw.Draw(im).text((4, 4), ch, font=font, fill=255)
+            _ccache[k] = np.asarray(im, np.float32) / 255.0
+        g = _ccache[k]
+        x = int(round(font.getlength(text[:i])))
+        cx = x_glob + x + font.getlength(ch) / 2
+        dy = amp * math.sin(2 * math.pi * t / WAVE_T - WAVE_K * cx)
+        y = int(round(pad + dy))
+        gw = min(g.shape[1], w - x)
+        out[y:y + g.shape[0], x:x + gw] = np.maximum(out[y:y + g.shape[0], x:x + gw], g[:, :gw])
+    return out, pad
+
+
+def gblur(a, r):
+    """Gaussian blur; returns (alpha, padding added on each side)."""
+    if r < 0.6:
+        return a, 0
+    p = int(r * 2.5) + 2
+    im = Image.fromarray((np.pad(a, p) * 255).astype(np.uint8))
+    return np.asarray(im.filter(ImageFilter.GaussianBlur(r)), np.float32)[:, :] / 255.0, p
 
 
 def vblur(a, n):
@@ -112,9 +152,10 @@ class Renderer:
         yy, xx = np.mgrid[0:H, 0:W]
         r = np.sqrt(((xx - W / 2) / (W * 0.62)) ** 2 + ((yy - H / 2) / (H * 0.75)) ** 2)
         self.vig = np.clip(1 - r, 0, 1).astype(np.float32) ** 1.6  # 1 centre .. 0 edge
-        logo = np.asarray(Image.open(os.path.join(HERE, "assets/astre_logo_mask.png")), np.float32) / 255
+        logo = np.asarray(Image.open(os.path.join(HERE, self.c["logo"])).convert("RGBA"))[..., 3].astype(np.float32)
+        logo = np.clip(logo / max(1.0, np.percentile(logo[logo > 30], 90)), 0, 1)  # full-strength ink
         self.logo = logo
-        lh = 62
+        lh = 58
         self.logo_s = np.asarray(Image.fromarray((logo * 255).astype(np.uint8)).resize(
             (int(logo.shape[1] * lh / logo.shape[0]), lh), Image.LANCZOS), np.float32) / 255
         lh2 = 120
@@ -220,27 +261,34 @@ class Renderer:
             self.paste(frame, lg, (W - lg.shape[1]) / 2, H - lg.shape[0] - 44, fg, 0.92)
         return np.clip(frame, 0, 255).astype(np.uint8)
 
+    def entrance(self, a, t, t0, glide, dy0):
+        """Glide-up offset plus smooth motion blur (gaussian + vertical streak) that ends sharp."""
+        x = (t - t0) / glide
+        p = ease_out(x)
+        dy = (1 - p) * dy0
+        if x >= 1:
+            return a, dy, 0
+        vel = dy0 * 3 * (1 - min(x, 1)) ** 2 / glide / FPS      # px per frame
+        a = vblur(a, vel * 1.4)
+        a, pad = gblur(a, BLUR0 * (1 - min(x, 1)) ** 1.6)
+        return a, dy - pad, pad
+
     def draw_big(self, frame, idx, sc, fg, t, op, pulse):
         txt = current_text(sc["word"], t)
-        f = anton(self.big_px[idx])
-        a, wlen = glyph(txt, f, ("anton", self.big_px[idx]))
-        p = ease_out((t - sc["t"]) / BIG_GLIDE)
-        dy = (1 - p) * BIG_DY
-        vel = BIG_DY * 3 * (1 - p) ** 2 / BIG_GLIDE / FPS if p < 1 else 0
-        if vel > 1:
-            a = vblur(a, vel * 1.2)
-        asc, desc = f.getmetrics()
+        px = self.big_px[idx]
+        f = anton(px)
         bb = f.getbbox(txt)
+        x0 = (W - (bb[2] - bb[0])) / 2 - bb[0] - 4
+        a, wpad = wave_word(txt, f, ("anton", px), t, x0, WAVE_A * 1.3)
+        a, dy, pad = self.entrance(a, t, sc["t"], BIG_GLIDE, BIG_DY)
         cy = (bb[1] + bb[3]) / 2 + 4
-        x = (W - a.shape[1]) / 2
-        wave = WAVE_A * 0.6 * math.sin(2 * math.pi * t / WAVE_T)
-        y = H / 2 - 20 - cy + dy + wave
+        y = H / 2 - 20 - cy - wpad + dy
         opac = op * min(1.0, (t - sc["t"]) / 0.07 + 0.25)
         col = self.glint_col(a, fg, sc["t"], t)
-        self.paste(frame, a, x, y, col, opac)
+        self.paste(frame, a, x0 - pad, y, col, opac)
 
     def phrase_layout(self, words):
-        widths = [glyph(w, self.pf, "fr")[1] for w in words]
+        widths = [self.pf.getlength(w) for w in words]
         total = sum(widths) + self.space * (len(words) - 1)
         xs, x = [], (W - total) / 2
         for w in widths:
@@ -252,34 +300,25 @@ class Renderer:
         shown = [(wt, w) for wt, w in words if t >= wt - 1e-6]
         texts = [current_text(w, t) for _, w in shown]
         xs, widths = self.phrase_layout(texts)
-        # previous layout (before the newest word) for smooth re-centring
-        prev_xs = None
-        if len(shown) > 1:
-            last_t = shown[-1][0]
-            k = ease_out((t - last_t) / 0.14)
+        if len(shown) > 1:   # smooth re-centring when a word is added
+            k = ease_out((t - shown[-1][0]) / 0.14)
             pxs, _ = self.phrase_layout(texts[:-1])
             xs = [pxs[i] * (1 - k) + xs[i] * k if i < len(pxs) else xs[i] for i in range(len(xs))]
-            # newest word follows its left neighbour so spacing stays even
             xs[-1] = xs[-2] + widths[-2] + self.space
         asc, desc = self.pf.getmetrics()
         base_y = H / 2 - 20 - (asc + desc) / 2 - 10
         for i, ((wt, w), txt) in enumerate(zip(shown, texts)):
-            a, _ = glyph(txt, self.pf, "fr")
-            p = ease_out((t - wt) / GLIDE)
-            dy = (1 - p) * GLIDE_DY
-            vel = GLIDE_DY * 3 * (1 - p) ** 2 / GLIDE / FPS if p < 1 else 0
-            if vel > 1:
-                a = vblur(a, vel * 1.3)
-            wave = WAVE_A * math.sin(2 * math.pi * t / WAVE_T - WAVE_K * xs[i])
+            a, wpad = wave_word(txt, self.pf, "fr", t, xs[i], WAVE_A)
+            a, dy, pad = self.entrance(a, t, wt, GLIDE, GLIDE_DY)
             opac = op * min(1.0, (t - wt) / 0.08 + 0.2)
-            self.paste(frame, a, xs[i] - 4, base_y + dy + wave - 4, fg, opac)
-        # handle
-        for t_on, si in self.s.HANDLES:
+            col = self.glint_col(a, fg, wt, t, dur=0.45)
+            self.paste(frame, a, xs[i] - 4 - pad, base_y - wpad + dy - 4, col, opac)
+        for t_on, si in self.s.HANDLES:   # handle: fixed, left of the lyric block, tight under it
             if si == idx and t >= t_on:
                 full = [current_text(w, t) for _, w in words]
                 fxs, _ = self.phrase_layout(full)
                 ha, _ = glyph(self.c["handle"], self.hf, "hf")
-                hy = base_y + asc + desc - 14
+                hy = base_y + asc + desc - 8
                 self.paste(frame, ha, fxs[0] - 4, hy, fg, op * min(1, (t - t_on) / 0.08))
 
     def draw_end(self, frame, fg, t):

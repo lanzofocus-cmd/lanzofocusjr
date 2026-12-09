@@ -63,3 +63,6 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
 2. `python3 tools_preview.py projects/<name> /tmp/sheet.jpg` renders one frame per scene to check layout.
 3. `./build.sh projects/<name>` writes `output/<OUTPUT>` (16:9, voice + ducked music), ~2 min each.
    Several at once: `ls -d projects/b1_* | xargs -P 3 -I{} ./build.sh {}` (4 CPUs).
+
+## Song-lyric edits (wavory_ / sonancee_)
+- Separate rules: see `lyrics/INSTRUCTIONS.md` (renderer `lyrics/render_lyric.py`).

@@ -30,7 +30,7 @@ def rnd(off, big_thing, big_heart, sweet_fix=0.0):
     """One 'my sweet thing / place to my heart / is where you at' round, offset from round 1."""
     my, sweet, thing = 4.72 + off, 5.12 + off + sweet_fix, 5.75 + off
     place, to, my2, heart = 6.22 + off, 6.52 + off, 6.77 + off, 7.02 + off
-    sw = [(sweet, "sweet"), (sweet + 0.33, "sweeet")]
+    sw = [(sweet, "swee"), (sweet + 0.26, "sweee"), (sweet + 0.46, "sweeet")]
     scr = []
     if big_thing:
         scr.append(dict(kind="phrase", words=[(my, "my"), (sweet, sw)]))
@@ -39,16 +39,17 @@ def rnd(off, big_thing, big_heart, sweet_fix=0.0):
         scr.append(dict(kind="phrase", words=[(my, "my"), (sweet, sw), (thing, "thing")]))
     if big_heart:
         scr.append(dict(kind="phrase", words=[(place, "place"), (to, "to"), (my2, "my")]))
-        scr.append(dict(kind="big", t=heart, word=[(heart, "HEART"), (heart + 0.28, "HEAART")]))
+        scr.append(dict(kind="big", t=heart, word=[(heart, "HEA"), (heart + 0.20, "HEAA"), (heart + 0.36, "HEAART")]))
     else:
         scr.append(dict(kind="phrase", words=[(place, "place"), (to, "to"), (my2, "my"),
-                                              (heart, [(heart, "heart"), (heart + 0.28, "heaart")])]))
+                                              (heart, [(heart, "hea"), (heart + 0.20, "heaa"), (heart + 0.36, "heaart")])]))
     return scr
 
 
 SCREENS = [
     dict(kind="phrase", words=[(0.85, "says"), (1.43, "your")]),
-    dict(kind="big", t=1.58, word=[(1.58, "SMILE"), (2.10, "SMIILE"), (2.62, "SMIIILE"), (3.14, "SMIIIILE")]),
+    dict(kind="big", t=1.58, word=[(1.58, "SMI"), (1.95, "SMII"), (2.32, "SMIII"),
+                                           (2.70, "SMIIILE"), (3.05, "SMIIILEE"), (3.38, "SMIIILEEE")]),
     dict(kind="phrase", words=[(3.69, "where"), (4.04, "you"), (4.21, "at")]),
 ]
 # round 1 (4.72): THING + HEART big
@@ -66,12 +67,12 @@ SCREENS.append(dict(kind="phrase", words=[(19.81, "is"), (20.09, "where"), (20.3
 # come back and BAAACK (x2, second round +4.10)
 SCREENS += [
     dict(kind="phrase", words=[(20.58, "come"), (20.86, "back"), (21.17, "and")]),
-    dict(kind="big", t=21.37, word=[(21.37, "BACK"), (21.62, "BAACK"), (21.87, "BAAACK"), (22.12, "BAAAACK")]),
-    dict(kind="phrase", words=[(22.62, "my"), (23.10, [(23.10, "sweet"), (23.40, "sweeet")]),
+    dict(kind="big", t=21.37, word=[(21.37, "BA"), (21.62, "BAA"), (21.87, "BAAA"), (22.12, "BAAACK")]),
+    dict(kind="phrase", words=[(22.62, "my"), (23.10, [(23.10, "swee"), (23.33, "sweee"), (23.52, "sweeet")]),
                                (23.70, "where"), (24.20, "you"), (24.50, "at")]),
     dict(kind="phrase", words=[(24.68, "come"), (24.96, "back"), (25.25, "and")]),
-    dict(kind="big", t=25.47, word=[(25.47, "BACK"), (25.72, "BAACK"), (25.97, "BAAACK"), (26.22, "BAAAACK")]),
-    dict(kind="phrase", words=[(26.74, "my"), (27.21, "sweet"), (27.61, "where"), (27.81, "you"), (28.08, "at")]),
+    dict(kind="big", t=25.47, word=[(25.47, "BA"), (25.72, "BAA"), (25.97, "BAAA"), (26.22, "BAAACK")]),
+    dict(kind="phrase", words=[(26.74, "my"), (27.21, [(27.21, "swee"), (27.44, "sweeet")]), (27.61, "where"), (27.81, "you"), (28.08, "at")]),
 ]
 
 
@@ -86,5 +87,5 @@ def _find(first_word_t):
 HANDLES = [
     (4.36, _find(3.69)),           # where you at
     (9.95 + 0.0, _find(8.82)),     # my sweet thing (round 2)
-    (15.33, _find(6.22 + 8.19)),   # place to my heart (round 3)
+    (15.64, _find(6.22 + 8.19)),   # place to my heart (round 3), after "heaart" completes
 ]
