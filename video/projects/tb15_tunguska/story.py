@@ -35,7 +35,7 @@ AWAY = (9000.0, 9000.0)
 
 SHOTS = [(0.0, "H1"), (2.6, "H2"), (5.3, "A1"), (8.0, "A2"), (9.9, "B1"), (13.8, "C1"), (16.4, "C2"), (19.0, "D1"),
          (T_DROP, "D2"), (22.8, "D3"), (24.4, "E1"), (T_BLACK, "BLACK")]
-EVENTS = [(2.6, 4.4, 5.3), (8.0, 9.2, 19.0), (20.2, T_DROP, 99.0)]        # streak start, airburst, effects end
+EVENTS = [(2.6, 4.4, 5.3), (8.0, 9.2, 19.0), (20.2, T_DROP, 24.4)]        # streak start, airburst, effects end
 WAVE = (9.4, 12.4)
 
 
@@ -66,7 +66,7 @@ FRAG_DIRS = [(1, 0.2, 0.5), (-0.8, 0.5, 0.6), (0.1, -1, 0.4), (-0.4, -0.9, 0.7),
 
 
 def world_state(t):
-    st = {"t": t, "shake": 0.0, "burst2": False}
+    st = {"t": t, "shake": 0.0, "burst": W.BURST}
     st["fall_r"] = W.BLAST_R if t < 2.6 else W.BLAST_R * ease(seg(t, *WAVE))
     st["fog"] = 0.0007 if shot_at(t) in ("H1", "B1", "E1") else 0.0022
     st["met"] = ((0, 0, -999), (1, 0, 0), False)
@@ -77,20 +77,22 @@ def world_state(t):
     for ts, tbst, te in EVENTS:
         if not (ts <= t < te):
             continue
+        BU = W.BURST3 if ts > 20.0 else W.BURST
+        st["burst"] = BU
         if t < tbst:
             u = seg(t, ts, tbst)
-            p = tuple(a + (b - a) * u for a, b in zip(W.P0, W.BURST))
-            d = tuple(b - a for a, b in zip(W.P0, W.BURST))
+            p = tuple(a + (b - a) * u for a, b in zip(W.P0, BU))
+            d = tuple(b - a for a, b in zip(W.P0, BU))
             st["met"] = (p, d, True)
             continue
         a = t - tbst
         st["flash"] = max(st["flash"], math.exp(-a * 2.2))
         if a < 2.4:
-            st["ball"] = (6 + 38 * (1 - math.exp(-a * 2.0)), 22.0 * math.exp(-a * 1.8) + 1.0)
+            st["ball"] = (6 + 52 * (1 - math.exp(-a * 2.0)), 9.0 * math.exp(-a * 1.8) + 0.8)
         for i, dv in enumerate(FRAG_DIRS):
             if 0.12 < a < 3.5:
                 n = math.sqrt(sum(c * c for c in dv))
-                st["frag"][i] = (tuple(W.BURST[k] + dv[k] / n * (14 + a * 50) for k in range(3)), 5.0 * math.exp(-a * 0.5))
+                st["frag"][i] = (tuple(BU[k] + dv[k] / n * (14 + a * 50) for k in range(3)), 5.0 * math.exp(-a * 0.5))
         if a > 0.9:
             st["smoke"] = (min(85.0, 14 + 30 * (a - 0.9)),)
         st["shake"] = max(st["shake"], 0.8 * math.exp(-a * 1.3)) if tbst > 9.0 and shot_at(t) in ("D1", "D2", "D3", "A2") else st["shake"]
@@ -106,7 +108,7 @@ def walk_pose(t, rate=10.0, ph=0.0, swing=38):
 
 
 CAMP_P = {"theo": (-328.6, -45.2), "rex": (-326.0, -46.6), "jax": (-323.6, -44.0)}
-FIELD_P = {"theo": (-29.0, 0.8), "rex": (-27.0, -2.4), "jax": (-31.2, -3.2)}
+FIELD_P = {"theo": (-27.0, -3.8), "rex": (-27.5, -0.6), "jax": (-31.0, -4.9)}
 
 
 def state(who, t):
@@ -168,7 +170,7 @@ def state(who, t):
         return ret(gx, gy)
     # ---------------------------------------------------------------- D1-D3: they look up as the fireball breaks apart
     if sh in ("D1", "D2", "D3"):
-        gx, gy = -33.0, {"theo": -6.3, "rex": -4.0, "jax": -1.7}[who]
+        gx, gy = -33.0, {"theo": -5.4, "rex": -3.8, "jax": -2.2}[who]
         u = t - T_DROP
         p.update(back=True, la=12, ra=12, bob=0.0)
         if sh == "D2":

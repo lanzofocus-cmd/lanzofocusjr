@@ -9,7 +9,7 @@ NRING = 11
 CAMP = (-330.0, -40.0)
 FOG = "#d6b497"
 BURST = (0.0, 0.0, 190.0)
-BURST2 = (0.0, 0.0, 210.0)
+BURST3 = (130.0, 0.0, 150.0)          # the third (explanation) airburst, offset so it frames well from the ground
 P0 = (900.0, 250.0, 650.0)   # meteor entry point; it flies on to BURST
 
 
@@ -239,7 +239,7 @@ def apply_fog(D, k):
     import bpy
     from bkit import hexc
     for m in list(bpy.data.materials):
-        if m.name.startswith("card_") or not m.use_nodes:
+        if m.name.startswith(("card_", "fball", "ftrail", "fire", "wave")) or not m.use_nodes:
             continue
         nt = m.node_tree
         outs = [n for n in nt.nodes if n.type == "OUTPUT_MATERIAL"]
@@ -319,7 +319,7 @@ def update(D, st):
     fb, ft, fs = st["ball"], st["frag"], st["smoke"]
     _set("vb", D["ball"], "hide_render", fb[0] <= 0)
     if fb[0] > 0:
-        _set("bp", D["ball"], "location", BURST2 if st["burst2"] else BURST, 1e-3)
+        _set("bp", D["ball"], "location", st["burst"], 1e-3)
         _set("bs", D["ball"], "scale", (fb[0], fb[0], fb[0]), 1e-3)
         _set("be", D["fball_e"].inputs["Strength"], "default_value", fb[1], 1e-2)
     for i, o in enumerate(D["frag"]):
@@ -343,4 +343,4 @@ def update(D, st):
         _set("wsc", D["wave"], "scale", (wr, wr, 20.0), 1e-3)
         _set("wlo", D["wave"], "location", (0, 0, 18.0), 1e-3)
     _set("fl", D["flash_l"].data, "energy", st["flash"] * 2.5e7, 1e3)
-    _set("flp", D["flash_l"], "location", BURST2 if st["burst2"] else BURST, 1e-3)
+    _set("flp", D["flash_l"], "location", st["burst"], 1e-3)
