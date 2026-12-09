@@ -34,3 +34,12 @@ Render: `scene.py --pct 50 --samples 14` as a run_in_background job (resumable, 
 | 23 | tb35 | Molasses flood (b1 #08) | queued |
 | 24 | tb36 | Dillinger wooden gun (b1 #09) | queued |
 | 25 | tb37 | Northfield raid (b1 #10) | queued |
+
+
+## Style rule (user): energy level per story
+- High-energy cut (livelier narrator `am_fenrir` ~1.06-1.10 with delivery punctuation + ffmpeg compression/presence EQ, beat-synced zoom pulses,
+  shake + chromatic split + speed lines on blasts, push-in building through the silence then a kick on the drop, punchier grade, riser +
+  heavier booms, louder music) is used for EVERYTHING EXCEPT the robbery/heist stories, which keep the calm documentary narrator (`am_onyx`).
+- Calm (robbery/heist/crime): Baker Street (tb13, done), Great Train Robbery, Brinks, Dillinger, Northfield, Gardner heist, Mona Lisa theft, Alcatraz escape.
+- Template for the energy code: `video/projects/tb15_tunguska/film.py` (`energy()`, `speed_lines()`, grade + chromatic split in `composite()`, riser in `mix()`)
+  and `voices.py` (voice, speeds, ffmpeg chain).
