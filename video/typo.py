@@ -22,7 +22,8 @@ import intros
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-W, H, FPS = 1920, 1080, 30
+W, H = 1920, 1080
+FPS = int(os.environ.get('LYRIC_FPS', '30'))  # 30 default; 60/120 for smoother motion (re-render)
 HERE = os.path.dirname(os.path.abspath(__file__))
 FD = os.path.join(HERE, "assets", "fonts")
 BURG = (0x4B, 0x0D, 0x0D)
@@ -567,7 +568,7 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
         _off = _pre - mod.CLIP[0]
         bgfx_w = [(a + _off, b + _off, k, o) for a, b, k, o in mod.BGFX]
     nframes = int(math.ceil(end * FPS))
-    mr = int(min(2800, max(1100, 7.5e6 * 8 / max(end, 1) / 1000 - 130)))  # aim for <= ~7.5 MB per video (user: 5-8 MB)
+    mr = int(min(2800, max(1100, 7.5e6 * 8 / max(end, 1) / 1000 - 130)) * {30: 1.0, 60: 1.5}.get(FPS, 2.0))  # aim for <= ~7.5 MB per video (user: 5-8 MB)
     proc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
                              "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "23", "-maxrate", f"{mr}k", "-bufsize", f"{2*mr}k",
                              "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE)
@@ -843,7 +844,7 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
         if fx and style == "burgundy":
             # exposure flicker every frame + one-frame flashes on the beat you can barely see
             arr = arr * (1 - 0.04 * fx_rng.random())
-            hit = [] if (in_intro or in_skull) else [k for k, bt in enumerate(beats) if 0 <= T - bt < 1 / FPS]
+            hit = [] if (in_intro or in_skull) else [k for k, bt in enumerate(beats) if 0 <= T - bt < 1 / 30]
             if hit:
                 if hit[0] % 4 == 3:  # every 4th beat: one frame with the colours swapped
                     arr = (np.array(BURG, np.float32) + np.array(CREAM, np.float32)) - arr
