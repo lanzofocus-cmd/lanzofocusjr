@@ -107,8 +107,8 @@ def walk_pose(t, rate=10.0, ph=0.0, swing=38):
     return dict(walk=t * rate + ph, la=14 + swing * sw, le=22, ra=14 - swing * sw, re=22, bob=5 * abs(sw))
 
 
-CAMP_P = {"theo": (-328.6, -45.2), "rex": (-326.0, -46.6), "jax": (-323.6, -44.0)}
-FIELD_P = {"theo": (-27.0, -3.8), "rex": (-27.5, -0.6), "jax": (-31.0, -4.9)}
+CAMP_P = {"theo": (-328.6, -45.2), "rex": (-326.0, -46.6), "jax": (-324.8, -44.6)}
+FIELD_P = {"theo": (-27.0, -3.8), "rex": (-27.6, -6.4), "jax": (-31.0, -4.9)}
 
 
 def state(who, t):
