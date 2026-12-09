@@ -303,20 +303,23 @@ def hold_text(word, T, wt, longest=False):
             if not single and len(m) >= 2:
                 # multi-syllable, built up like it is sung: MI, MII, MIII, MIIIDNI, MIIIDNII ... MIIIDNIIIIIIGHT
                 # (only ever adds letters; later syllables appear with their vowel, the final consonants last)
-                Rs = [5] + [max(2, min(9, int((he - hs) / 0.06)))] * (len(m) - 1)
+                Rs = [3, 4] if len(m) == 2 else [1] * (len(m) - 1) + [4]   # 2 syllables: both stretch a little; 3+: only the last vowel (BROKENHEARTED stays readable)
                 stages = []           # (start time, text)
                 t = wt
+                def gtxt(g, r):       # a vowel group stretched to r letters (EA keeps its A, OO never gets shorter than OO)
+                    q = g.group()
+                    return q[0] * max(r, len(q)) if len(set(q.lower())) == 1 else q[0] * r + q[1:]
                 for gi, g in enumerate(m):
                     lead = core[(m[gi - 1].end() if gi else 0):g.start()]
-                    base = "".join(core[(m[j - 1].end() if j else 0):m[j].start()] + m[j].group()[0] * Rs[j] for j in range(gi))
+                    base = "".join(core[(m[j - 1].end() if j else 0):m[j].start()] + gtxt(m[j], Rs[j]) for j in range(gi))
                     if gi:
                         t = max(t, hs)
                         step = min(0.12, (he - hs) / (Rs[gi] + 1))
                     else:
                         step = HOLD_LETTER
                     for r in range(1, Rs[gi] + 1):
-                        stages.append((t, base + lead + g.group()[0] * r)); t += step
-                full_s = "".join(core[(m[j - 1].end() if j else 0):m[j].start()] + m[j].group()[0] * Rs[j] for j in range(len(m)))
+                        stages.append((t, base + lead + gtxt(g, r))); t += step
+                full_s = "".join(core[(m[j - 1].end() if j else 0):m[j].start()] + gtxt(m[j], Rs[j]) for j in range(len(m)))
                 stages.append((t, full_s + core[m[-1].end():]))
                 if longest:
                     return stages[-1][1] + tail
