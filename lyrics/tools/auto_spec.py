@@ -1,0 +1,256 @@
+"""Build a lyric-edit spec straight from the audio (the lyric text never has to be typed by hand).
+
+usage: python3 tools/auto_spec.py <project_dir> --intro star|skull|none [--title "Song - Artist"]
+       [--prompt-file words.txt]
+
+<project_dir> must hold audio.wav, vocals.wav and (optional) no_vocals.wav.
+Steps: Whisper large-v3 word timestamps -> per-line wav2vec2 forced alignment (refines starts) -> each word
+snapped to the latest backtracked vocal onset in [t-0.09, t+0.012] (never later) -> screens: each sung line is a
+phrase screen, its last word becomes a BIG word (Anton) when the line has 3+ words; long lines are split.
+Swears are censored with an asterisk. Writes <project_dir>/spec.py and words.json (for checking).
+"""
+import sys, os, json, re, argparse
+import numpy as np
+import librosa
+
+ap = argparse.ArgumentParser()
+ap.add_argument("proj")
+ap.add_argument("--intro", default="none")
+ap.add_argument("--title", default="")
+ap.add_argument("--prompt-file", default=None)
+ap.add_argument("--max-words", type=int, default=8)
+ap.add_argument("--lang", default="en")
+ap.add_argument("--reuse", action="store_true")
+args = ap.parse_args()
+P = os.path.abspath(args.proj)
+VOC = os.path.join(P, "vocals.wav")
+AUD = os.path.join(P, "audio.wav")
+
+SWEARS = {"fuck": "f*ck", "fucking": "f*cking", "fuckin'": "f*ckin'", "shit": "sh*t", "bitch": "b*tch",
+          "bitches": "b*tches", "damn": "d*mn", "ass": "a*s", "nigga": "n*gga", "niggas": "n*ggas",
+          "pussy": "p*ssy", "dick": "d*ck", "hoe": "h*e", "hoes": "h*es"}
+
+
+def censor(w):
+    core = re.sub(r"[^\w'*]", "", w.lower())
+    if core in SWEARS:
+        rep = SWEARS[core]
+        return rep if w[:1].islower() else rep.capitalize()
+    return w
+
+
+WJ = os.path.join(P, "words.json")
+a16, _ = librosa.load(VOC, sr=16000)
+if args.reuse and os.path.exists(WJ):
+    lines = json.load(open(WJ))
+    y, sr = librosa.load(VOC, sr=22050)
+else:
+    # ---------- 1. Whisper ----------
+    from faster_whisper import WhisperModel
+    wm = WhisperModel("large-v3", device="cpu", compute_type="int8")
+    a16, _ = librosa.load(VOC, sr=16000)
+    prompt = open(args.prompt_file).read().strip() if args.prompt_file else None
+    segs, _ = wm.transcribe(a16, word_timestamps=True, language=args.lang,
+                            vad_filter=False, condition_on_previous_text=False, initial_prompt=prompt)
+    lines = []
+    for s in segs:
+        ws = [dict(w=w.word.strip(), s=w.start, e=w.end) for w in s.words if w.word.strip()]
+        if ws:
+            lines.append(ws)
+
+    # drop hallucinated outro lines ("thank you for watching")
+    lines = [l for l in lines if not re.search(r"thank you|for watching|subscribe", " ".join(x["w"] for x in l).lower())]
+
+    # ---------- 2. forced alignment per line ----------
+    import torch
+    import torchaudio.functional as F
+    from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
+    from transformers.utils import logging
+    logging.set_verbosity_error()
+    name = "facebook/wav2vec2-large-960h-lv60-self"
+    proc = Wav2Vec2Processor.from_pretrained(name)
+    mdl = Wav2Vec2ForCTC.from_pretrained(name).eval()
+    vocab = proc.tokenizer.get_vocab()
+
+
+    def clean(w):
+        return re.sub(r"[^A-Z]", "", w.upper().replace("'", ""))
+
+
+    for l in lines:
+        a = max(0.0, l[0]["s"] - 0.35)
+        b = min(len(a16) / 16000, l[-1]["e"] + 0.35)
+        wav = a16[int(a * 16000):int(b * 16000)]
+        toks = [clean(x["w"]) for x in l]
+        if len(wav) < 1600 or not any(toks):
+            continue
+        with torch.inference_mode():
+            lp = torch.log_softmax(mdl(torch.tensor(wav)[None]).logits, -1)
+        seq, idx = [], []
+        for i, t in enumerate(toks):
+            if not t:
+                continue
+            if seq:
+                seq.append(vocab["|"]); idx.append(-1)
+            for c in t:
+                seq.append(vocab[c]); idx.append(i)
+        if len(seq) >= lp.shape[1]:
+            continue
+        try:
+            al, sc = F.forced_align(lp, torch.tensor([seq]), blank=vocab["<pad>"])
+        except Exception:
+            continue
+        r = len(wav) / 16000 / lp.shape[1]
+        spans = F.merge_tokens(al[0], sc[0].exp())
+        st = {}
+        for sp, ii in zip(spans, idx):
+            if ii >= 0:
+                st.setdefault(ii, a + sp.start * r)
+        for i, x in enumerate(l):
+            if i in st:
+                x["fa"] = st[i]
+
+    # ---------- 3. snap to onsets ----------
+    y, sr = librosa.load(VOC, sr=22050)
+    on = librosa.onset.onset_detect(y=y, sr=sr, hop_length=128, backtrack=True, units="time", delta=0.04)
+    for l in lines:
+        for x in l:
+            t = x.get("fa", x["s"])
+            # never later than either estimate
+            t = min(t, x["s"] + 0.05) if "fa" in x and abs(x["fa"] - x["s"]) < 0.25 else t
+            c = [o for o in on if t - 0.09 <= o <= t + 0.012]
+            x["t"] = round(float(max(c)) if c else float(t), 2)
+        for i in range(1, len(l)):                       # keep order, >= 0.05 apart
+            if l[i]["t"] <= l[i - 1]["t"] + 0.04:
+                l[i]["t"] = round(l[i - 1]["t"] + 0.05, 2)
+
+    json.dump(lines, open(WJ, "w"), indent=1)
+# vocal end from RMS
+rms = librosa.feature.rms(y=y, hop_length=512)[0]
+rt = librosa.frames_to_time(np.arange(len(rms)), sr=sr, hop_length=512)
+thr = max(rms) * 0.06
+voiced = rt[rms > thr]
+vend = float(voiced[-1]) if len(voiced) else lines[-1][-1]["e"]
+
+# ---------- 4. screens ----------
+KEEP_CAPS = {"i", "i'm", "i'll", "i've", "i'd"}
+
+
+def tidy(w):
+    w = re.sub(r"[.!;:\"]+$", "", w)
+    w = re.sub(r"^[\"]+", "", w)
+    return w if w.lower().strip(",?") in KEEP_CAPS else w.lower()
+
+
+VOW = "aeiouyAEIOUY"
+
+
+def held(word, n):
+    """Progressive held-word build: Lo -> Loo -> Looove style (n extra vowels)."""
+    core = re.sub(r"[,?]+$", "", word)
+    tail = word[len(core):]
+    m = re.search(r"[aeiouyAEIOUY]+", core)
+    if not m or n < 1:
+        return [core + tail]
+    v0, v1 = m.start(), m.end()
+    vch = core[v1 - 1]
+    head = core[:v1]
+    steps = [head]
+    for k in range(1, n + 1):
+        steps.append(head + vch * k)
+    steps.append(head + vch * n + core[v1:] + tail)
+    return steps
+
+
+flat = [dict(t=x["t"], e=x["e"], w=censor(x["w"])) for l in lines for x in l]
+for i, x in enumerate(flat):
+    x["nxt"] = flat[i + 1]["t"] if i + 1 < len(flat) else vend
+    x["hold"] = x["nxt"] - x["t"]
+# lines: break at sung pauses (gap after a word's end) or a sentence end with a small gap
+groups, cur = [], []
+for i, x in enumerate(flat):
+    cur.append(x)
+    gap = x["nxt"] - x["e"]
+    endp = bool(re.search(r"[.?!]$", x["w"]))
+    if i + 1 == len(flat) or gap > 0.45 or (endp and gap > 0.12) or (x["hold"] > 0.9 and len(cur) >= 3) \
+            or len(cur) >= args.max_words:
+        groups.append(cur); cur = []
+
+
+def mkwords(g):
+    out = []
+    for x in g:
+        w = tidy(x["w"])
+        n = int(min(3, (x["hold"] - 0.45) / 0.22)) if x["hold"] > 0.67 else 0
+        if n:
+            st = held(w, n)
+            dt = min(0.16, (x["hold"] - 0.1) / (len(st)))
+            out.append((x["t"], [(round(x["t"] + k * dt, 2), s_) for k, s_ in enumerate(st)]))
+        else:
+            out.append((x["t"], w))
+    return out
+
+
+screens = []
+for g in groups:
+    last = g[-1]
+    if len(g) >= 2 and last["hold"] >= 0.4:
+        screens.append(dict(kind="phrase", words=mkwords(g[:-1])))
+        w = re.sub(r"[.,!;:\"]+$", "", last["w"]).upper()
+        n = int(min(3, (last["hold"] - 0.5) / 0.25)) if last["hold"] > 0.75 else 0
+        st = held(w, n)
+        if len(st) > 1:
+            dt = min(0.2, (last["hold"] - 0.15) / len(st))
+            screens.append(dict(kind="big", t=last["t"], word=[(round(last["t"] + k * dt, 2), s_) for k, s_ in enumerate(st)]))
+        else:
+            screens.append(dict(kind="big", t=last["t"], word=w))
+    else:
+        screens.append(dict(kind="phrase", words=mkwords(g)))
+
+
+def start(sc):
+    return sc["t"] if sc["kind"] == "big" else sc["words"][0][0]
+
+
+# handles: up to 3 phrase screens with >= 0.25 s between their last word and the next screen
+cands = []
+for i, sc in enumerate(screens[:-1]):
+    if sc["kind"] == "phrase":
+        gap = start(screens[i + 1]) - sc["words"][-1][0]
+        if gap >= 0.35:
+            cands.append((i, sc["words"][-1][0] + min(0.35, gap * 0.45)))
+pick = []
+if cands:
+    for q in (0.15, 0.5, 0.85):
+        c = cands[min(len(cands) - 1, int(q * len(cands)))]
+        if c not in pick:
+            pick.append(c)
+
+dur = librosa.get_duration(path=AUD)
+first = start(screens[0])
+intro = None
+if args.intro != "none" and first >= 0.45:
+    intro = dict(kind=args.intro, end=round(first - 0.2, 2))
+end_card = round(max(vend + 0.1, start(screens[-1]) + 0.6), 2)
+END = round(max(17.2, min(dur, end_card + 3.0)), 2)
+
+beats = []
+nv = os.path.join(P, "no_vocals.wav")
+if os.path.exists(nv):
+    yb, _ = librosa.load(nv, sr=22050)
+    tp, b = librosa.beat.beat_track(y=yb, sr=22050)
+    bt = librosa.frames_to_time(b, sr=22050)
+    step = 2 if float(np.atleast_1d(tp)[0]) > 140 else 1
+    beats = [round(float(x), 2) for x in bt[::step]]
+
+
+L = ["# Auto-built from the audio by tools/auto_spec.py (Whisper + wav2vec2 alignment + backtracked onsets).",
+     "import os", "HERE = os.path.dirname(os.path.abspath(__file__))", 'AUDIO = os.path.join(HERE, "audio.wav")',
+     f"END = {END}", f"END_CARD = {end_card}", f"END_TITLE = {args.title!r}", f"INTRO = {intro!r}",
+     f"BEATS = {beats!r}", "", "SCREENS = ["]
+for sc in screens:
+    L.append(f"    {sc!r},")
+L.append("]")
+L.append(f"HANDLES = {[(round(t, 2), i) for i, t in pick]!r}")
+open(os.path.join(P, "spec.py"), "w").write("\n".join(L) + "\n")
+print(f"screens={len(screens)} first={first:.2f} vocal_end={vend:.2f} END={END} intro={intro} handles={pick}")
