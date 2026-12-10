@@ -21,6 +21,7 @@ ap.add_argument("--prompt-file", default=None)
 ap.add_argument("--max-words", type=int, default=8)
 ap.add_argument("--lang", default="en")
 ap.add_argument("--reuse", action="store_true")
+ap.add_argument("--text-file", default=None, help="word list from ocr_captions.py: align it instead of Whisper")
 args = ap.parse_args()
 P = os.path.abspath(args.proj)
 VOC = os.path.join(P, "vocals.wav")
@@ -44,6 +45,70 @@ a16, _ = librosa.load(VOC, sr=16000)
 if args.reuse and os.path.exists(WJ):
     lines = json.load(open(WJ))
     y, sr = librosa.load(VOC, sr=22050)
+elif args.text_file:
+    # ---------- 1b. align the reference's caption words over the whole vocal ----------
+    import torch, unicodedata
+    import torchaudio.functional as F
+    from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
+    from transformers.utils import logging
+    logging.set_verbosity_error()
+    name = "facebook/wav2vec2-large-960h-lv60-self"
+    proc = Wav2Vec2Processor.from_pretrained(name)
+    mdl = Wav2Vec2ForCTC.from_pretrained(name).eval()
+    vocab = proc.tokenizer.get_vocab()
+    words = open(args.text_file).read().split()
+
+    def clean(w):
+        w = unicodedata.normalize("NFKD", w)
+        return re.sub(r"[^A-Z]", "", w.upper().replace("'", ""))
+
+    with torch.inference_mode():
+        lp = torch.log_softmax(mdl(torch.tensor(a16)[None]).logits, -1)
+    r = len(a16) / 16000 / lp.shape[1]
+
+    def align(ws):
+        seq, idx = [], []
+        for i, w in enumerate(ws):
+            t = clean(w)
+            if not t:
+                continue
+            if seq:
+                seq.append(vocab["|"]); idx.append(-1)
+            for c in t:
+                seq.append(vocab[c]); idx.append(i)
+        al, sc = F.forced_align(lp, torch.tensor([seq]), blank=vocab["<pad>"])
+        spans = F.merge_tokens(al[0], sc[0].exp())
+        out = {}
+        for sp, ii in zip(spans, idx):
+            if ii < 0:
+                continue
+            o = out.setdefault(ii, dict(s=sp.start * r, e=sp.end * r, p=[]))
+            o["e"] = sp.end * r
+            o["p"].append(float(sp.score))
+        for o in out.values():
+            o["p"] = float(np.mean(o["p"]))
+        return out
+
+    # the text file must hold only what is sung inside the clip (check it: render it with an image, trim by hand)
+    lo, hi = 0, len(words)
+    res = align(words)
+    print("caption words", len(words), "low-score", sum(1 for v in res.values() if v["p"] < 0.05))
+    line = []
+    for i, w in enumerate(words[lo:hi]):
+        if i in res:
+            line.append(dict(w=w, s=res[i]["s"], e=res[i]["e"], fa=res[i]["s"]))
+    lines = [line]
+    y, sr = librosa.load(VOC, sr=22050)
+    on = librosa.onset.onset_detect(y=y, sr=sr, hop_length=128, backtrack=True, units="time", delta=0.04)
+    for l in lines:
+        for x in l:
+            t = x["s"]
+            c = [o for o in on if t - 0.09 <= o <= t + 0.012]
+            x["t"] = round(float(max(c)) if c else float(t), 2)
+        for i in range(1, len(l)):
+            if l[i]["t"] <= l[i - 1]["t"] + 0.04:
+                l[i]["t"] = round(l[i - 1]["t"] + 0.05, 2)
+    json.dump(lines, open(WJ, "w"), indent=1)
 else:
     # ---------- 1. Whisper ----------
     from faster_whisper import WhisperModel
@@ -150,7 +215,7 @@ def held(word, n):
     core = re.sub(r"[,?]+$", "", word)
     tail = word[len(core):]
     m = re.search(r"[aeiouyAEIOUY]+", core)
-    if not m or n < 1 or m.end() - m.start() > 1:
+    if not m or n < 1 or m.end() - m.start() > 1 or len(core) <= 2:
         return [core + tail]
     v0, v1 = m.start(), m.end()
     vch = core[v1 - 1]
@@ -166,15 +231,37 @@ flat = [dict(t=x["t"], e=x["e"], w=censor(x["w"])) for l in lines for x in l]
 for i, x in enumerate(flat):
     x["nxt"] = flat[i + 1]["t"] if i + 1 < len(flat) else vend
     x["hold"] = x["nxt"] - x["t"]
+if args.text_file:
+    # CTC spans are short: take a word's end from the vocal level (first quiet frame before the next word)
+    quiet = rms < max(rms) * 0.12
+    for x in flat:
+        k0, k1 = np.searchsorted(rt, x["t"] + 0.12), np.searchsorted(rt, x["nxt"])
+        q = np.nonzero(quiet[k0:k1])[0]
+        x["e"] = float(rt[k0 + q[0]]) if len(q) else x["nxt"]
 # lines: break at sung pauses (gap after a word's end) or a sentence end with a small gap
 groups, cur = [], []
 for i, x in enumerate(flat):
     cur.append(x)
     gap = x["nxt"] - x["e"]
     endp = bool(re.search(r"[.?!]$", x["w"]))
-    if i + 1 == len(flat) or gap > 0.45 or (endp and gap > 0.12) or (x["hold"] > 0.9 and len(cur) >= 3) \
+    nx = flat[i + 1]["w"] if i + 1 < len(flat) else ""
+    capbreak = bool(args.text_file) and nx[:1].isupper() and nx.lower().strip(",?") not in KEEP_CAPS and len(cur) >= 2
+    if i + 1 == len(flat) or capbreak or gap > 0.45 or (endp and gap > 0.12) or (x["hold"] > 0.9 and len(cur) >= 3) \
             or len(cur) >= args.max_words:
         groups.append(cur); cur = []
+
+if args.text_file:
+    # a caption line never starts lowercase: glue such a group's first words back onto the line before
+    merged = []
+    for g in groups:
+        if merged and g[0]["w"][:1].islower():
+            k = next((i for i, x in enumerate(g) if x["w"][:1].isupper() and x["w"].lower() not in KEEP_CAPS), len(g))
+            if len(merged[-1]) + k <= args.max_words + 2:
+                merged[-1] = merged[-1] + g[:k]
+                g = g[k:]
+        if g:
+            merged.append(g)
+    groups = merged
 
 
 def mkwords(g):
@@ -191,10 +278,12 @@ def mkwords(g):
     return out
 
 
+SMALL = {"just", "the", "a", "an", "my", "in", "and", "with", "to", "of", "on", "up", "i", "you", "it", "but", "for",
+         "at", "your", "me", "we", "is", "so", "or", "be", "that", "this", "y", "de", "la", "el", "que", "en", "mi", "tu"}
 screens = []
 for g in groups:
     last = g[-1]
-    if len(g) >= 2 and last["hold"] >= 0.4:
+    if len(g) >= 2 and last["hold"] >= 0.4 and tidy(last["w"]).strip(",?'") not in SMALL:
         screens.append(dict(kind="phrase", words=mkwords(g[:-1])))
         w = re.sub(r"[.,!;:\"]+$", "", last["w"]).upper()
         n = int(min(3, (last["hold"] - 0.5) / 0.25)) if last["hold"] > 0.75 else 0
