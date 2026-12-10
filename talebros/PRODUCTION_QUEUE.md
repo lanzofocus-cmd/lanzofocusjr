@@ -12,7 +12,7 @@ Render: `scene.py --pct 50 --samples 14` as a run_in_background job (resumable, 
 | 1 | tb13 | Baker Street tunnel robbery (b1 #01) | sent |
 | 2 | tb14 | Mary Celeste (b2 #11) | sent |
 | 3 | tb15 | Tunguska (b2 #13) | sent |
-| 4 | tb16 | Antikythera mechanism (b2 #19) | sent |
+| 4 | tb16 | Antikythera mechanism (b2 #19) | sent v1 (rejected) → long redo v2 |
 | 5 | tb17 | Great Emu War (b2 #17) | queued |
 | 6 | tb18 | Flannan Isles lighthouse (b2 #23) | queued |
 | 7 | tb19 | Roanoke (b2 #12) | queued |
@@ -43,3 +43,13 @@ Render: `scene.py --pct 50 --samples 14` as a run_in_background job (resumable, 
 - Calm (robbery/heist/crime): Baker Street (tb13, done), Great Train Robbery, Brinks, Dillinger, Northfield, Gardner heist, Mona Lisa theft, Alcatraz escape.
 - Template for the energy code: `video/projects/tb15_tunguska/film.py` (`energy()`, `speed_lines()`, grade + chromatic split in `composite()`, riser in `mix()`)
   and `voices.py` (voice, speeds, ffmpeg chain).
+
+## Length rule (user, after tb16 v1: "make it longer, there is no time limit, everything is trash")
+- NO time limit. Target 60-80 s: narrator lines word for word, plus short voiced bro reactions (Rex/Theo/Jax, in character,
+  no facts/teaching) between them, never over the narrator. Aim for 20+ shots: a face close-up for each bro line
+  (speaker-label caption pill at the bottom, lip sync), wide/establishing shots for the narration, a camera move every 3-4 s.
+- Template: `video/projects/tb16_antikythera/` (`voices.py` LINES, `story.py` timeline computed from `vo/durations.json`
+  + `SHOTS` + `ACT` table, `scene.py` generic CU cameras, `film.py` bro captions + beat-aligned `music_track`).
+- Render budget: ~4.4 s/frame at `--pct 40 --samples 10`; a 70 s cut = ~2000 frames ≈ 2.5 h, so launch in background
+  (max 2 h per job; the render resumes). Keep the same quality for a whole shot (don't change settings mid-shot).
+- tb13-15 can get the same long treatment if the user asks.

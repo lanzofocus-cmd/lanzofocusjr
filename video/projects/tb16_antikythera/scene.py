@@ -237,7 +237,7 @@ def _a1(t):
     u = U("A1", t, False)
     gx, gy = group(t)
     z = S.floor_z("sea", gx, gy)
-    return (gx + S.lerp(-4.2, 2.2, ease(u)), gy - 4.6, z + 1.15), (gx, gy, z + 1.05), 19
+    return (gx + S.lerp(-4.2, 2.2, ease(u)), gy - 6.0, z + 1.2), (gx, gy, z + 1.05), 19
 
 
 @cam_fn("A2")
@@ -245,7 +245,7 @@ def _a2(t):
     u = U("A2", t)
     gx, gy = group(t)
     z = S.floor_z("sea", gx, gy)
-    return (gx + S.lerp(-3.6, 2.4, u), gy - S.lerp(5.2, 4.2, u), z + S.lerp(1.5, 1.9, u)), (gx, gy, z + 1.05), 18
+    return (gx + S.lerp(-3.6, 2.4, u), gy - S.lerp(6.6, 5.6, u), z + S.lerp(1.5, 1.9, u)), (gx, gy, z + 1.05), 18
 
 
 @cam_fn("B1")
