@@ -300,7 +300,7 @@ def hold_text(word, T, wt, longest=False):
             hs, he = h[1], h[2]
             core = word.rstrip("*,.!?'\"~")
             tail = word[len(core):]
-            m = list(re.finditer(r"[aeiouyAEIOUY]+", core))
+            m = list(re.finditer(r"[aeiouAEIOU]+|[yY](?![aeiouAEIOU])", core))   # y before a vowel is a consonant (IYONG: stretch the O)
             if len(m) >= 2 and core.lower().endswith("e") and m[-1].end() == len(core) and m[-1].group().lower() == "e":
                 m = m[:-1]       # silent final e: stretch the sounded vowel (MAAADE, not MADEEEE)
             g0, g1 = (m[-1].start(), m[-1].end()) if m else (len(core) - 1, len(core))
