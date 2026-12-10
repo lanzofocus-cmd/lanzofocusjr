@@ -251,13 +251,13 @@ def _a2(t):
 @cam_fn("B1")
 def _b1(t):
     u = U("B1", t)
-    return L((-1.4, -7.8, 1.1), (0.8, -6.4, 0.9), u), L((2.6, -2.4, 0.9), (2.9, -1.4, 0.6), u), 14
+    return L((-0.6, -7.2, 0.6), (2.3, -3.6, 0.5), u), L((3.0, -1.2, 0.5), (3.0, -1.2, 0.42), u), 24
 
 
 @cam_fn("B2")
 def _b2(t):
     u = U("B2", t)
-    return L((0.0, -7.4, 1.2), (1.2, -6.6, 1.4), u), L((2.8, -1.8, 0.9), (2.9, -1.5, 1.2), u), 14
+    return L((1.0, -4.8, 1.0), (2.6, -4.0, 1.25), u), L((3.5, -0.9, 0.95), (3.6, -1.1, 1.0), u), 22
 
 
 @cam_fn("C0")
@@ -287,7 +287,7 @@ def _d2(t):
 @cam_fn("D3")
 def _d3(t):
     u = U("D3", t)
-    return L((-1011.0, -0.3, 1.6), (-1022.0, -5.0, 6.0), u), L((-1000.0, 0.0, 7.0), (-996.0, 0.0, 5.5), u), 13
+    return L((-1008.6, -0.6, 1.3), (-1017.0, -4.5, 5.0), u), L((-1004.0, 0.0, 1.5), (-1002.0, 0.0, 3.2), u), 13
 
 
 @cam_fn("E1")
@@ -299,12 +299,12 @@ def _e1(t):
 @cam_fn("E2")
 def _e2(t):
     u = U("E2", t)
-    return L((499.0, -4.6, 3.1), (499.4, -5.4, 3.0), u), L((500.0, 0.4, 1.3), (500.0, 0.4, 1.3), u), 19
+    return L((500.0, -2.7, 2.15), (500.0, -2.3, 2.05), u), L((500.0, 1.3, 1.15), (500.0, 1.3, 1.15), u), 20
 
 
 @cam_fn("BLACK")
 def _blk(t):
-    return (499.0, -5.4, 3.0), (500.0, 0.4, 1.3), 19
+    return (500.0, -2.3, 2.05), (500.0, 1.3, 1.15), 20
 
 
 CU_SIDE = {"rex": -0.5, "theo": 0.55, "jax": 0.1}
@@ -312,18 +312,36 @@ CU_LAB_X = {"theo": -1.6, "rex": 1.1, "jax": -1.2}
 
 
 def make_cu(name):
-    who = S.SPEAKER[name[3:]]
+    line = name[3:]
+    who = S.SPEAKER[line]
     mode = S.MODE[name]
+    var = S.CU_VAR.get(line, "single")
+    partner = S.PARTNER.get(line)
 
     def f(t):
         u = U(name, t, False)
         (x, y), _, _, ex = S.state(who, t)
         fz = ex["z"]
+        if var == "two":
+            (px, py), _, _, _ = S.state(partner, t)
+            mx, my = (x + px) / 2, (y + py) / 2
+            if mode == "coast":
+                d = (abs(y - py) + 1.7) * 1.93 * S.lerp(1.0, 0.92, u)
+                return (mx + d, my, fz + 1.2), (mx, my, fz + 0.85), 26
+            d = (abs(x - px) + 1.7) * 1.93 * S.lerp(1.0, 0.92, u)
+            if mode == "lab":
+                return (mx, my - d, 1.95), (mx, my, 0.85), 26
+            return (mx, my - d, fz + 1.2), (mx, my, fz + 0.85), 26
+        if var == "low":
+            d = S.lerp(2.3, 1.9, u)
+            if mode == "coast":
+                return (x + d, y, fz + 0.3), (x, y, fz + 1.15), 22
+            return (x + CU_SIDE[who] * 1.2, y - d, fz + 0.3), (x, y, fz + 1.15), 22
         if mode == "sea":
             d = S.lerp(2.7, 2.3, u)
             return (x + CU_SIDE[who] * d * 1.4, y - d, fz + 1.08), (x, y, fz + 0.95), 26
         if mode == "lab":
-            return (x + CU_LAB_X[who] * (1.0 - 0.06 * u), -0.8, 1.55), (x, y, 0.93), S.lerp(31, 36, u)
+            return (x + CU_LAB_X[who] * (1.0 - 0.06 * u), -1.2, 1.85), (x, y, 0.95), S.lerp(34, 40, u)
         d = S.lerp(2.3, 1.9, u)
         return (x + d, y + CU_SIDE[who] * 0.9, fz + 1.08), (x, y, fz + 0.95), 26
     return f

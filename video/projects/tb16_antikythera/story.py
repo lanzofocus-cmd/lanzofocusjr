@@ -35,7 +35,7 @@ T = START
 T_DROP = T["n4"] + DUR["n4_onset"]
 T_SILENCE = T_DROP - 0.75
 _END_SPEECH = T["t5"] + DUR["t5"]
-T_BLACK = _END_SPEECH + 0.9
+T_BLACK = _END_SPEECH + 1.9
 T_LOGO = T_BLACK + 0.3
 END = T_LOGO + 2.4
 F_END = int(round(T_BLACK * FPS)) - 1
@@ -62,6 +62,8 @@ SHOTS = [
     (T_BLACK, "BLACK", "lab"),
 ]
 MODE = {n: m for _, n, m in SHOTS}
+CU_VAR = {"t1": "two", "r1": "low", "t2": "two", "r4": "low"}
+PARTNER = {"t1": "jax", "t2": "rex"}
 
 
 def shot_at(t):
@@ -104,7 +106,7 @@ def world_state(t):
     st["lab_k"] = 1.0 + 0.05 * math.sin(t * 9.0)
     st["table_glow"] = 90.0 * ec * ec
     st["gear_a"] = 0.9 * t + (5.0 * ec if mode == "coast" else 0.0) + (2.5 * seg(t, T["n3"], T["n3"] + 6) if mode == "lab" else 0.0)
-    st["lump"] = 0.55 * ease(seg(t, T["n2"] + 1.8, T["n2"] + 3.8)) if mode == "sea" else 0.0
+    st["lump"] = ease(seg(t, T["n2"] + 1.9, T["n2"] + 3.9)) if mode == "sea" else 0.0
     st["flash"] = math.exp(-(t - T_DROP) * 2.5) if t >= T_DROP and mode == "coast" else 0.0
     return st
 
@@ -120,7 +122,7 @@ def floor_z(mode, x, y):
 
 
 A2P = {"theo": (-1.4, -4.6), "rex": (0.4, -4.2), "jax": (1.8, -4.8)}
-LUMPP = {"theo": (3.9, -2.3), "rex": (1.4, -2.7), "jax": (2.6, -3.7)}
+LUMPP = {"theo": (2.0, 0.1), "rex": (3.9, -0.9), "jax": (5.0, -0.2)}
 LABP = {"theo": (499.95, 1.45), "rex": (500.85, 1.5), "jax": (499.1, 1.6)}
 COASTP = {"theo": (-1004.2, -1.6), "rex": (-1004.4, 0.2), "jax": (-1004.0, 1.9)}
 
@@ -167,7 +169,7 @@ def positions(sh, t):
                         lerp(-5.2 - 0.25 * ({"theo": 0, "rex": 1, "jax": 2}[w] % 2), A2P[w][1], u)) for w in WHO}
         if sh in ("B1", "B2") or sh.startswith("CU_"):
             k = ease(seg(t, T["n2"] - 0.4, T["n2"] + 0.9))
-            return {w: (lerp(A2P[w][0], LUMPP[w][0], k), lerp(A2P[w][1], LUMPP[w][1], k)) for w in WHO}
+            return {w: (lerp(A2P[w][0], LUMPP[w][0], k), lerp(A2P[w][1], LUMPP[w][1], k ** 2.5)) for w in WHO}
     if mode == "lab":
         return LABP
     if mode == "coast":
@@ -199,6 +201,8 @@ def state(who, t):
     if moving:
         p.update(walk_pose(t, 6.5, idx * 1.1, 22))
         return ret()
+    if who == "rex" and mode == "sea" and t > T["n2"] + 2.5 and sh != "E1":
+        p.update(la=62, ra=62, le=75, re=75)
     k = active_line(t)
     # listeners react, the speaker performs; before/after the lines idle looks
     if k is not None and (k in ACT) and MODE.get(sh) == mode:
@@ -238,7 +242,15 @@ def state(who, t):
             p.update(back=True, la=12, ra=12, bob=0.0, looky=-16)
             if sh == "D2" and who == "rex":
                 p.update(ra=lerp(12, 80, seg(t, T_DROP, T_DROP + 0.6)))
-        elif sh in ("E1", "E2"):
+        elif sh == "E2":
+            u = seg(t, E("t5") + 0.1, E("t5") + 0.5)
+            if who == "theo":
+                p.update(expr="deadpan", la=lerp(10, 150, u), le=lerp(6, 120, u), look=0, looky=6)
+            elif who == "rex":
+                p.update(expr="smirk" if u < 0.5 else "grin", ra=lerp(10, 60, u), re=70, la=lerp(10, 60, u), le=70, look=-6)
+            else:
+                p.update(expr="happy", ra=100 + 25 * math.sin(t * 9), re=20, la=100 - 25 * math.sin(t * 9), le=20, bob=6 * abs(math.sin(t * 7)))
+        elif sh == "E1":
             p.update(expr={"theo": "deadpan", "rex": "smirk", "jax": "happy"}[who], look=-4, looky=4)
         elif sh.startswith("CU_"):
             p.update(expr={"theo": "deadpan", "rex": "smirk", "jax": "grin"}[who])
@@ -252,6 +264,17 @@ def state(who, t):
 def draw(c, who, t, back=False, talk=0.0):
     _, _, p, ex = state(who, t)
     p = dict(p)
+    ph = {"theo": 0.0, "rex": 1.7, "jax": 3.1}[who]
+    if "walk" not in p and not (back or p.get("back")):
+        k_ = active_line(t)
+        if k_ is not None and SPEAKER[k_] == who:         # arm beats and head tilt while speaking (time-based, so the
+            p["ra"] = p.get("ra", 10) + 20 * math.sin(t * 8 + ph)      # 3D card sprite and the film sprite match exactly)
+            p["la"] = p.get("la", 10) + 12 * math.sin(t * 6.5 + ph + 1)
+            p["tilt"] = 5 * math.sin(t * 3.1 + ph)
+            p["lean"] = 2.5 * math.sin(t * 2.3 + ph)
+        else:                                             # idle sway for the listeners
+            p["lean"] = 1.2 * math.sin(t * 1.7 + ph)
+            p["tilt"] = 2.0 * math.sin(t * 1.1 + ph)
     if back or p.get("back"):
         p["back"] = True
         p["talk"] = 0

@@ -252,12 +252,13 @@ def build(seed=16):
         tag("sea", K.prim("cone", f"weed{i}", (wx, wy, hsea(wx, wy) + h_ / 2), M["weed"], scale=(0.12, 0.05, h_ / 2), vertices=5, radius1=1.0, radius2=0.1, depth=2.0))
     # the lump: corroded blob + half-exposed gear
     lx, ly = 3.0, -1.2
-    D["lump"] = K.prim("ico_sphere", "lump", (lx, ly, hsea(lx, ly) + 0.12), M["lump"], scale=(0.46, 0.34, 0.3), subdivisions=3, smooth=True)
-    gv, gf = gear_mesh(0.42, 26, 0.06)
+    D["lump"] = K.prim("ico_sphere", "lump", (lx, ly, hsea(lx, ly) + 0.12), M["lump"], scale=(0.5, 0.38, 0.33), subdivisions=3, smooth=True)
+    gv, gf = gear_mesh(0.46, 26, 0.06)
     D["lumpgear"] = K.obj("lumpgear", gv, gf, [M["gearc"]])
-    D["lumpgear"].location = (lx - 0.05, ly - 0.30, hsea(lx, ly) + 0.34)
+    D["lumpgear"].location = (lx - 0.05, ly - 0.40, hsea(lx, ly) + 0.42)
     D["lumpgear"].rotation_euler = (math.radians(20), 0, math.radians(8))
-    tag("sea", [D["lump"], D["lumpgear"]])
+    D["lump_light"] = K.light("lumpl", "POINT", (lx + 0.3, ly - 1.2, 1.2), 140, (1.0, 0.82, 0.5), 0.4)
+    tag("sea", [D["lump"], D["lumpgear"], D["lump_light"]])
     # fish schools (animated)
     D["fish"] = []
     for i in range(26):
@@ -539,9 +540,12 @@ def update(D, st):
     for go, gt, dirn, i in D["gears"]:
         _set("gr" + go.name, go, "rotation_euler", (0.0, dirn * st["gear_a"] * 30.0 / gt, 0.0), 1e-4)
     # lump
-    lz = st["lump"]
-    _set("lumpz", D["lump"], "location", (3.0, -1.2, hsea(3.0, -1.2) + 0.12 + lz), 1e-4)
-    _set("lumpgz", D["lumpgear"], "location", (2.95, -1.5, hsea(3.0, -1.2) + 0.34 + lz), 1e-4)
+    p_ = st["lump"]                                   # 0 on the seabed ... 1 carried at Rex's chest
+    h0, h1 = hsea(3.0, -1.2) + 0.12, hsea(3.8, -0.9) + 0.45
+    lp = (3.0 + 0.55 * p_, -1.2 - 0.15 * p_, h0 + (h1 - h0) * p_ + 0.35 * math.sin(math.pi * min(1.0, p_)))
+    _set("lumpz", D["lump"], "location", lp, 1e-4)
+    _set("lumpgz", D["lumpgear"], "location", (lp[0] - 0.05, lp[1] - 0.40, lp[2] + 0.30 - 0.18 * p_), 1e-4)
+    _set("lumpgr", D["lumpgear"], "rotation_euler", (math.radians(20 - 20 * p_), 0, math.radians(8) * (1 - p_)), 1e-4)
     # bubbles and plankton
     for o, bx, by, sp, ph in D["bubbles"]:
         z = (t * sp + ph) % 9.0
