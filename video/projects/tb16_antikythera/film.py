@@ -48,7 +48,7 @@ BRO_COL = {"rex": "#ff6a5a", "theo": "#62b0ff", "jax": "#ffd23a"}
 def bro_caption(c, t):
     for k, txt in BRO.items():
         t0, d = S.T[k], V.dur[k]
-        if not (t0 - 0.1 <= t < t0 + d + 0.35):
+        if not (t0 - 0.1 <= t < t0 + d + 0.08):
             continue
         who = S.SPEAKER[k]
         col = rgb(BRO_COL[who])
