@@ -12,7 +12,7 @@ Render: `scene.py --pct 50 --samples 14` as a run_in_background job (resumable, 
 | 1 | tb13 | Baker Street tunnel robbery (b1 #01) | sent |
 | 2 | tb14 | Mary Celeste (b2 #11) | sent |
 | 3 | tb15 | Tunguska (b2 #13) | sent |
-| 4 | tb16 | Antikythera mechanism (b2 #19) | sent v1 (rejected) → long redo v2 |
+| 4 | tb16 | Antikythera mechanism (b2 #19) | sent v1 (rejected) → long redo v2 → improved v3 (sent) |
 | 5 | tb17 | Great Emu War (b2 #17) | queued |
 | 6 | tb18 | Flannan Isles lighthouse (b2 #23) | queued |
 | 7 | tb19 | Roanoke (b2 #12) | queued |
@@ -53,3 +53,12 @@ Render: `scene.py --pct 50 --samples 14` as a run_in_background job (resumable, 
 - Render budget: ~4.4 s/frame at `--pct 40 --samples 10`; a 70 s cut = ~2000 frames ≈ 2.5 h, so launch in background
   (max 2 h per job; the render resumes). Keep the same quality for a whole shot (don't change settings mid-shot).
 - tb13-15 can get the same long treatment if the user asks.
+
+## tb16 v3 template notes (camera + acting + render lessons)
+- Per-line close-up camera: `CU_VAR` in story.py (`single` default, `low` = low angle, `two` = two-shot only when the pair is adjacent and the
+  camera stays close; a bro with another bro between them makes the two-shot too wide, so use single/low). Lab/coast need their own offsets.
+- Acting: gestures must be time-based (sin of t per bro), never voice-envelope based, because the film draws the vector bros only through the
+  holes the 3D render cut from the same sprite; only the mouth (inside the head) may differ. Changing a pose means re-rendering the frames.
+- Render lessons: run only ONE scene.py at a time; the dial/texture glitch (black discs) appeared in some runs of frames after a long render.
+  After every long render, re-render every ~8th frame into a temp OUTDIR and compare black-pixel counts per frame (not just pixel diffs),
+  then re-render any differing runs. Always rerun `volumedetect` with -hide_banner.
