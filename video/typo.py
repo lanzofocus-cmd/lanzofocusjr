@@ -311,7 +311,7 @@ def hold_text(word, T, wt, longest=False):
             if not single and len(m) >= 2:
                 # multi-syllable, built up like it is sung: MI, MII, MIII, MIIIDNI, MIIIDNII ... MIIIDNIIIIIIGHT
                 # (only ever adds letters; later syllables appear with their vowel, the final consonants last)
-                Rs = [3, 4] if len(m) == 2 else [1] * (len(m) - 1) + [4]   # 2 syllables: both stretch a little; 3+: only the last vowel (BROKENHEARTED stays readable)
+                Rs = ([1, 4] if hs - wt > 0.15 else [3, 4]) if len(m) == 2 else [1] * (len(m) - 1) + [4]   # 2 syllables: both stretch a little; 3+: only the last vowel (BROKENHEARTED stays readable)
                 stages = []           # (start time, text)
                 t = wt
                 def gtxt(g, r):       # a vowel group stretched to r letters (EA keeps its A, OO never gets shorter than OO)
@@ -621,8 +621,9 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
         if ci >= 0:
             kind, words, times, st = cards[ci]
             en = starts[ci + 1] if ci + 1 < len(cards) else end
-            if kind in ("p", "x", "b") and en - max(times) > 3.2:      # long instrumental gap: the lyric leaves 2.5 s after its last word
-                en = max(times) + 2.5
+            _lt = max([max(times)] + [h[2] for h in HOLDS if any(abs(h[0] - t_) < 0.03 for t_ in times)])  # a held note keeps its word up
+            if kind in ("p", "x", "b") and en - _lt > 3.2:      # long instrumental gap: the lyric leaves 2.5 s after its last word
+                en = _lt + 2.5
             local = T - st
             ed = min(exit_d, 0.2 * (en - st)) if smooth else exit_d  # very short cards: keep the exit tiny
             out_p = clamp((T - (en - ed)) / max(ed, 1e-3))  # exit
