@@ -12,7 +12,7 @@ from rapidocr_onnxruntime import RapidOCR
 
 src, out = sys.argv[1], sys.argv[2]
 SPLIT = "nosplit" not in sys.argv[3:]          # English: re-split words OCR ran together (wordninja)
-CONF = 0.85
+CONF = float(next((a[5:] for a in sys.argv[3:] if a.startswith("conf=")), "0.85"))
 JUNK = re.compile(r"tiktok|@|discover|creators|windows|media player|favorites|showcase|^file$|^view$|^play$|"
                   r"^help$|^go$|lyrics|^\W*$|^-?\d+[:.]\d+", re.I)
 ocr = RapidOCR()
@@ -84,3 +84,18 @@ for fr in frames:
     # else: the window sits inside what we already have
 open(out, "w").write(" ".join(seq) + "\n")
 print(len(frames), "frames ->", len(seq), "words")
+
+# second reading for growing / one-caption-at-a-time styles: keep each caption at its fullest form
+norm = lambda s: re.sub(r"[^\w' ]", "", s.lower()).strip()
+caps = []
+for i, c in enumerate(frames):
+    if not c:
+        continue
+    nxt = next((x for x in frames[i + 1:] if x), "")
+    if nxt and norm(nxt).startswith(norm(c)) and norm(nxt) != norm(c):
+        continue
+    if caps and norm(caps[-1]) == norm(c):
+        continue
+    caps.append(c)
+open(out + ".grow.txt", "w").write(" ".join(caps) + "\n")
+print("growing-caption reading:", len(" ".join(caps).split()), "words")

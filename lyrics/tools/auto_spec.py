@@ -56,7 +56,14 @@ elif args.text_file:
     proc = Wav2Vec2Processor.from_pretrained(name)
     mdl = Wav2Vec2ForCTC.from_pretrained(name).eval()
     vocab = proc.tokenizer.get_vocab()
-    words = open(args.text_file).read().split()
+    tl = [l.split() for l in open(args.text_file).read().splitlines() if l.strip()]
+    words = [w for l in tl for w in l]
+    lstart = set()
+    n = 0
+    for l in tl:
+        if len(tl) > 1:
+            lstart.add(n)
+        n += len(l)
 
     def clean(w):
         w = unicodedata.normalize("NFKD", w)
@@ -96,7 +103,7 @@ elif args.text_file:
     line = []
     for i, w in enumerate(words[lo:hi]):
         if i in res:
-            line.append(dict(w=w, s=res[i]["s"], e=res[i]["e"], fa=res[i]["s"]))
+            line.append(dict(w=w, s=res[i]["s"], e=res[i]["e"], fa=res[i]["s"], ls=i in lstart))
     lines = [line]
     y, sr = librosa.load(VOC, sr=22050)
     on = librosa.onset.onset_detect(y=y, sr=sr, hop_length=128, backtrack=True, units="time", delta=0.04)
@@ -227,7 +234,8 @@ def held(word, n):
     return steps
 
 
-flat = [dict(t=x["t"], e=x["e"], w=censor(x["w"])) for l in lines for x in l]
+flat = [dict(t=x["t"], e=x["e"], w=censor(x["w"]), ls=x.get("ls", False)) for l in lines for x in l]
+HAS_LS = any(x["ls"] for x in flat)
 for i, x in enumerate(flat):
     x["nxt"] = flat[i + 1]["t"] if i + 1 < len(flat) else vend
     x["hold"] = x["nxt"] - x["t"]
@@ -245,12 +253,15 @@ for i, x in enumerate(flat):
     gap = x["nxt"] - x["e"]
     endp = bool(re.search(r"[.?!]$", x["w"]))
     nx = flat[i + 1]["w"] if i + 1 < len(flat) else ""
-    capbreak = bool(args.text_file) and nx[:1].isupper() and nx.lower().strip(",?") not in KEEP_CAPS and len(cur) >= 2
+    if HAS_LS:      # the text file has one caption line per line: break exactly there
+        capbreak = i + 1 < len(flat) and flat[i + 1]["ls"]
+    else:
+        capbreak = bool(args.text_file) and nx[:1].isupper() and nx.lower().strip(",?") not in KEEP_CAPS and len(cur) >= 2
     if i + 1 == len(flat) or capbreak or gap > 0.45 or (endp and gap > 0.12) or (x["hold"] > 0.9 and len(cur) >= 3) \
             or len(cur) >= args.max_words:
         groups.append(cur); cur = []
 
-if args.text_file:
+if args.text_file and not HAS_LS:
     # a caption line never starts lowercase: glue such a group's first words back onto the line before
     merged = []
     for g in groups:
