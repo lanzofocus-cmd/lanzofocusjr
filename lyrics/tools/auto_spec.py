@@ -150,7 +150,7 @@ def held(word, n):
     core = re.sub(r"[,?]+$", "", word)
     tail = word[len(core):]
     m = re.search(r"[aeiouyAEIOUY]+", core)
-    if not m or n < 1:
+    if not m or n < 1 or m.end() - m.start() > 1:
         return [core + tail]
     v0, v1 = m.start(), m.end()
     vch = core[v1 - 1]
