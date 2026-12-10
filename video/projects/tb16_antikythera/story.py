@@ -62,7 +62,7 @@ SHOTS = [
     (T_BLACK, "BLACK", "lab"),
 ]
 MODE = {n: m for _, n, m in SHOTS}
-CU_VAR = {"r1": "low", "t2": "low", "r4": "low"}
+CU_VAR = {"t2": "low", "r4": "low"}
 PARTNER = {"t1": "jax", "t2": "rex"}
 
 

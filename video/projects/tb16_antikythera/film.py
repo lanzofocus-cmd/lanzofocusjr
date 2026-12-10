@@ -125,6 +125,8 @@ def onscreen(pts, margin=0):
 def mood(t, who):
     mode = S.MODE[S.shot_at(t)]
     if mode == "sea":
+        if S.shot_at(t) == "CU_j1":
+            return (0.78, 0.9, 0.97)
         return (0.94, 0.98, 0.96)
     if mode == "lab":
         return (1.0, 0.82, 0.62)

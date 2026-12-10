@@ -86,8 +86,8 @@ def build(seed=16):
     M["clay2"] = K.noisy("clay2", hexc("#7a4a30"), hexc("#a8764f"), 8.0, 0.85, 0.4)
     M["rock"] = K.noisy("rock", hexc("#4b5359"), hexc("#7a8288"), 3.0, 0.95, 0.7)
     M["weed"] = K.noisy("weed", hexc("#2e6b3a"), hexc("#5d9a50"), 4.0, 0.8, 0.0)
-    M["lump"] = K.noisy("lump", hexc("#3d4a3a"), hexc("#7a6a3c"), 9.0, 0.9, 1.0, 0.35, 0.7)
-    M["gearc"] = K.noisy("gearc", hexc("#4f5b38"), hexc("#8a6f33"), 14.0, 0.85, 0.7, 0.3, 0.7, metal=0.4)
+    M["lump"] = K.noisy("lump", hexc("#2f2a22"), hexc("#7b5e2c"), 9.0, 0.9, 1.0, 0.35, 0.7)
+    M["gearc"] = K.noisy("gearc", hexc("#5a4524"), hexc("#b98a3c"), 14.0, 0.85, 0.7, 0.3, 0.7, metal=0.4)
     M["bronze"] = K.noisy("bronze", hexc("#8a5a1d"), hexc("#d49a3a"), 10.0, 0.38, 0.1, 0.3, 0.7, metal=1.0)
     M["bronzed"] = K.noisy("bronzed", hexc("#4a2f10"), hexc("#7a5320"), 10.0, 0.5, 0.2, 0.3, 0.7, metal=1.0)
     M["stone"] = K.noisy("stone", hexc("#7d6f5e"), hexc("#a99a84"), 5.0, 0.9, 0.5)
@@ -121,7 +121,9 @@ def build(seed=16):
     d.line(pts, fill=(236, 190, 96), width=5)
     d.ellipse([c0 - 30, c0 - 30, c0 + 30, c0 + 30], fill=(236, 190, 96))
     dial_path = os.path.join(TEX, "dial.png")
-    im.save(dial_path)
+    _tmp = dial_path + f".{os.getpid()}.tmp.png"
+    im.save(_tmp)
+    os.replace(_tmp, dial_path)
     M["dial"] = K.image_mat("dial", dial_path, emit=0.0, rough=0.4)[0]
     M["dial"].node_tree.nodes["Principled BSDF"].inputs["Metallic"].default_value = 0.7
     _nt = M["dial"].node_tree

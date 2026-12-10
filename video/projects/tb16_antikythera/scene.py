@@ -222,8 +222,8 @@ def group(t):
 def _h1(t):
     u = U("H1", t)
     a = math.radians(S.lerp(-125.0, -62.0, u))
-    r = S.lerp(1.05, 0.85, u)
-    return (LAB_C[0] + r * math.cos(a), LAB_C[1] + r * math.sin(a), 1.62 - 0.1 * u), (LAB_C[0] + 0.02, LAB_C[1], 1.45), 28
+    r = S.lerp(1.5, 0.8, u)
+    return (LAB_C[0] + r * math.cos(a), LAB_C[1] + r * math.sin(a), 1.7 - 0.2 * u), (LAB_C[0] + 0.02, LAB_C[1], 1.45), S.lerp(22, 30, u)
 
 
 @cam_fn("H2")
@@ -251,7 +251,7 @@ def _a2(t):
 @cam_fn("B1")
 def _b1(t):
     u = U("B1", t)
-    return L((-0.6, -7.2, 0.6), (2.3, -3.6, 0.5), u), L((3.0, -1.2, 0.5), (3.0, -1.2, 0.42), u), 24
+    return L((-0.6, -7.2, 0.6), (2.3, -3.6, 0.5), u), L((3.0, -1.2, 0.5), (3.0, -1.2, 0.42), u), 19
 
 
 @cam_fn("B2")
@@ -269,7 +269,7 @@ def _c0(t):
 @cam_fn("C2")
 def _c2(t):
     u = U("C2", t)
-    return L((499.82, -1.35, 1.52), (500.18, -1.05, 1.46), u), L((500.0, 0.0, 1.46), (500.04, 0.0, 1.45), u), 24
+    return L((501.3, -2.2, 1.55), (500.9, -1.9, 1.5), u), L((500.0, 0.4, 1.35), (500.0, 0.4, 1.35), u), 27
 
 
 @cam_fn("D1")
@@ -307,6 +307,14 @@ def _blk(t):
     return (500.0, -2.3, 2.05), (500.0, 1.3, 1.15), 20
 
 
+# per-line close-up camera: (arc start deg, arc end deg, dist start, dist end, lens, extra height). Mixed sides, pushes, pulls
+CU_ARC = {
+    "j1": (-18, 6, 3.0, 2.6, 1.7, 1.4, 0.0), "t1": (20, 8, 2.6, 2.8, 1.6, 1.3, 0.0), "j2": (0, 0, 2.4, 2.4, 1.5, 1.15, 0.1),
+    "r1": (-14, 10, 2.8, 2.4, 1.6, 1.3, 0.0), "j3": (-22, -8, 2.6, 2.2, 1.6, 1.25, 0.1), "r2": (15, -10, 2.6, 2.6, 1.7, 1.45, 0.0),
+    "t3": (-25, -10, 2.4, 2.2, 1.5, 1.2, 0.0), "j4": (22, 6, 2.6, 2.2, 1.5, 1.2, 0.1), "r3": (-15, 15, 2.6, 2.6, 1.6, 1.4, 0.0),
+    "j5": (-8, 12, 2.8, 2.2, 1.8, 1.25, 0.0), "t4": (25, 10, 2.6, 2.3, 1.6, 1.3, 0.0),
+    "j6": (-30, -12, 2.6, 2.2, 1.6, 1.25, 0.0), "t5": (12, 0, 2.4, 2.1, 1.5, 1.2, 0.0),
+}
 CU_SIDE = {"rex": -0.5, "theo": 0.55, "jax": 0.1}
 CU_LAB_X = {"theo": -1.6, "rex": 1.1, "jax": -1.2}
 
@@ -337,13 +345,18 @@ def make_cu(name):
             if mode == "coast":
                 return (x + d, y, fz + 0.3), (x, y, fz + 1.15), 22
             return (x + CU_SIDE[who] * 1.2, y - d, fz + 0.3), (x, y, fz + 1.15), 22
+        a0, a1, d0, d1, w0, w1, dz = CU_ARC.get(line, (0.0, 0.0, 2.7, 2.3, 1.5, 1.3, 0.0))
+        a = math.radians(S.lerp(a0, a1, u))
+        d = S.lerp(d0, d1, u)
+        ln = d * 13.5 / S.lerp(w0, w1, u)
         if mode == "sea":
-            d = S.lerp(2.7, 2.3, u)
-            return (x + CU_SIDE[who] * d * 1.4, y - d, fz + 1.08), (x, y, fz + 0.95), 26
+            return (x + d * math.sin(a), y - d * math.cos(a), fz + 1.08 + dz), (x, y, fz + 0.95), ln
         if mode == "lab":
-            return (x + CU_LAB_X[who] * (1.0 - 0.06 * u), -1.2, 1.85), (x, y, 0.95), S.lerp(34, 40, u)
-        d = S.lerp(2.3, 1.9, u)
-        return (x + d, y + CU_SIDE[who] * 0.9, fz + 1.08), (x, y, fz + 0.95), 26
+            d *= 0.9
+            a = math.radians(S.lerp(34, 26, u)) * (1 if CU_LAB_X[who] > 0 else -1)
+            return (x + d * math.sin(a), y - d * math.cos(a), 1.8 + dz), (x, y, 0.95), ln * 1.3
+        d *= 0.9
+        return (x + d * math.cos(a), y + d * math.sin(a), fz + 1.08 + dz), (x, y, fz + 0.95), ln
     return f
 
 
