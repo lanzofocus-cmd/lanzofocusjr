@@ -125,7 +125,7 @@ def onscreen(pts, margin=0):
 def mood(t, who):
     mode = S.MODE[S.shot_at(t)]
     if mode == "sea":
-        return (0.86, 0.97, 1.0)
+        return (0.94, 0.98, 0.96)
     if mode == "lab":
         return (1.0, 0.82, 0.62)
     ec = S.eclipse(t)
