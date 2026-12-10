@@ -270,7 +270,12 @@ def syl_text(word, T, wt, nxt):
     parts = syllable_parts(word)
     if len(parts) == 1:
         return word
-    span = min((nxt or wt + 0.7) - wt, 0.9)
+    for e in SYLT:   # exact syllable times from edit.py SYLTIMES = {pin: [start of 2nd part, 3rd part ...]}
+        if abs(e[0] - wt) < 0.03:
+            k = sum(1 for x in e[1] if T >= x)
+            k = min(len(parts) - 1, k)
+            return parts[k] + ("~" if k < len(parts) - 1 else "")
+    span = min((nxt or wt + 0.7) - wt, SYL_MAX)
     if span < 0.16:  # next word follows at once: show it whole (never a half word next to the next one)
         return word
     k = int((T - wt) / (span / len(parts)))
@@ -278,7 +283,9 @@ def syl_text(word, T, wt, nxt):
     return parts[k] + ("~" if k < len(parts) - 1 else "")  # partial words end in "~" until the whole word is sung
 
 
-HOLD_LETTER = 0.07  # held note: one more letter every 0.07 s
+SYLT = []         # [(pin, [part start times])] in output time
+SYL_MAX = 0.9     # longest time a syllable build is spread over (slow songs: SYL_MAX in edit.py)
+HOLD_LETTER = 0.25  # held note: one more letter every 0.25 s (user)
 MOTION_T = 0.26   # seconds a word's glide / motion blur lasts (alpha lands faster, so the text still starts on the sung frame)
 HOLD_STEP = 0.3   # held note: one more letter every 0.3 s
 HOLDS = []        # [(word pin time, hold start, hold end)] in output time (from mod.HOLDS)
@@ -315,7 +322,7 @@ def hold_text(word, T, wt, longest=False):
                     base = "".join(core[(m[j - 1].end() if j else 0):m[j].start()] + gtxt(m[j], Rs[j]) for j in range(gi))
                     if gi:
                         t = max(t, hs)
-                        step = min(0.12, (he - hs) / (Rs[gi] + 1))
+                        step = HOLD_LETTER
                     else:
                         step = HOLD_LETTER
                     for r in range(1, Rs[gi] + 1):
@@ -474,7 +481,10 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
     flip_beats: song edits also flip the background every N beats inside a long phrase card."""
     style = mod.STYLE
     pfont = getattr(mod, "FONT", "serif") if style == "burgundy" else "grotesk"
-    global LOGO, LOGO_W, ENDLOGO_W, HOLDS
+    global LOGO, LOGO_W, ENDLOGO_W, HOLDS, SYL_MAX, SYLT
+    _po0 = (mod.PREROLL[1] - mod.PREROLL[0]) if getattr(mod, 'PREROLL', None) else 0.0
+    SYLT = [(k + _po0 - mod.CLIP[0], [x + _po0 - mod.CLIP[0] for x in v]) for k, v in getattr(mod, 'SYLTIMES', {}).items()]
+    SYL_MAX = float(getattr(mod, 'SYL_MAX', 0.9))
     if getattr(mod, "HOLDS", None):
         _po = (mod.PREROLL[1] - mod.PREROLL[0]) if getattr(mod, "PREROLL", None) else 0.0
         _ho = _po - mod.CLIP[0]
