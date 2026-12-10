@@ -35,6 +35,7 @@ NARR = {
     "n5": ("It became known as the Antikythera Mechanism, one of the most extraordinary machines ever discovered from the ancient world.", ("ANTIKYTHERA", "MECHANISM,", "EXTRAORDINARY")),
 }
 UNTIL = {k: 1e9 for k in NARR}
+UNTIL["h"] = S.T["n1"] - 0.15
 CAP_Y = {k: 200 for k in NARR}
 BRO = {"j1": "Guys... why is it so dark down here?", "t1": "Because we're underwater, Jax.", "j2": "Right. Obviously.",
        "r1": "Keep moving. There's something down here.", "j3": "Is that... a clock?", "t2": "It's way too old to be a clock.",
@@ -448,7 +449,7 @@ def music_track(n):
     loop[:xf] *= ramp
     loop[-xf:] *= ramp[::-1]
     p = int(v0 * SR)
-    while p > -L:
+    while p > 0:
         lo = max(0, p - L)
         piece = loop[L - (p - lo):]
         out[lo:p] += piece[:p - lo]
