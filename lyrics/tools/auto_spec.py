@@ -21,6 +21,7 @@ ap.add_argument("--prompt-file", default=None)
 ap.add_argument("--max-words", type=int, default=8)
 ap.add_argument("--lang", default="en")
 ap.add_argument("--reuse", action="store_true")
+ap.add_argument("--from-t", type=float, default=0.0, help="text mode: singing starts after this time")
 ap.add_argument("--text-file", default=None, help="word list from ocr_captions.py: align it instead of Whisper")
 args = ap.parse_args()
 P = os.path.abspath(args.proj)
@@ -69,9 +70,11 @@ elif args.text_file:
         w = unicodedata.normalize("NFKD", w)
         return re.sub(r"[^A-Z]", "", w.upper().replace("'", ""))
 
+    off = args.from_t
+    a_al = a16[int(off * 16000):]
     with torch.inference_mode():
-        lp = torch.log_softmax(mdl(torch.tensor(a16)[None]).logits, -1)
-    r = len(a16) / 16000 / lp.shape[1]
+        lp = torch.log_softmax(mdl(torch.tensor(a_al)[None]).logits, -1)
+    r = len(a_al) / 16000 / lp.shape[1]
 
     def align(ws):
         seq, idx = [], []
@@ -89,8 +92,8 @@ elif args.text_file:
         for sp, ii in zip(spans, idx):
             if ii < 0:
                 continue
-            o = out.setdefault(ii, dict(s=sp.start * r, e=sp.end * r, p=[]))
-            o["e"] = sp.end * r
+            o = out.setdefault(ii, dict(s=off + sp.start * r, e=off + sp.end * r, p=[]))
+            o["e"] = off + sp.end * r
             o["p"].append(float(sp.score))
         for o in out.values():
             o["p"] = float(np.mean(o["p"]))
@@ -222,7 +225,7 @@ def held(word, n):
     core = re.sub(r"[,?]+$", "", word)
     tail = word[len(core):]
     m = re.search(r"[aeiouyAEIOUY]+", core)
-    if not m or n < 1 or m.end() - m.start() > 1 or len(core) <= 2:
+    if not m or n < 1 or m.end() - m.start() > 1 or len(core) <= 2 or m.start() == 0:
         return [core + tail]
     v0, v1 = m.start(), m.end()
     vch = core[v1 - 1]
@@ -257,6 +260,8 @@ for i, x in enumerate(flat):
         capbreak = i + 1 < len(flat) and flat[i + 1]["ls"]
     else:
         capbreak = bool(args.text_file) and nx[:1].isupper() and nx.lower().strip(",?") not in KEEP_CAPS and len(cur) >= 2
+    if HAS_LS:
+        gap = 0.0      # caption lines decide the screens; pauses inside a line only make the last word BIG
     if i + 1 == len(flat) or capbreak or gap > 0.45 or (endp and gap > 0.12) or (x["hold"] > 0.9 and len(cur) >= 3) \
             or len(cur) >= args.max_words:
         groups.append(cur); cur = []
