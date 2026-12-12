@@ -9,7 +9,7 @@ import { validateSession } from "@/lib/auth/service";
 import { redirectBase, sessionToken } from "@/lib/auth/http";
 
 const PUBLIC_PAGES = new Set(["/login"]);
-const PUBLIC_API = new Set(["/api/auth/login", "/api/auth/logout", "/api/auth/recover", "/api/auth/session"]);
+const PUBLIC_API = new Set(["/api/health", "/api/auth/login", "/api/auth/logout", "/api/auth/recover", "/api/auth/session"]);
 const SETUP_API = new Set(["/api/auth/password"]);
 
 export async function proxy(req: NextRequest) {

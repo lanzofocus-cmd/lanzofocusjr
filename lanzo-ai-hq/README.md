@@ -74,3 +74,8 @@ center, Web Push when the app is closed) come only from real events. See
 Read `docs/phase-2-plan.md`: the checklist, credentials, migration and worker plans, monthly cost
 estimate and recommended order. Nothing there runs, bills, migrates or deploys without your
 approval.
+
+Staging (approved): `docs/staging.md` walks through creating the separate staging Supabase
+project from an iPhone and running `npm run staging:check | staging:migrate | staging:test |
+staging:smoke`. Deployment preparation (Dockerfile, `/api/health`, `npm run predeploy:check`) and
+host costs: `docs/deployment.md`. Supabase Auth plan: `docs/supabase-auth-migration.md`.

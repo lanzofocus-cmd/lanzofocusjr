@@ -28,7 +28,24 @@ requires a valid server-side session. Sign-in is not a client-side screen: the c
   the auth file cannot be replayed as a session.
 - Recovery codes are about 100 bits each, stored as SHA-256 and single-use.
 - Auth data is kept in `.data/auth.json` (override with `HQ_AUTH_FILE`), file mode 0600, git-ignored,
-  and never included in the snapshot sent to browsers.
+  and never included in the snapshot sent to browsers. With `HQ_STORE=supabase` it is one row in
+  `public.hq_auth_state` instead. RLS is on with no policies, and anon/authenticated have no
+  grants, so only the server's own connection can read it.
+
+## Database access (HQ_STORE=supabase)
+
+- The HQ server is the only database client. It connects with `SUPABASE_DB_URL`, which holds the
+  database password: server-only, never logged, and refused in `NEXT_PUBLIC_` variables. Set
+  `SUPABASE_DB_CA_CERT` so TLS verifies the server. `predeploy:check` requires it.
+- RLS is on for every table, as defence in depth if anyone calls the Supabase Data API with the
+  publishable key. 37 checks (`scripts/db/security-checks.mjs`) run in one rolled-back
+  transaction. They simulate anonymous visitors, signed-in non-members, the CEO and a viewer
+  exactly as Supabase's API does (role + JWT claims). Run them with `npm run staging:test` on
+  staging, or `npm run test:db` on any Postgres.
+- `guard_spending_settings` refuses limit raises and spending resumes from the `anon` and
+  `authenticated` roles. The server's connection may raise only after the password check in the
+  app.
+- Staging tools refuse your production project ref and never print connection strings.
 
 ## Sessions
 
@@ -98,7 +115,8 @@ The initial setup password is six digits. It is safe here **only** because of ho
 
 ## Moving to Supabase Auth (Phase 2)
 
-The local provider sits behind `lib/auth/service.ts`. With Supabase:
+Full plan: `docs/supabase-auth-migration.md`. In short, the local provider sits behind
+`lib/auth/service.ts`. With Supabase:
 
 1. Create the CEO user in Supabase Auth (email + password), add their user id to
    `company_members` with role `ceo`, and turn on MFA (TOTP or passkey).

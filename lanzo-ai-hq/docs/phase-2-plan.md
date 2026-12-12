@@ -1,8 +1,12 @@
-# Phase 2 plan (awaiting CEO approval)
+# Phase 2 plan
 
-Nothing in this plan has been switched on. Paid AI execution is off (`HQ_AI_EXECUTION` is not
-`enabled` and no Anthropic key is configured). No Supabase project has been modified, and nothing
-has been deployed.
+Approved so far (December 2026): staging database work and deployment preparation, with AI
+execution off. **Not approved yet:** the production migration, any deployment, live AI execution.
+Paid AI execution is off (`HQ_AI_EXECUTION` is not `enabled` and no Anthropic key is configured).
+Your existing Supabase project has not been touched, and nothing has been deployed.
+
+Staging walkthrough: `docs/staging.md`. Deployment preparation: `docs/deployment.md`. Sign-in
+plan: `docs/supabase-auth-migration.md`.
 
 ## 1. Checklist
 
@@ -11,10 +15,10 @@ missing or untested against the real service. **Not started**.
 
 | # | Item | Status | What exists | Depends on | Work left | How to test |
 |---|---|---|---|---|---|---|
-| 1 | Supabase connection | Partial | Env config + shape checks (`lib/supabase/config.ts`), secret-leak guard, Settings > Integrations status | CEO adds URL + keys to `.env.local` | Supabase client for server/worker; connection health check | Health check against a **staging** project; this sandbox cannot reach `*.supabase.co` |
-| 2 | Apply migrations | Partial | 3 migrations: schema, notifications, workforce (reservations, run log, limit guard). Applied and exercised in an in-memory Postgres (`tests/integration/migrations.test.ts`). Fixed a type bug in the notifications migration. | #1, CEO approval | Apply to staging with `supabase db push`, then production | `supabase db push` on staging, run the integration test against it, RLS checks as anon/CEO |
-| 3 | Supabase Auth | Not started (local auth done) | Full server-side CEO sign-in (scrypt, sessions, lockout, recovery codes) behind `lib/auth/service.ts`, see `docs/security.md` | #1, #4 | Supabase user + `company_members` row, `@supabase/ssr` sessions, MFA (TOTP/passkey), email reset | Sign-in/lockout e2e (already written) re-run against Supabase Auth |
-| 4 | Persistent storage replaces local store | Partial | `HQStore` interface; local JSON store with atomic writes; Supabase schema | #1, #2 | `SupabaseStore` implementing `HQStore` (reads + RPC-based atomic mutations), UUID ids (local ids are `task-xxxx`), one-time import of local data, Realtime instead of polling | Unit tests with PGlite, e2e against staging, two devices see the same change |
+| 1 | Supabase connection | Done (tested locally) | Server-only Postgres connection `lib/database/pg.ts` (`SUPABASE_DB_URL`, TLS verified with `SUPABASE_DB_CA_CERT`), secret-leak guard extended to database URLs, `/api/health` | You create the staging project (`docs/staging.md`) | Run `npm run staging:check` in the codespace | This sandbox cannot reach `*.supabase.co`; tested on Postgres 16 |
+| 2 | Apply migrations | Ready for staging | 4 migrations (ids changed to text to match the app; task trigger allows multi-step saves, never changes finished tasks; new `hq_auth_state`). `npm run staging:migrate` applies them, after you type the staging ref, and records them like the Supabase CLI. Refuses the production ref | Staging project | You run `staging:migrate` | Applied to Postgres 16 with Supabase stand-ins; re-running applies nothing |
+| 3 | Supabase Auth | Prepared | Server-side sign-in now persists in the database (`hq_auth_state`) when `HQ_STORE=supabase`, shared across servers. Migration plan: `docs/supabase-auth-migration.md` | Staging, your approval | `@supabase/ssr` + TOTP MFA (about 1 day) | Sign-in shared between two connection pools (passing); e2e against the Postgres-backed server (passing) |
+| 4 | Persistent storage replaces local store | Done (tested locally) | `PgStore`: one transaction per change, advisory lock, row diff writes; `HQ_STORE=supabase`. Local data untouched (import script not written: needs your approval) | Staging | Run `staging:smoke` and the app on staging; one-time import of local data (approval) | 8 store tests (concurrency, rollback, worker engine), full e2e suite against a Postgres-backed server |
 | 5 | Background worker infrastructure | Partial | `backend/workers/engine.ts` (claim, lease recovery, concurrency, pause/cancel checkpoints), `npm run worker`, execution gate | #4 for multi-host; a worker host | Use `claim_next_task` + reservation RPCs when on Supabase; heartbeat table; deploy | Engine tests with a stub executor (passing); staging worker with spend cap $1 |
 | 6 | Claude API integration | Partial | `ClaudeExecutor`: strict tools, `tool_choice: auto`, server-side refusal fallbacks, token counting, reserve-before-call, real-usage settlement, web search for Researcher | ANTHROPIC_API_KEY, CEO approval | **One** supervised live run; reconcile against the Anthropic usage report | Compiles and is type-checked; **never called** (no key, gate off) |
 | 7 | Seven real AI employees | Partial | Separate prompts, responsibilities, tool ceilings and execution logs (Employee profile > Runs) for Manager, Researcher, Scriptwriter, Producer, QC, Publishing, Analyst | #6 | `organize_assets` (needs Supabase Storage) and `read_analytics` (needs platform API access) are not built; prompt tuning after live runs | Stub tests pass for delegation/review; live evaluation on 3–5 sample briefs |
@@ -22,7 +26,7 @@ missing or untested against the real service. **Not started**.
 | 9 | Company-wide spending limits | Done (estimates) | Reserve-before-call across all workers, settle to actual usage, release on failure, daily/monthly/per-task, suspension, password needed to raise, DB trigger blocks raises from browser sessions, 80/100% alerts daily + monthly | — | Reconcile estimates with Anthropic's cost report (needs an Admin API key) | Unit + PGlite tests (passing) |
 | 10 | VAPID config | Done in code | Server-only private key, public key served by `/api/push/config`, guard against `NEXT_PUBLIC_` leaks | CEO generates keys locally | Add keys to `.env.local` / host env | Settings shows "configured"; Send test |
 | 11 | Push when the app is closed | Partial | `web-push` sender, service worker push handler (tested via DevTools push), dead-subscription cleanup | #10, HTTPS deployment (#12) | Real delivery check on iPhone (installed PWA, iOS 16.4+), iPad, desktop | Send test with the app closed on each device |
-| 12 | Deployment | Not started | Docs | #4, a host, a domain/HTTPS | Choose hosting, set env vars, deploy (only after approval) | Smoke e2e against the deployed URL |
+| 12 | Deployment | Prepared, not deployed | `Dockerfile` (web only, non-root, no secrets), `/api/health`, `npm run predeploy:check -- --live` (refuses AI on, Anthropic key, production project, unverified TLS, non-HTTPS), host variable list | Your approval of a host + cost (`docs/deployment.md`) | Deploy staging | Image built and run here: healthy, sign-in persisted to Postgres |
 
 ## 2. Current architecture
 
@@ -82,15 +86,19 @@ NEXT_PUBLIC_SUPABASE_URL=... NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=... SUPABASE_S
 
 ## 5. Database migration plan
 
-1. Create a **staging** Supabase project, add its keys to a separate env file.
-2. `supabase link` + `supabase db push` (3 migrations). Run `tests/integration/migrations.test.ts`
-   checks against it, plus RLS checks: anon sees nothing; the CEO reads all and can only write CEO
-   tables; raising limits from a browser session is refused.
-3. Build and test `SupabaseStore` against staging. Switch the app with `HQ_STORE=supabase`.
-4. Export the local `.data/hq.json` (real records only, demo excluded) and import it with a
-   one-off script that maps ids to UUIDs.
-5. With your approval: apply the same migrations to production, create the CEO user, insert the
-   `company_members` row, enable MFA.
+1. You create a **staging** Supabase project and add its connection string as a Codespaces
+   secret (`docs/staging.md`).
+2. `npm run staging:migrate` applies the 4 migrations to staging only. `npm run staging:test`
+   then runs the 37 RLS and permission checks. They cover: anonymous visitors see nothing; a
+   signed-in non-member sees nothing; the CEO reads everything but cannot write server-only tables
+   or call budget functions; viewers are read-only; raising limits or resuming spending from a
+   browser session is refused; finished tasks never change.
+3. `npm run staging:smoke`, then `bash scripts/codespace-start.sh --staging` runs the app on staging.
+4. **With your approval:** import local `.data/hq.json` (real records only, demo data excluded).
+   App ids are kept as they are, because the schema uses text ids.
+5. **With your approval:** apply the same migrations to production. Before that, check what
+   already exists in your existing project, because it may already hold tables. Then create the
+   CEO user and the `company_members` row, and enable MFA.
 6. Back-ups: Supabase Pro has daily back-ups. On the Free plan, take a `pg_dump` before each
    migration.
 
@@ -163,10 +171,10 @@ docs.railway.com/pricing. They change, so re-check before you buy.
 
 1. You review this plan and the sign-in. Set your own password with the setup credential.
 2. Generate the VAPID keys and add them. Test push on each device once deployed (#10, #11).
-3. Create a staging Supabase project. Apply migrations to staging (#1, #2).
-4. Build `SupabaseStore` + id migration and switch staging to it (#4).
-5. Move sign-in to Supabase Auth with MFA (#3).
-6. Deploy web app + worker to staging with `HQ_AI_EXECUTION=disabled` (#5, #12).
+3. Create a staging Supabase project. Apply migrations to staging and run the checks (#1, #2). **Code ready.**
+4. Run the app on the staging database (#4). **Code ready.**
+5. Move sign-in to Supabase Auth with MFA (#3). **Plan ready.**
+6. Deploy the web app to staging with AI execution off (#12). **Prepared; waiting for your approval of host and cost.**
 7. **With your approval**: add the Anthropic key, set limits to $1/day and run one supervised task (#6–#9).
 8. Tune the prompts, add cost reconciliation, then raise to the default limits with your approval.
 9. **With your approval**: apply to production, deploy, and install on iPhone, iPad and desktop.

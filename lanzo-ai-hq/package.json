@@ -15,7 +15,8 @@
     "staging:check": "node scripts/db/staging.mjs check",
     "staging:migrate": "node scripts/db/staging.mjs migrate",
     "staging:test": "node scripts/db/staging.mjs test",
-    "staging:smoke": "node scripts/db/staging.mjs smoke"
+    "staging:smoke": "node scripts/db/staging.mjs smoke",
+    "predeploy:check": "node scripts/predeploy-check.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

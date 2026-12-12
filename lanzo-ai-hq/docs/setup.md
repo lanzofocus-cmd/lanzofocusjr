@@ -84,3 +84,6 @@ Personal accounts get free monthly Codespaces hours (a 2-core codespace uses the
 
 `scripts/codespace-start.sh` sets `HQ_PUBLIC_ORIGIN` to the forwarded https address, because the
 Codespaces proxy presents every request to the server as `localhost`.
+
+To run the codespace on the **staging Supabase database** instead of the local store, follow
+`docs/staging.md`. It uses `bash scripts/codespace-start.sh --staging`, and `--local` switches back.
