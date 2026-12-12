@@ -42,3 +42,4 @@ HANDLES = [
     (30.50 - O, 4),   # ang tiboook ng
     (35.05 - O, 6),   # rinig sa
 ]
+AUDIO_CUT = 30.030

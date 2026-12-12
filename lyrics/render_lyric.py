@@ -481,6 +481,15 @@ class Renderer:
             self.paste(frame, ta, (W - ta.shape[1]) / 2, y0 + 285 + (1 - r) * 40 + wave * 0.4, fg, min(1, r * 1.5))
 
 
+def audio_filter(spec):
+    """Fade out at the end; with AUDIO_CUT (tools/outro_cut.py) the TikTok outro jingle is cut off and silence kept."""
+    cut = getattr(spec, "AUDIO_CUT", None)
+    if cut is None:
+        return f"afade=t=out:st={spec.END - 0.25:.3f}:d=0.25"
+    c = cut - getattr(spec, "AUDIO_OFFSET", 0.0)
+    return f"atrim=0:{c:.3f},afade=t=out:st={c - 0.12:.3f}:d=0.12,apad"
+
+
 def main():
     spec_path, copy, out = sys.argv[1], sys.argv[2], sys.argv[3]
     spec = load_spec(spec_path)
@@ -507,7 +516,7 @@ def main():
            "-r", str(FPS), "-i", "-", "-ss", str(getattr(spec, "AUDIO_OFFSET", 0.0)), "-i", spec.AUDIO,
            "-t", f"{spec.END:.3f}", "-map", "0:v", "-map", "1:a",
            "-c:v", "libx264", "-preset", "veryfast", "-crf", "8", "-pix_fmt", "yuv420p",
-           "-c:a", "pcm_s16le", "-af", f"afade=t=out:st={spec.END - 0.25:.3f}:d=0.25", tmp]
+           "-c:a", "pcm_s16le", "-af", audio_filter(spec), tmp]
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     for n in range(nfr):
         p.stdin.write(R.frame(n).tobytes())

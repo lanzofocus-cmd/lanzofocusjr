@@ -29,3 +29,4 @@ HANDLES = [
     (3.20, 0),    # oh, oh
     (11.95, 7),   # go, go, go, go, go, go
 ]
+AUDIO_CUT = 14.570
