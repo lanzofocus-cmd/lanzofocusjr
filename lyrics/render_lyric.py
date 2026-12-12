@@ -336,17 +336,20 @@ class Renderer:
         return np.clip(frame, 0, 255).astype(np.uint8)
 
     def draw_skull_intro(self, t, T):
-        """Skull intro from the E190 reference (45 frames, ASTRE logo removed), time-resampled to end at T.
+        """Skull intro from the E190 reference (full res, motion-interpolated to 120 fps, ASTRE logo removed),
+        time-resampled to end at T with blending between neighbouring frames.
         Skull in screen 0's background colour on the text colour; hard cut to screen 0 at T."""
         if not hasattr(self, "_skull"):
-            self._skull = np.load(os.path.join(HERE, "assets", "skull_intro.npz"))["masks"]
-            self._skull_cache = {}
+            import subprocess
+            raw = subprocess.run(["ffmpeg", "-v", "error", "-i", os.path.join(HERE, "assets", "skull_intro_mask.mp4"),
+                                  "-vf", f"scale={W}:{H}", "-f", "rawvideo", "-pix_fmt", "gray", "-"],
+                                 capture_output=True, check=True).stdout
+            self._skull = np.frombuffer(raw, np.uint8).reshape(-1, H, W)
         light, dark = self.scheme(0)
-        i = min(len(self._skull) - 1, int(t / T * len(self._skull)))
-        if i not in self._skull_cache:
-            self._skull_cache = {i: np.asarray(Image.fromarray(self._skull[i]).resize((W, H), Image.BILINEAR),
-                                              np.float32)[..., None] / 255}
-        m = self._skull_cache[i]
+        n = len(self._skull)
+        x = min(n - 1.0, max(0.0, t / T * (n - 1)))
+        i0 = int(x); i1 = min(n - 1, i0 + 1); f = x - i0
+        m = (self._skull[i0].astype(np.float32) * (1 - f) + self._skull[i1].astype(np.float32) * f)[..., None] / 255
         base = dark[None, None, :] * (1 - 0.10 * (1 - self.vig[..., None]))
         frame = base + (255 - dark)[None, None, :] * 0.07 * self.vig[..., None]
         frame = frame * (1 - m) + light[None, None, :] * m
