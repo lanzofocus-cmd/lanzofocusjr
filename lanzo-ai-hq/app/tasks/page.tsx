@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
+import { QueryParam } from "@/components/ui/QueryParam";
 import { useHQ } from "@/lib/database/client";
 import { TASK_STATUSES, type TaskStatus } from "@/lib/database/schema";
 import { Button, DemoTag, Empty, Icon, Modal, PageHeader, PriorityPill, TaskStatusPill, inputCls } from "@/components/ui/primitives";
@@ -30,11 +31,13 @@ export default function Tasks() {
 
   return (
     <div className="mx-auto max-w-7xl">
+      {/* Deep link from a notification: /tasks?task=<id> opens that task. */}
+      <QueryParam name="task" onValue={setOpenTask} />
       <PageHeader title="Task management" subtitle="Create, assign, prioritise and control work. Status changes follow a strict state machine; only workers move tasks into progress." action={<Button onClick={() => setCreating(true)}><Icon name="plus" /> New task</Button>} />
 
-      <div className="mb-4 flex flex-wrap gap-1.5">
+      <div className="-mx-4 mb-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
         {(["open", "all", ...TASK_STATUSES] as const).map((s) => (
-          <button key={s} onClick={() => setStatus(s)} className={`rounded-lg px-2.5 py-1 text-xs transition ${status === s ? "bg-cyan-400/15 text-cyan-100 ring-1 ring-cyan-400/40" : "bg-white/[0.03] text-slate-400 hover:text-slate-200"}`}>
+          <button key={s} onClick={() => setStatus(s)} className={`shrink-0 rounded-lg px-2.5 py-1 text-xs transition ${status === s ? "bg-cyan-400/15 text-cyan-100 ring-1 ring-cyan-400/40" : "bg-white/[0.03] text-slate-400 hover:text-slate-200"}`}>
             {s === "open" ? "Open" : s === "all" ? "All" : TASK_STATUS_META[s].label} {s !== "open" && s !== "all" && <span className="text-slate-500">{counts[s]}</span>}
           </button>
         ))}
@@ -48,7 +51,25 @@ export default function Tasks() {
       </div>
 
       {rows.length === 0 ? <Empty>No tasks match these filters.</Empty> : (
-        <div className="glass overflow-x-auto rounded-2xl">
+        <>
+        {/* Phones and small tablets: cards */}
+        <div className="space-y-3 md:hidden" data-testid="task-cards">
+          {rows.map((t) => (
+            <div key={t.id} className="glass rounded-2xl p-4" data-task-card={t.id}>
+              <button onClick={() => setOpenTask(t.id)} className="block w-full text-left">
+                <div className="flex items-start justify-between gap-3">
+                  <span className="font-medium text-slate-100">{t.title}</span>
+                  <TaskStatusPill status={t.status} paused={t.paused} />
+                </div>
+                <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-400">
+                  <PriorityPill p={t.priority} /> <span>{name(t.assigned_agent_id)}</span> · <span>{timeAgo(t.created_at)}</span> <DemoTag show={t.is_demo} />
+                </div>
+              </button>
+              <div className="mt-3"><TaskControls task={t} compact /></div>
+            </div>
+          ))}
+        </div>
+        <div className="glass hidden overflow-x-auto rounded-2xl md:block">
           <table className="w-full min-w-[860px] text-sm">
             <thead>
               <tr className="border-b border-white/5 text-left text-[10px] uppercase tracking-wider text-slate-500">
@@ -79,6 +100,7 @@ export default function Tasks() {
             </tbody>
           </table>
         </div>
+        </>
       )}
 
       <Modal open={creating} onClose={() => setCreating(false)} title="New task">

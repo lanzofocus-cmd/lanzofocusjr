@@ -27,6 +27,8 @@ type Props = {
   onSelect: (id: string | null) => void;
   onMoveDesk: (id: string, x: number, z: number) => void;
   onSelectDesk: (id: string) => void;
+  /** Quality after device capping (lib/utilities/device.ts). */
+  quality: "low" | "medium" | "high";
 };
 
 const OVERVIEW = { pos: new THREE.Vector3(0, 19, 26), target: new THREE.Vector3(0, 0, -2.5) };
@@ -37,13 +39,14 @@ export function homeFor(ws: { x: number; z: number; rot: number }) {
 }
 
 export default function OfficeScene(props: Props) {
-  const quality = props.snap.settings.graphics_quality;
+  const quality = props.quality;
   const [degraded, setDegraded] = useState(false);
-  const q = degraded && quality === "high" ? "medium" : quality;
+  // If the frame rate keeps dropping, step down one level (high -> medium -> low).
+  const q = degraded ? (quality === "high" ? "medium" : "low") : quality;
   return (
     <Canvas
       dpr={q === "high" ? [1, 2] : q === "medium" ? [1, 1.5] : 1}
-      gl={{ antialias: q !== "low", powerPreference: "high-performance", alpha: false }}
+      gl={{ antialias: q !== "low", powerPreference: q === "low" ? "low-power" : "high-performance", alpha: false }}
       camera={{ position: OVERVIEW.pos.toArray(), fov: 42, near: 0.1, far: 200 }}
       onPointerMissed={() => !props.editing && props.onSelect(null)}
       data-testid="office-canvas"

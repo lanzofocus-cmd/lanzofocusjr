@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { QueryParam } from "@/components/ui/QueryParam";
 import { api, useHQ } from "@/lib/database/client";
 import { Button, DemoTag, Empty, PageHeader, Pill, inputCls } from "@/components/ui/primitives";
 import type { Approval } from "@/lib/database/schema";
@@ -10,27 +11,35 @@ const STATUS_COLOR = { pending: "#fbbf24", approved: "#34d399", rejected: "#f871
 
 export default function Approvals() {
   const snap = useHQ((s) => s.snap);
+  const [target, setTarget] = useState<string | null>(null);
+  const loaded = !!snap;
+  useEffect(() => {
+    if (!target || !loaded) return;
+    document.querySelector(`[data-approval="${CSS.escape(target)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [target, loaded]);
   if (!snap) return <div className="text-slate-400">Loading…</div>;
   const pending = snap.approvals.filter((a) => a.status === "pending");
   const decided = snap.approvals.filter((a) => a.status !== "pending").sort((a, b) => (b.decided_at ?? "").localeCompare(a.decided_at ?? ""));
   return (
     <div className="mx-auto max-w-5xl">
+      {/* Deep link from a notification: /approvals?approval=<id> scrolls to and highlights it. */}
+      <QueryParam name="approval" onValue={setTarget} />
       <PageHeader title="Approval center" subtitle="Sensitive or irreversible actions wait here for you: external publishing, external spending, deleting files and permission changes. Nothing in this list runs without your decision." />
       <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-amber-200">Waiting for you ({pending.length})</h2>
-      {pending.length === 0 ? <Empty>No pending requests.</Empty> : <div className="space-y-4">{pending.map((a) => <ApprovalCard key={a.id} a={a} />)}</div>}
+      {pending.length === 0 ? <Empty>No pending requests.</Empty> : <div className="space-y-4">{pending.map((a) => <ApprovalCard key={a.id} a={a} highlight={a.id === target} />)}</div>}
       <h2 className="mb-3 mt-10 text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">Decided</h2>
-      {decided.length === 0 ? <Empty>No decisions yet.</Empty> : <div className="space-y-3">{decided.map((a) => <ApprovalCard key={a.id} a={a} />)}</div>}
+      {decided.length === 0 ? <Empty>No decisions yet.</Empty> : <div className="space-y-3">{decided.map((a) => <ApprovalCard key={a.id} a={a} highlight={a.id === target} />)}</div>}
     </div>
   );
 }
 
-function ApprovalCard({ a }: { a: Approval }) {
+function ApprovalCard({ a, highlight }: { a: Approval; highlight?: boolean }) {
   const snap = useHQ((s) => s.snap)!;
   const [note, setNote] = useState("");
   const who = a.requested_by === "ceo" ? "CEO" : (snap.agents.find((x) => x.id === a.requested_by)?.name ?? a.requested_by);
   const decide = (decision: string, msg: string) => api(`/api/approvals/${a.id}`, "PATCH", { decision, note: note || undefined }, msg);
   return (
-    <div className="glass rounded-2xl p-5" data-approval={a.id}>
+    <div className={`glass scroll-mt-24 rounded-2xl p-5 ${highlight ? "ring-2 ring-cyan-400/70 shadow-[0_0_40px_-10px_rgba(34,211,238,.8)]" : ""}`} data-approval={a.id} data-highlight={highlight ? "true" : undefined}>
       <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
         <Pill color={STATUS_COLOR[a.status]}>{a.status.replace("_", " ")}</Pill>
         <span>{KIND_LABEL[a.kind]}</span> · <span>requested by {who}</span> · <span>{timeAgo(a.created_at)}</span>
@@ -42,7 +51,7 @@ function ApprovalCard({ a }: { a: Approval }) {
       {a.status === "pending" ? (
         <div className="mt-4 space-y-3">
           <input className={inputCls} placeholder="Note (optional, sent with your decision)" value={note} onChange={(e) => setNote(e.target.value)} aria-label="Decision note" />
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
             <Button onClick={() => decide("approved", "Approved")}>Approve</Button>
             <Button variant="ghost" onClick={() => decide("revision_requested", "Revision requested")}>Request revision</Button>
             <Button variant="danger" onClick={() => decide("rejected", "Rejected")}>Reject</Button>

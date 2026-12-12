@@ -3,11 +3,13 @@ import { useEffect, useState } from "react";
 import { api, useHQ } from "@/lib/database/client";
 import { Button, Card, Field, PageHeader, inputCls } from "@/components/ui/primitives";
 import type { CompanySettings } from "@/lib/database/schema";
+import { DeviceNotifications, NotificationPreferences } from "@/components/notifications/NotificationSettings";
 
 type Sys = {
   supabase: boolean;
   supabase_secret: boolean;
   anthropic: boolean;
+  push: boolean;
   store: "local" | "supabase";
   supabase_env: { url_valid: boolean; url_set: boolean; publishable_key_set: boolean; publishable_key_valid: boolean; secret_key_set: boolean; secret_key_valid: boolean };
   phase: number;
@@ -61,6 +63,7 @@ export default function Settings() {
                 ["Supabase publishable key", sys?.supabase_env.publishable_key_valid, "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"],
                 ["Supabase secret key (server/workers)", sys?.supabase_env.secret_key_valid, "SUPABASE_SECRET_KEY"],
                 ["Claude API", sys?.anthropic, "ANTHROPIC_API_KEY"],
+                ["Web push (VAPID)", sys?.push, "VAPID_PUBLIC_KEY · VAPID_PRIVATE_KEY · VAPID_SUBJECT"],
                 ["Video production tools", false, "Not built yet (Phase 4)"],
                 ["Social publishing", false, "Not built yet (Phase 4)"],
               ].map(([k, v, env]) => (
@@ -77,6 +80,8 @@ export default function Settings() {
               Active data store: <b>{sys?.store === "supabase" ? "Supabase" : "local file (.data/hq.json)"}</b>. Only set/not-set is shown here; key values are never sent to the browser.
             </p>
           </Card>
+          <DeviceNotifications />
+          <NotificationPreferences />
           <Card title="Demo data">
             <p className="text-sm text-slate-400">Records marked DEMO are seeded samples so the office has something to show before AI workers exist.</p>
             <div className="mt-4 flex flex-wrap gap-2">

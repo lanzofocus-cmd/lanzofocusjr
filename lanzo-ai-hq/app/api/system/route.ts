@@ -1,4 +1,5 @@
 import { handle, ok } from "@/backend/validation/http";
+import { pushConfig } from "@/backend/notifications/push";
 import { isSupabaseConfigured, selectedStore, supabaseEnvReport } from "@/lib/supabase/config";
 
 export const dynamic = "force-dynamic";
@@ -12,6 +13,7 @@ export async function GET(req: Request) {
       supabase_env: supabaseEnvReport(),
       store: selectedStore(),
       anthropic: Boolean(process.env.ANTHROPIC_API_KEY),
+      push: pushConfig().configured,
       phase: 1,
     }),
   );

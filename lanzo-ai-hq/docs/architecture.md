@@ -38,3 +38,9 @@ Browser (Next.js client)                 Server (Next.js route handlers)        
 | Permission widening goes through approvals | "Changing agent permissions" requires CEO approval per the brief; narrowing applies immediately. |
 | Custom orchestration on the Messages API (Phase 2) | The brief asks for custom orchestration with per-agent tools and permission checks, run by our own worker. |
 | TypeScript 7 | Next 16 runs the project-local `tsc` CLI, which supports TS 7. |
+
+## Mobile app and notifications
+- The same Next.js app is a PWA (`app/manifest.ts`, `public/sw.js`). Desktop, iPad and iPhone share
+  one backend and one company account. The service worker never caches `/api`.
+- Notifications are derived from state diffs inside the store's atomic write and deduplicated by a
+  unique key, then pushed with Web Push (VAPID) after the write. See `docs/pwa-and-notifications.md`.

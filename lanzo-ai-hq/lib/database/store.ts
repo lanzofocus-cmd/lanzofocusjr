@@ -13,7 +13,9 @@
 import "server-only";
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { buildSeed, type StoredState } from "./seed";
+import { buildSeed, normalizeState, type StoredState } from "./seed";
+import { applyDrafts, deriveNotifications, fingerprint } from "@/backend/notifications/engine";
+import type { Notification } from "./schema";
 import type { HQSnapshot } from "./schema";
 import { assertNoSecretsInPublicEnv, selectedStore } from "@/lib/supabase/config";
 
@@ -34,7 +36,7 @@ class FileStore implements HQStore {
   private async load(): Promise<StoredState> {
     if (this.cache) return this.cache;
     try {
-      this.cache = JSON.parse(await fs.readFile(this.file, "utf8")) as StoredState;
+      this.cache = normalizeState(JSON.parse(await fs.readFile(this.file, "utf8")) as StoredState);
     } catch (e: unknown) {
       if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
       this.cache = buildSeed();
@@ -78,6 +80,38 @@ class FileStore implements HQStore {
   }
 }
 
+/**
+ * Wraps a store so that every write is checked for notification-worthy events
+ * (backend/notifications/engine.ts) inside the same atomic write, and new notifications are
+ * delivered by push after the write is saved.
+ */
+class NotifyingStore implements HQStore {
+  constructor(private inner: HQStore, private onCreated: (store: HQStore, created: Notification[]) => Promise<void>) {}
+  read() {
+    return this.inner.read();
+  }
+  reset() {
+    return this.inner.reset();
+  }
+  async mutate<T>(fn: (s: StoredState) => T): Promise<T> {
+    const { out, created } = await this.inner.mutate((s) => {
+      const before = fingerprint(s);
+      const existing = new Set(s.notifications.map((n) => n.id));
+      const out = fn(s);
+      applyDrafts(s, deriveNotifications(before, s));
+      return { out, created: s.notifications.filter((n) => !existing.has(n.id)) };
+    });
+    if (created.length) {
+      try {
+        await this.onCreated(this.inner, created);
+      } catch (e) {
+        console.error("[notifications] delivery failed", e); // never fail the user's action
+      }
+    }
+    return out;
+  }
+}
+
 const g = globalThis as unknown as { __hqStore?: HQStore };
 
 export function getStore(): HQStore {
@@ -86,16 +120,33 @@ export function getStore(): HQStore {
     // Requested explicitly but not built yet (Phase 2). Fail loudly rather than silently using local data.
     throw new Error("HQ_STORE=supabase is set, but the Supabase store ships in Phase 2. Remove HQ_STORE to use the local store.");
   }
-  if (!g.__hqStore) g.__hqStore = new FileStore(process.env.HQ_DATA_FILE || path.join(process.cwd(), ".data", "hq.json"));
+  if (!g.__hqStore) {
+    const file = new FileStore(process.env.HQ_DATA_FILE || path.join(process.cwd(), ".data", "hq.json"));
+    g.__hqStore = new NotifyingStore(file, async (store, created) => (await import("@/backend/notifications/dispatcher")).deliver(store, created));
+  }
   return g.__hqStore;
 }
 
+export const SNAPSHOT_READ_HISTORY = 200;
+
+/** The browser-facing view. Push subscription endpoints and keys are NOT included. */
 export function toSnapshot(s: StoredState): HQSnapshot {
   const last = s.worker_last_seen ? Date.parse(s.worker_last_seen) : 0;
-  return { ...s, mode: "demo", worker_online: Date.now() - last < WORKER_FRESH_MS };
+  const { push_subscriptions, notifications, ...rest } = s;
+  // Newest first. Every unread notification is included (so counts are exact) plus the latest read history.
+  const sorted = [...notifications].sort((a, b) => b.created_at.localeCompare(a.created_at));
+  let readKept = 0;
+  const visible = sorted.filter((n) => !n.read_at || readKept++ < SNAPSHOT_READ_HISTORY);
+  return {
+    ...rest,
+    notifications: visible,
+    push_devices: push_subscriptions.map((p) => ({ id: p.id, device_label: p.device_label, created_at: p.created_at, last_success_at: p.last_success_at })),
+    mode: "demo",
+    worker_online: Date.now() - last < WORKER_FRESH_MS,
+  };
 }
 
 /** For tests: a store backed by a specific file. */
-export function createFileStore(file: string): HQStore {
-  return new FileStore(file);
+export function createFileStore(file: string, onCreated?: (store: HQStore, created: Notification[]) => Promise<void>): HQStore {
+  return new NotifyingStore(new FileStore(file), onCreated ?? (async () => {}));
 }

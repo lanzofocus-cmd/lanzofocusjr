@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { buildSeed } from "@/lib/database/seed";
 import { HQSnapshot } from "@/lib/database/schema";
+import { toSnapshot } from "@/lib/database/store";
 import { createTask, taskAction, decideApproval, updateAgent, clearDemoData, createAgent, CommandError } from "@/backend/orchestration/commands";
 import { CreateTaskInput } from "@/backend/validation/inputs";
 
@@ -9,7 +10,7 @@ const input = (o: object = {}) => CreateTaskInput.parse({ title: "Test", idempot
 
 describe("commands", () => {
   it("seed is valid against the schema", () => {
-    expect(() => HQSnapshot.parse({ ...buildSeed(), mode: "demo", worker_online: false })).not.toThrow();
+    expect(() => HQSnapshot.parse(toSnapshot(buildSeed()))).not.toThrow();
   });
   it("creates and queues a task, never starts it", () => {
     const s = buildSeed();

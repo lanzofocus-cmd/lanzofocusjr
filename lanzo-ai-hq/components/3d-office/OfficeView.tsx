@@ -8,6 +8,8 @@ import type { Focus } from "./OfficeScene";
 import { EmployeeProfile } from "@/components/employee-panels/EmployeeProfile";
 import { Button, DemoTag, Icon } from "@/components/ui/primitives";
 import { AGENT_STATUS_META, timeAgo } from "@/lib/utilities/status";
+import { FloorPlan } from "./FloorPlan";
+import { deviceClass, effectiveQuality, graphicsChoice, hasWebGL, lowPower, setGraphicsChoice, type DeviceClass, type GraphicsChoice } from "@/lib/utilities/device";
 
 const OfficeScene = dynamic(() => import("./OfficeScene"), {
   ssr: false,
@@ -35,6 +37,10 @@ export function OfficeView() {
   const [draft, setDraft] = useState<OfficeState["workstations"] | null>(null);
   const [deskSel, setDeskSel] = useState<string | null>(null);
   const [feedOpen, setFeedOpen] = useState(true);
+  // Device capabilities are only known in the browser; until then nothing heavy is mounted.
+  const [dev, setDev] = useState<{ cls: DeviceClass; webgl: boolean; weak: boolean } | null>(null);
+  const [view, setView] = useState<"3d" | "2d">("3d");
+  const [gfx, setGfx] = useState<GraphicsChoice>("auto");
 
   const go = useCallback((f: Focus) => {
     setFocus(f);
@@ -44,7 +50,17 @@ export function OfficeView() {
   useEffect(() => {
     // collapse the feed on small screens by default
     if (window.innerWidth < 900) setFeedOpen(false);
+    const d = { cls: deviceClass(), webgl: hasWebGL(), weak: lowPower() };
+    setDev(d);
+    setGfx(graphicsChoice());
+    // Phones open on the light 2D plan (the full 3D office is one tap away); no WebGL means 2D only.
+    const remembered = sessionStorage.getItem("hq.office.view");
+    setView(!d.webgl ? "2d" : remembered === "3d" || remembered === "2d" ? remembered : d.cls === "phone" ? "2d" : "3d");
   }, []);
+  const switchView = (v: "3d" | "2d") => {
+    sessionStorage.setItem("hq.office.view", v);
+    setView(v);
+  };
 
   const select = useCallback(
     (id: string | null) => {
@@ -65,7 +81,9 @@ export function OfficeView() {
     return [...ev, ...ms].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 14);
   }, [snap]);
 
-  if (!snap) return <Loading />;
+  if (!snap || !dev) return <Loading />;
+  const quality = effectiveQuality(snap.settings.graphics_quality, gfx, dev.cls, dev.weak);
+  const is3d = view === "3d" && dev.webgl;
 
   const startEdit = () => {
     setSelected(null);
@@ -94,8 +112,12 @@ export function OfficeView() {
   };
 
   return (
-    <div className="absolute inset-0 overflow-hidden" data-testid="office">
+    <div className="absolute inset-x-0 top-0 bottom-[var(--tabbar-h)] overflow-hidden" data-testid="office" data-office-view={is3d ? "3d" : "2d"} data-quality={quality}>
+      {!is3d ? (
+        <FloorPlan snap={snap} layout={layout} selectedId={selected} onSelect={(id) => setSelected(id)} />
+      ) : (
       <OfficeScene
+        quality={quality}
         snap={snap}
         layout={layout}
         selectedId={selected}
@@ -107,6 +129,7 @@ export function OfficeView() {
         onSelectDesk={setDeskSel}
         onMoveDesk={(id, x, z) => setDraft((d) => (d ? { ...d, [id]: { ...d[id], x, z } } : d))}
       />
+      )}
 
       {/* Top-left: title + camera presets */}
       <div className="z-20 pointer-events-none absolute left-3 top-14 flex sm:top-5 max-w-[calc(100%-1.5rem)] flex-col gap-2 sm:left-5 sm:top-5">
@@ -117,26 +140,51 @@ export function OfficeView() {
             <span className={snap.worker_online ? "text-emerald-300" : "text-amber-200"}>worker {snap.worker_online ? "online" : "offline"}</span>
           </div>
         </div>
-        <div className="pointer-events-auto flex max-w-[calc(100vw-1.5rem)] gap-1.5 overflow-x-auto sm:max-w-none sm:flex-wrap">
+        {is3d && <div className="pointer-events-auto flex max-w-[calc(100vw-1.5rem)] gap-1.5 overflow-x-auto sm:max-w-none sm:flex-wrap">
           <Chip onClick={() => { setSelected(null); go({ kind: "overview" }); }}>Overview</Chip>
           {snap.departments.map((d) => (
             <Chip key={d.id} color={d.color} onClick={() => go({ kind: "dept", id: d.id })}>
               {d.name}
             </Chip>
           ))}
-        </div>
+        </div>}
       </div>
 
       {/* Top-right: tools */}
       <div className="z-20 absolute right-3 top-3 flex gap-1.5 sm:right-5 sm:top-5">
         {!editing ? (
           <>
-            <Button size="sm" variant="subtle" onClick={() => setLabels((l) => !l)} aria-pressed={labels}>
+            {dev.webgl && (
+              <Button size="sm" variant={is3d ? "subtle" : "primary"} onClick={() => switchView(is3d ? "2d" : "3d")} data-testid="toggle-3d">
+                {is3d ? "2D plan" : "Launch 3D office"}
+              </Button>
+            )}
+            {is3d && (
+              <select
+                aria-label="Graphics quality on this device"
+                title="Graphics quality on this device"
+                className="glass rounded-lg px-2 py-1 text-xs text-slate-200 outline-none"
+                value={gfx}
+                onChange={(e) => {
+                  const v = e.target.value as GraphicsChoice;
+                  setGraphicsChoice(v);
+                  setGfx(v);
+                }}
+              >
+                <option value="auto">Auto ({effectiveQuality(snap.settings.graphics_quality, "auto", dev.cls, dev.weak)})</option>
+                <option value="high">High</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
+              </select>
+            )}
+            {is3d && <Button size="sm" variant="subtle" onClick={() => setLabels((l) => !l)} aria-pressed={labels}>
               Labels {labels ? "on" : "off"}
-            </Button>
-            <Button size="sm" variant="ghost" onClick={startEdit}>
-              <Icon name="move" className="h-3.5 w-3.5" /> Edit layout
-            </Button>
+            </Button>}
+            {is3d && dev.cls !== "phone" && (
+              <Button size="sm" variant="ghost" onClick={startEdit}>
+                <Icon name="move" className="h-3.5 w-3.5" /> Edit layout
+              </Button>
+            )}
           </>
         ) : (
           <div className="glass flex flex-wrap items-center gap-1.5 rounded-xl p-1.5">
@@ -169,7 +217,7 @@ export function OfficeView() {
 
       {/* Bottom-right: live activity feed */}
       {!selected && !editing && (
-        <div className="z-20 absolute bottom-20 right-3 w-[min(22rem,calc(100%-1.5rem))] sm:bottom-5 sm:right-5">
+        <div className="z-20 absolute bottom-20 right-3 w-[min(22rem,calc(100%-1.5rem))] sm:right-5 xl:bottom-5">
           <div className="glass rounded-2xl">
             <button className="flex w-full items-center justify-between px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-cyan-200/80" onClick={() => setFeedOpen((o) => !o)}>
               Activity feed <span className="text-slate-500">{feedOpen ? "−" : "+"}</span>

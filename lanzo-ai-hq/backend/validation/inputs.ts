@@ -91,3 +91,23 @@ export const CreateDepartmentInput = z
     color: hex.default("#60a5fa"),
   })
   .strict();
+
+export const MarkReadInput = z
+  .object({ ids: z.array(ID).max(1000).optional(), all: z.literal(true).optional(), unread: z.literal(true).optional() })
+  .strict()
+  .refine((v) => !!v.all !== !!v.ids, { message: "Pass either ids or all" });
+
+export const NotificationPrefsPatch = z.partialRecord(z.enum(["task_completed", "approval_required", "employee_error", "manager_attention", "spending", "delivery_test"]), z.boolean());
+
+export const PushSubscribeInput = z
+  .object({
+    subscription: z.object({
+      endpoint: z.string().url().max(1000),
+      expirationTime: z.number().nullable().optional(),
+      keys: z.object({ p256dh: z.string().min(16).max(200), auth: z.string().min(8).max(100) }),
+    }),
+    device_label: z.string().trim().min(1).max(80),
+  })
+  .strict();
+
+export const PushUnsubscribeInput = z.object({ endpoint: z.string().url().max(1000) }).strict();

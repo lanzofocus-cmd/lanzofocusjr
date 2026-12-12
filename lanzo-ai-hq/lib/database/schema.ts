@@ -261,6 +261,49 @@ export const OfficeState = z.object({
 });
 export type OfficeState = z.infer<typeof OfficeState>;
 
+/* ---------- Notifications ---------- */
+
+export const NOTIFICATION_CATEGORIES = ["task_completed", "approval_required", "employee_error", "manager_attention", "spending", "delivery_test"] as const;
+export const NotificationCategory = z.enum(NOTIFICATION_CATEGORIES);
+export type NotificationCategory = z.infer<typeof NotificationCategory>;
+
+export const Notification = z.object({
+  id: ID,
+  category: NotificationCategory,
+  title: z.string().max(160),
+  body: z.string().max(1000),
+  /** In-app path to open when clicked (task or approval). Always a relative path. */
+  url: z.string().startsWith("/").max(300),
+  /** Unique per real-world event: the same event can never notify twice. */
+  dedupe_key: z.string().max(200),
+  task_id: ID.nullable(),
+  approval_id: ID.nullable(),
+  agent_id: ID.nullable(),
+  created_at: ISO,
+  read_at: ISO.nullable(),
+  /** Web Push delivery summary (server-side). */
+  push: z.object({ attempted: z.number().int().nonnegative(), delivered: z.number().int().nonnegative(), skipped_reason: z.string().max(120).nullable() }),
+});
+export type Notification = z.infer<typeof Notification>;
+
+/** A browser's Web Push subscription. Server-only: never included in the snapshot sent to browsers. */
+export const PushSubscriptionRecord = z.object({
+  id: ID,
+  endpoint: z.string().url().max(1000),
+  keys: z.object({ p256dh: z.string().max(200), auth: z.string().max(100) }),
+  device_label: z.string().max(80),
+  created_at: ISO,
+  last_success_at: ISO.nullable(),
+  failure_count: z.number().int().nonnegative(),
+});
+export type PushSubscriptionRecord = z.infer<typeof PushSubscriptionRecord>;
+
+/** Public summary of a subscribed device (safe for the browser). */
+export const PushDevice = z.object({ id: ID, device_label: z.string(), created_at: ISO, last_success_at: ISO.nullable() });
+
+export const NotificationPrefs = z.record(NotificationCategory, z.boolean());
+export type NotificationPrefs = z.infer<typeof NotificationPrefs>;
+
 export const CompanySettings = z.object({
   company_name: z.string().min(1).max(80),
   daily_limit_usd: z.number().nonnegative().max(100000),
@@ -272,6 +315,8 @@ export const CompanySettings = z.object({
   spending_suspended: z.boolean(),
   require_approval_for_publish: z.literal(true),
   graphics_quality: z.enum(["low", "medium", "high"]),
+  /** Per category: alert (push / desktop) when true. Every notification is still kept in history. */
+  notification_prefs: NotificationPrefs,
   updated_at: ISO,
 });
 export type CompanySettings = z.infer<typeof CompanySettings>;
@@ -290,6 +335,8 @@ export const HQSnapshot = z.object({
   usage: z.array(UsageLog),
   office: OfficeState,
   settings: CompanySettings,
+  notifications: z.array(Notification),
+  push_devices: z.array(PushDevice),
   /** Whether a background worker has reported a heartbeat recently. */
   worker_online: z.boolean(),
   worker_last_seen: ISO.nullable(),

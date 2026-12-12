@@ -8,9 +8,26 @@
  * - Employee statuses seeded from demo tasks are marked `status_source: "demo"`.
  */
 import { AGENT_DEFINITIONS } from "@/agents/registry";
-import type { Agent, AgentMessage, Approval, Deliverable, Department, HQSnapshot, Task, TaskEvent, UsageLog, AgentMemory } from "./schema";
+import type { Agent, AgentMessage, Approval, Deliverable, Department, HQSnapshot, Task, TaskEvent, UsageLog, AgentMemory, NotificationPrefs, PushSubscriptionRecord } from "./schema";
 
-export type StoredState = Omit<HQSnapshot, "mode" | "worker_online">;
+export type StoredState = Omit<HQSnapshot, "mode" | "worker_online" | "push_devices"> & { push_subscriptions: PushSubscriptionRecord[] };
+
+export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
+  task_completed: true,
+  approval_required: true,
+  employee_error: true,
+  manager_attention: true,
+  spending: true,
+  delivery_test: true,
+};
+
+/** Bring a stored state written by an older version up to the current shape. */
+export function normalizeState(s: StoredState): StoredState {
+  s.notifications ??= [];
+  s.push_subscriptions ??= [];
+  s.settings.notification_prefs = { ...DEFAULT_NOTIFICATION_PREFS, ...(s.settings.notification_prefs ?? {}) };
+  return s;
+}
 
 const ago = (now: number, minutes: number) => new Date(now - minutes * 60_000).toISOString();
 
@@ -171,9 +188,13 @@ export function buildSeed(nowMs = Date.now()): StoredState {
       spending_suspended: false,
       require_approval_for_publish: true,
       graphics_quality: "high",
+      notification_prefs: { ...DEFAULT_NOTIFICATION_PREFS },
       updated_at: t,
     },
     worker_last_seen: null,
     agent_status_source,
+    // Notifications are never seeded: each one must come from a real event.
+    notifications: [],
+    push_subscriptions: [],
   };
 }

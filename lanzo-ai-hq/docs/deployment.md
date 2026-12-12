@@ -6,7 +6,9 @@ serverless functions do not have. Deploying to Vercel becomes possible once the 
 
 Target setup:
 - **Web app**: Vercel (Next.js). Env: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`,
-  `SUPABASE_SECRET_KEY` (server only), `HQ_STORE=supabase`.
+  `SUPABASE_SECRET_KEY` (server only), `HQ_STORE=supabase`, `VAPID_PUBLIC_KEY`,
+  `VAPID_PRIVATE_KEY` (server only), `VAPID_SUBJECT`. HTTPS is required for installing the app and
+  for push on iPhone/iPad.
 - **Database / storage / realtime / queues**: Supabase. Apply `supabase/migrations` with
   `supabase db push`, then add the CEO's user id to `company_members` with role `ceo`.
 - **Workers**: a long-running Node process (Fly.io, Railway or Render). Env:
