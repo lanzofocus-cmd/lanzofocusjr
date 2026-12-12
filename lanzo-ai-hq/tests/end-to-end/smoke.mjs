@@ -23,6 +23,9 @@ const errors = [];
 let current = "";
 page.on("pageerror", (e) => errors.push(`[${current}] pageerror: ${e.message}`));
 page.on("console", (m) => m.type() === "error" && errors.push(`[${current}] console: ${m.text()}`));
+// Which URL failed, so a "Failed to load resource" console error can be traced.
+const failedUrls = [];
+page.on("response", (r) => r.status() >= 400 && failedUrls.push(`[${current}] ${r.status()} ${r.request().method()} ${r.url()}`));
 page.on("dialog", (d) => d.accept());
 const shot = async (n) => SHOTS && page.screenshot({ path: `${SHOTS}/${n}.png` });
 const step = async (name, fn) => {
@@ -478,6 +481,7 @@ try {
 } catch (e) {
   console.error("\nFAILED:", e.message);
   if (errors.length) console.error("Console errors:", errors);
+  if (failedUrls.length) console.error("Failed requests:", failedUrls);
   process.exitCode = 1;
 } finally {
   await browser.close();

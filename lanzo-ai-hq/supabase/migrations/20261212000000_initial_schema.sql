@@ -52,7 +52,7 @@ create table public.agents (
   tools text[] not null default '{}',
   status agent_status not null default 'idle',
   status_source text not null default 'system' check (status_source in ('demo','worker','system')),
-  current_task_id uuid,
+  current_task_id text,
   color text not null,
   model_tier text not null default 'balanced' check (model_tier in ('fast','balanced','deep')),
   enabled boolean not null default true,
@@ -62,16 +62,16 @@ create table public.agents (
 );
 
 create table public.tasks (
-  id uuid primary key default gen_random_uuid(),
+  id text primary key default gen_random_uuid()::text,
   title text not null check (char_length(title) between 1 and 160),
   description text not null default '',
   assigned_agent_id text references public.agents(id),
   delegated_via_manager boolean not null default false,
-  parent_task_id uuid references public.tasks(id) on delete set null,
+  parent_task_id text references public.tasks(id) on delete set null,
   priority task_priority not null default 'normal',
   status task_status not null default 'pending',
   paused boolean not null default false,
-  dependencies uuid[] not null default '{}',
+  dependencies text[] not null default '{}',
   deadline timestamptz,
   created_at timestamptz not null default now(),
   started_at timestamptz,
@@ -89,8 +89,8 @@ create index tasks_status_idx on public.tasks(status) where status in ('queued',
 create index tasks_agent_idx on public.tasks(assigned_agent_id);
 
 create table public.task_events (
-  id uuid primary key default gen_random_uuid(),
-  task_id uuid not null references public.tasks(id) on delete cascade,
+  id text primary key default gen_random_uuid()::text,
+  task_id text not null references public.tasks(id) on delete cascade,
   agent_id text references public.agents(id),
   type text not null,
   message text not null,
@@ -101,21 +101,21 @@ create table public.task_events (
 create index task_events_task_idx on public.task_events(task_id, created_at);
 
 create table public.agent_messages (
-  id uuid primary key default gen_random_uuid(),
+  id text primary key default gen_random_uuid()::text,
   "from" text not null,
   "to" text not null,
   kind text not null,
   subject text not null default '',
   body text not null,
-  task_id uuid references public.tasks(id) on delete set null,
+  task_id text references public.tasks(id) on delete set null,
   read boolean not null default false,
   created_at timestamptz not null default now(),
   is_demo boolean not null default false
 );
 
 create table public.deliverables (
-  id uuid primary key default gen_random_uuid(),
-  task_id uuid not null references public.tasks(id) on delete cascade,
+  id text primary key default gen_random_uuid()::text,
+  task_id text not null references public.tasks(id) on delete cascade,
   agent_id text not null references public.agents(id),
   type text not null,
   title text not null,
@@ -130,12 +130,12 @@ create table public.deliverables (
 );
 
 create table public.approvals (
-  id uuid primary key default gen_random_uuid(),
+  id text primary key default gen_random_uuid()::text,
   kind text not null check (kind in ('external_publish','external_spend','delete_files','permission_change','deliverable_signoff','other')),
   title text not null,
   details text not null,
   requested_by text not null,
-  task_id uuid references public.tasks(id) on delete set null,
+  task_id text references public.tasks(id) on delete set null,
   payload jsonb not null default '{}',
   status text not null default 'pending' check (status in ('pending','approved','rejected','revision_requested')),
   decision_note text,
@@ -146,7 +146,7 @@ create table public.approvals (
 );
 
 create table public.agent_memory (
-  id uuid primary key default gen_random_uuid(),
+  id text primary key default gen_random_uuid()::text,
   agent_id text not null references public.agents(id) on delete cascade,
   key text not null,
   content text not null,
@@ -157,9 +157,9 @@ create table public.agent_memory (
 );
 
 create table public.usage_logs (
-  id uuid primary key default gen_random_uuid(),
+  id text primary key default gen_random_uuid()::text,
   agent_id text not null references public.agents(id),
-  task_id uuid references public.tasks(id) on delete set null,
+  task_id text references public.tasks(id) on delete set null,
   model text not null,
   input_tokens int not null check (input_tokens >= 0),
   output_tokens int not null check (output_tokens >= 0),
@@ -208,22 +208,40 @@ create table public.audit_log (
 );
 
 -- ---------- state machine enforced in the database too ----------
+-- Valid next statuses (mirrors backend/execution/task-state.ts TRANSITIONS).
+create or replace function public.task_next_statuses(s task_status) returns task_status[]
+language sql immutable as $$
+  select case s
+    when 'pending' then array['queued','cancelled']
+    when 'queued' then array['in_progress','cancelled','pending']
+    when 'in_progress' then array['waiting','under_review','completed','failed','cancelled']
+    when 'waiting' then array['in_progress','queued','cancelled','failed']
+    when 'under_review' then array['approved','rejected','cancelled']
+    when 'rejected' then array['queued','in_progress','cancelled']
+    when 'approved' then array['completed']
+    when 'failed' then array['queued']
+    else array[]::text[] end::task_status[];
+$$;
+
+-- One write may record several valid steps (e.g. under_review -> approved -> completed), so any
+-- status reachable through valid transitions is accepted. Completed and cancelled never change.
 create or replace function public.enforce_task_transition() returns trigger
 language plpgsql as $$
-declare ok boolean;
+declare
+  reach task_status[] := array[old.status];
+  frontier task_status[] := array[old.status];
+  nxt task_status[];
 begin
   if new.status = old.status then return new; end if;
-  ok := case old.status
-    when 'pending' then new.status in ('queued','cancelled')
-    when 'queued' then new.status in ('in_progress','cancelled','pending')
-    when 'in_progress' then new.status in ('waiting','under_review','completed','failed','cancelled')
-    when 'waiting' then new.status in ('in_progress','queued','cancelled','failed')
-    when 'under_review' then new.status in ('approved','rejected','cancelled')
-    when 'rejected' then new.status in ('queued','in_progress','cancelled')
-    when 'approved' then new.status in ('completed')
-    when 'failed' then new.status in ('queued')
-    else false end;
-  if not ok then raise exception 'invalid task transition % -> %', old.status, new.status; end if;
+  loop
+    select coalesce(array_agg(distinct x), '{}') into nxt
+      from unnest(frontier) f, unnest(public.task_next_statuses(f)) x
+     where not x = any(reach);
+    exit when cardinality(nxt) = 0;
+    reach := reach || nxt;
+    frontier := nxt;
+  end loop;
+  if not new.status = any(reach) then raise exception 'invalid task transition % -> %', old.status, new.status; end if;
   return new;
 end $$;
 create trigger tasks_transition before update of status on public.tasks

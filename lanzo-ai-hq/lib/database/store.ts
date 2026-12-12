@@ -18,6 +18,8 @@ import { applyDrafts, deriveNotifications, fingerprint } from "@/backend/notific
 import type { Notification } from "./schema";
 import type { HQSnapshot } from "./schema";
 import { assertNoSecretsInPublicEnv, selectedStore } from "@/lib/supabase/config";
+import { PgStore } from "./pg-store";
+import { getPool } from "./pg";
 
 export interface HQStore {
   read(): Promise<StoredState>;
@@ -116,13 +118,11 @@ const g = globalThis as unknown as { __hqStore?: HQStore };
 
 export function getStore(): HQStore {
   assertNoSecretsInPublicEnv();
-  if (selectedStore() === "supabase") {
-    // Requested explicitly but not built yet (Phase 2). Fail loudly rather than silently using local data.
-    throw new Error("HQ_STORE=supabase is set, but the Supabase store ships in Phase 2. Remove HQ_STORE to use the local store.");
-  }
   if (!g.__hqStore) {
-    const file = new FileStore(process.env.HQ_DATA_FILE || path.join(process.cwd(), ".data", "hq.json"));
-    g.__hqStore = new NotifyingStore(file, async (store, created) => (await import("@/backend/notifications/dispatcher")).deliver(store, created));
+    // Explicit choice only: credentials in the environment never switch stores by themselves.
+    const inner: HQStore =
+      selectedStore() === "supabase" ? new PgStore(getPool()) : new FileStore(process.env.HQ_DATA_FILE || path.join(process.cwd(), ".data", "hq.json"));
+    g.__hqStore = new NotifyingStore(inner, async (store, created) => (await import("@/backend/notifications/dispatcher")).deliver(store, created));
   }
   return g.__hqStore;
 }
@@ -141,9 +141,14 @@ export function toSnapshot(s: StoredState): HQSnapshot {
     ...rest,
     notifications: visible,
     push_devices: push_subscriptions.map((p) => ({ id: p.id, device_label: p.device_label, created_at: p.created_at, last_success_at: p.last_success_at })),
-    mode: "demo",
+    mode: selectedStore() === "supabase" ? "supabase" : "demo",
     worker_online: Date.now() - last < WORKER_FRESH_MS,
   };
+}
+
+/** For tests: a store backed by a Postgres pool. */
+export function createPgStore(pool: import("pg").Pool, onCreated?: (store: HQStore, created: Notification[]) => Promise<void>): HQStore {
+  return new NotifyingStore(new PgStore(pool), onCreated ?? (async () => {}));
 }
 
 /** For tests: a store backed by a specific file. */

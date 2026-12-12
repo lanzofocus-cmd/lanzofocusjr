@@ -5,7 +5,7 @@
  */
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { getAuthStore, type AuthState, type AuthStore, type Session, type Throttle } from "./store";
+import { getAuthStore, type AuthState, type AuthStoreLike as AuthStore, type Session, type Throttle } from "./store";
 import { dummyVerify, hashPassword, newRecoveryCode, newToken, normalizeRecoveryCode, passwordProblem, secretEquals, sha256, verifyPassword } from "./password";
 
 export const AUTH_POLICY = {

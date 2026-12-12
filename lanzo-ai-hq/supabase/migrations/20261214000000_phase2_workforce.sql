@@ -4,8 +4,8 @@
 
 -- ---------- spending reservations ----------
 create table public.budget_reservations (
-  id uuid primary key default gen_random_uuid(),
-  task_id uuid not null references public.tasks(id) on delete cascade,
+  id text primary key default gen_random_uuid()::text,
+  task_id text not null references public.tasks(id) on delete cascade,
   agent_id text not null references public.agents(id),
   amount_usd numeric(12,6) not null check (amount_usd > 0),
   status text not null default 'held' check (status in ('held','settled','released')),
@@ -17,11 +17,11 @@ create index budget_reservations_held_idx on public.budget_reservations(status, 
 
 -- Atomic reserve: the company_settings row lock serialises every reservation, so concurrent
 -- workers can never both pass the check with the same headroom. Demo usage never counts.
-create or replace function public.reserve_budget(p_task uuid, p_agent text, p_amount numeric, p_lease_seconds int default 900)
-returns uuid language plpgsql security definer set search_path = public as $$
+create or replace function public.reserve_budget(p_task text, p_agent text, p_amount numeric, p_lease_seconds int default 900)
+returns text language plpgsql security definer set search_path = public as $$
 declare
   s public.company_settings;
-  v_day numeric; v_month numeric; v_task numeric; v_task_limit numeric; v_id uuid;
+  v_day numeric; v_month numeric; v_task numeric; v_task_limit numeric; v_id text;
 begin
   if p_amount is null or p_amount <= 0 then raise exception 'A positive cost estimate is required'; end if;
   select * into s from public.company_settings where id = 1 for update;
@@ -51,9 +51,9 @@ begin
 end $$;
 
 -- Replace a hold with the actual usage reported by the API (one usage_logs row per call).
-create or replace function public.settle_reservation(p_id uuid, p_model text, p_input int, p_output int, p_cache_read int, p_cost numeric, p_request_id text)
-returns uuid language plpgsql security definer set search_path = public as $$
-declare r public.budget_reservations; v_log uuid;
+create or replace function public.settle_reservation(p_id text, p_model text, p_input int, p_output int, p_cache_read int, p_cost numeric, p_request_id text)
+returns text language plpgsql security definer set search_path = public as $$
+declare r public.budget_reservations; v_log text;
 begin
   select * into r from public.budget_reservations where id = p_id for update;
   if not found then raise exception 'Unknown reservation'; end if;
@@ -64,20 +64,20 @@ begin
   return v_log;
 end $$;
 
-create or replace function public.release_reservation(p_id uuid)
+create or replace function public.release_reservation(p_id text)
 returns void language sql security definer set search_path = public as $$
   update public.budget_reservations set status = 'released' where id = p_id and status = 'held';
 $$;
 
-revoke all on function public.reserve_budget(uuid, text, numeric, int) from public, anon, authenticated;
-revoke all on function public.settle_reservation(uuid, text, int, int, int, numeric, text) from public, anon, authenticated;
-revoke all on function public.release_reservation(uuid) from public, anon, authenticated;
+revoke all on function public.reserve_budget(text, text, numeric, int) from public, anon, authenticated;
+revoke all on function public.settle_reservation(text, text, int, int, int, numeric, text) from public, anon, authenticated;
+revoke all on function public.release_reservation(text) from public, anon, authenticated;
 
 -- ---------- AI execution log (one row per employee run) ----------
 create table public.agent_runs (
-  id uuid primary key default gen_random_uuid(),
+  id text primary key default gen_random_uuid()::text,
   agent_id text not null references public.agents(id),
-  task_id uuid not null references public.tasks(id) on delete cascade,
+  task_id text not null references public.tasks(id) on delete cascade,
   worker_id text not null,
   model text not null default '',
   status text not null check (status in ('running','succeeded','failed','blocked')),
@@ -102,11 +102,12 @@ alter publication supabase_realtime add table public.agent_runs;
 
 -- ---------- spending limits can only be RAISED by the HQ server ----------
 -- The server re-checks the CEO's password before raising a limit or resuming spending, then
--- writes with the service role. A browser session (authenticated role) may only lower limits.
+-- writes through its own database connection. Browser sessions (PostgREST roles anon and
+-- authenticated) may only lower limits or suspend spending.
 create or replace function public.guard_spending_settings() returns trigger
 language plpgsql as $$
 begin
-  if coalesce(auth.role(), '') <> 'service_role' and (
+  if current_user in ('anon', 'authenticated') and (
        new.daily_limit_usd > old.daily_limit_usd or new.monthly_limit_usd > old.monthly_limit_usd
     or new.per_task_limit_usd > old.per_task_limit_usd or (old.spending_suspended and not new.spending_suspended)) then
     raise exception 'Raising spending limits requires password confirmation through LANZO AI HQ';

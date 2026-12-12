@@ -148,8 +148,12 @@ function run(s: StoredState, agent: Agent, task: Task, tool: InternalTool, input
       return { ok: true, content: `Review recorded (${input.decision})` };
     }
     case "save_memory": {
-      s.memory.push({ id: newId("mem"), agent_id: agent.id, key: String(input.key), content: String(input.content), importance: Math.min(1, Math.max(0, Number(input.importance))), created_at: now, is_demo: false });
-      return { ok: true, content: "Saved" };
+      // One note per key per employee (unique in the database): saving again replaces it.
+      const importance = Math.min(1, Math.max(0, Number(input.importance) || 0));
+      const existing = s.memory.find((m) => m.agent_id === agent.id && m.key === String(input.key));
+      if (existing) Object.assign(existing, { content: String(input.content), importance, created_at: now, is_demo: false });
+      else s.memory.push({ id: newId("mem"), agent_id: agent.id, key: String(input.key), content: String(input.content), importance, created_at: now, is_demo: false });
+      return { ok: true, content: existing ? "Updated" : "Saved" };
     }
     default:
       return fail(`Tool "${tool}" is not implemented`);
