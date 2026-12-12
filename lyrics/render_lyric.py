@@ -344,7 +344,7 @@ class Renderer:
 
     def draw_skull_intro(self, t, T):
         """Skull intro from the E190 reference (full res, motion-interpolated to 120 fps, ASTRE logo removed),
-        time-resampled to end at T with blending between neighbouring frames.
+        time-resampled to end at T (nearest of the 120 fps optical-flow frames).
         Skull in screen 0's background colour on the text colour; hard cut to screen 0 at T."""
         if not hasattr(self, "_skull"):
             import subprocess
@@ -355,8 +355,7 @@ class Renderer:
         light, dark = self.scheme(0)
         n = len(self._skull)
         x = min(n - 1.0, max(0.0, t / T * (n - 1)))
-        i0 = int(x); i1 = min(n - 1, i0 + 1); f = x - i0
-        m = (self._skull[i0].astype(np.float32) * (1 - f) + self._skull[i1].astype(np.float32) * f)[..., None] / 255
+        m = self._skull[int(round(x))].astype(np.float32)[..., None] / 255   # 120 fps crisp frames: nearest, no ghosting
         base = dark[None, None, :] * (1 - 0.10 * (1 - self.vig[..., None]))
         frame = base + (255 - dark)[None, None, :] * 0.07 * self.vig[..., None]
         frame = frame * (1 - m) + light[None, None, :] * m
