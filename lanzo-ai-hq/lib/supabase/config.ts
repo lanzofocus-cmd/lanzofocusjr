@@ -41,7 +41,7 @@ export function selectedStore(): "local" | "supabase" {
 export function assertNoSecretsInPublicEnv(env: Record<string, string | undefined> = process.env): void {
   const leaks = Object.entries(env)
     .filter(([k, v]) => k.startsWith("NEXT_PUBLIC_") && typeof v === "string")
-    .filter(([k, v]) => /^sb_secret_/.test(v!) || /^sk-ant-/.test(v!) || /service_role/i.test(k) || /SECRET|PRIVATE/i.test(k) || isLegacyServiceRoleJwt(v!))
+    .filter(([k, v]) => /^sb_secret_/.test(v!) || /^sk-ant-/.test(v!) || /service_role/i.test(k) || /SECRET|PRIVATE|PASSWORD|BOOTSTRAP|ANTHROPIC/i.test(k) || isLegacyServiceRoleJwt(v!))
     .map(([k]) => k);
   if (leaks.length) {
     throw new Error(`Secret value in a browser-exposed variable: ${leaks.join(", ")}. Rename it without the NEXT_PUBLIC_ prefix and rotate the key.`);

@@ -106,6 +106,7 @@ describe("notification engine", () => {
   it("fires spending alerts at 80% and 100% once per month", () => {
     const s = realState();
     s.settings.monthly_limit_usd = 10;
+    s.settings.daily_limit_usd = 1000;
     const use = (id: string, cost: number) => ({ id, agent_id: "agent-producer", task_id: null, model: "m", input_tokens: 1, output_tokens: 1, cache_read_tokens: 0, cost_usd: cost, verified: false, created_at: NOW.toISOString(), is_demo: false });
     expect(run(s, (x) => x.usage.push(use("u1", 7)))).toHaveLength(0);
     const at80 = run(s, (x) => x.usage.push(use("u2", 1.5)));
@@ -114,6 +115,18 @@ describe("notification engine", () => {
     const at100 = run(s, (x) => x.usage.push(use("u4", 2)));
     expect(at100.map((n) => n.dedupe_key)).toEqual(["spend:2026-12:100"]);
     expect(at100[0].url).toBe("/costs");
+  });
+
+  it("fires daily spending alerts at 80% and 100% once per day", () => {
+    const s = realState();
+    s.settings.daily_limit_usd = 5;
+    s.settings.monthly_limit_usd = 1000;
+    const use = (id: string, cost: number) => ({ id, agent_id: "agent-producer", task_id: null, model: "m", input_tokens: 1, output_tokens: 1, cache_read_tokens: 0, cost_usd: cost, verified: false, created_at: NOW.toISOString(), is_demo: false });
+    expect(run(s, (x) => x.usage.push(use("d1", 3.9)))).toHaveLength(0);
+    expect(run(s, (x) => x.usage.push(use("d2", 0.1))).map((n) => n.dedupe_key)).toEqual(["spend-day:2026-12-12:80"]);
+    expect(run(s, (x) => x.usage.push(use("d3", 0.5)))).toHaveLength(0);
+    const full = run(s, (x) => x.usage.push(use("d4", 0.5)));
+    expect(full.map((n) => n.title)).toEqual(["Daily API limit reached"]);
   });
 
   it("dedupes drafts with the same key within one write", () => {

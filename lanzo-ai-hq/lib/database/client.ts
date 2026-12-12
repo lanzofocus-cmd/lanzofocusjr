@@ -19,6 +19,20 @@ type HQState = {
   dismiss: (id: number) => void;
 };
 
+/** The session ended (expired, signed out elsewhere, password reset): go to the sign-in screen. */
+export function toLogin() {
+  if (typeof window === "undefined" || window.location.pathname === "/login") return;
+  const next = window.location.pathname + window.location.search;
+  window.location.assign(`/login?next=${encodeURIComponent(next)}`);
+}
+
+/** Sign out this device (or all devices) and drop cached pages from the service worker. */
+export async function signOut(all = false) {
+  await fetch("/api/auth/logout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ all }) }).catch(() => {});
+  if ("caches" in window) for (const k of await caches.keys()) if (k.includes("-pages")) await caches.delete(k);
+  window.location.assign("/login");
+}
+
 export const useHQ = create<HQState>((set, get) => ({
   snap: null,
   error: null,
@@ -27,6 +41,7 @@ export const useHQ = create<HQState>((set, get) => ({
   refresh: async () => {
     try {
       const r = await fetch("/api/state", { cache: "no-store" });
+      if (r.status === 401 || r.status === 403) return toLogin();
       const j = await r.json();
       if (!j.ok) throw new Error(j.error);
       set({ snap: j.data, error: null, loading: false });
@@ -47,6 +62,10 @@ export async function api<T = unknown>(path: string, method: "POST" | "PATCH" | 
   const { toast, refresh } = useHQ.getState();
   try {
     const r = await fetch(path, { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+    if (r.status === 401) {
+      toLogin();
+      return null;
+    }
     const j = await r.json();
     if (!j.ok) {
       const detail = Array.isArray(j.issues) && j.issues[0]?.message ? `: ${j.issues[0].path?.join(".")} ${j.issues[0].message}` : "";

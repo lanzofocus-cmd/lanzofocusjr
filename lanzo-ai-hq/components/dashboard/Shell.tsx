@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { useHQ } from "@/lib/database/client";
+import { signOut, useHQ } from "@/lib/database/client";
 import { Icon } from "@/components/ui/primitives";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { markRead } from "@/components/notifications/NotificationItem";
@@ -37,6 +37,12 @@ const POLL_MS = 4000;
 
 export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
+  // The sign-in screen has no console chrome and loads no company data.
+  if (path === "/login") return <>{children}</>;
+  return <Console path={path}>{children}</Console>;
+}
+
+function Console({ children, path }: { children: ReactNode; path: string }) {
   const { snap, refresh, error, toasts, dismiss } = useHQ();
   const [open, setOpen] = useState(false);
   const isOffice = path.startsWith("/office");
@@ -92,7 +98,7 @@ export function Shell({ children }: { children: ReactNode }) {
             );
           })}
         </nav>
-        <div className="mx-3 mb-4 mt-auto rounded-xl border border-white/5 bg-white/[0.02] p-3 text-xs">
+        <div className="mx-3 mb-3 mt-auto rounded-xl border border-white/5 bg-white/[0.02] p-3 text-xs">
           <div className="flex items-center gap-2">
             <span className={`h-2 w-2 rounded-full ${snap?.worker_online ? "bg-emerald-400" : "bg-slate-500"}`} />
             <span className="text-slate-300">AI worker {snap?.worker_online ? "online" : "offline"}</span>
@@ -101,6 +107,9 @@ export function Shell({ children }: { children: ReactNode }) {
             {snap?.worker_online ? "Tasks are being executed." : "Phase 1: no worker is connected, so queued tasks wait. Nothing runs in the background yet."}
           </p>
         </div>
+        <button onClick={() => signOut()} className="mx-3 mb-4 flex items-center justify-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs text-slate-300 hover:border-red-400/40 hover:text-red-200" data-testid="sign-out">
+          Sign out
+        </button>
       </aside>
       {open && <div className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={() => setOpen(false)} />}
 

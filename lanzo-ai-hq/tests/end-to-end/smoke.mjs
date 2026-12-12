@@ -1,6 +1,9 @@
 /**
  * End-to-end smoke test against a running app (default http://localhost:3000, override with HQ_URL).
  * Uses Playwright's Chromium. Run: npm run build && npm start (in another shell), then npm run test:e2e
+ * The server must start with a THROWAWAY setup credential and a scratch auth file, never real ones:
+ *   HQ_BOOTSTRAP_PASSWORD=e2e-setup-credential-only HQ_AUTH_FILE=/tmp/hq-e2e-auth.json HQ_DATA_FILE=/tmp/hq-e2e.json npm start
+ * (delete the scratch auth file before each run: the test sets a password and triggers a lockout).
  * Exercises: every page loads without console errors, the 3D office renders, clicking an employee
  * opens their profile, a task is created/paused/cancelled, an approval is decided, settings save,
  * and the office layout editor persists a moved desk.
@@ -28,10 +31,78 @@ const step = async (name, fn) => {
   await fn();
   console.log("ok");
 };
-const api = async (path) => (await (await fetch(URL + path)).json()).data;
+const BOOTSTRAP = process.env.HQ_E2E_BOOTSTRAP ?? "e2e-setup-credential-only";
+const NEW_PASSWORD = "E2E-correct-horse-battery-42";
+const ORIGIN = new globalThis.URL(URL).origin;
+let cookie = ""; // "hq_session=..." once signed in
+const hq = (path, init = {}) => fetch(URL + path, { ...init, headers: { ...(init.headers ?? {}), cookie, origin: ORIGIN } });
+const api = async (path) => (await (await hq(path)).json()).data;
+const login = (password, remember = false) => hq("/api/auth/login", { method: "POST", headers: { "content-type": "application/json", origin: ORIGIN }, body: JSON.stringify({ password, remember }) });
+const sessionOf = (res) => /hq_session=([^;]+)/.exec(res.headers.get("set-cookie") ?? "")?.[1];
 
 try {
-  await fetch(URL + "/api/demo", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "reset" }) });
+  await step("signed out: APIs return 401 and pages redirect to sign-in", async () => {
+    assert.equal((await fetch(URL + "/api/state")).status, 401);
+    assert.equal((await fetch(URL + "/api/tasks", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).status, 401);
+    const nav = await fetch(URL + "/dashboard", { redirect: "manual" });
+    assert.ok([302, 303, 307, 308].includes(nav.status), `redirect status ${nav.status}`);
+    assert.match(nav.headers.get("location"), /\/login\?next=%2Fdashboard/);
+    await page.goto(URL + "/settings");
+    await page.waitForURL(/\/login\?next=%2Fsettings/);
+    await page.getByRole("heading", { name: "Sign in" }).waitFor();
+    assert.equal(await page.locator("#password").getAttribute("type"), "password");
+    assert.doesNotMatch(await page.locator("body").innerText(), /digit|numeric|number|\bPIN\b/i, "login never hints at the credential format");
+    await shot("login-desktop");
+    for (const [name, vp] of [["iphone", { width: 390, height: 844 }], ["ipad", { width: 820, height: 1180 }]]) {
+      const dc = await browser.newContext({ viewport: vp, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+      const dp = await dc.newPage();
+      dp.on("pageerror", (e) => errors.push(`[login ${name}] pageerror: ${e.message}`));
+      await dp.goto(URL + "/login");
+      await dp.getByRole("heading", { name: "Sign in" }).waitFor();
+      assert.ok(await dp.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `no horizontal scroll on ${name}`);
+      if (SHOTS) await dp.screenshot({ path: `${SHOTS}/login-${name}.png` });
+      await dc.close();
+    }
+  });
+
+  await step("a wrong password is refused with a generic message", async () => {
+    await page.locator("#password").fill("definitely-not-it");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await page.getByText("Incorrect password.").waitFor();
+  });
+
+  await step("setup credential forces a new password, then shows recovery codes once", async () => {
+    await page.locator("#password").fill(BOOTSTRAP);
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await page.getByRole("heading", { name: "Create your password" }).waitFor();
+    const setup = (await ctx.cookies()).find((c) => c.name === "hq_session");
+    assert.ok(setup?.httpOnly, "session cookie is HttpOnly");
+    assert.equal((await fetch(URL + "/api/state", { headers: { cookie: `hq_session=${setup.value}` } })).status, 403, "setup session cannot read company data");
+    await page.locator("#new-password").fill(BOOTSTRAP);
+    await page.locator("#confirm-password").fill(BOOTSTRAP);
+    const refused = page.waitForResponse((r) => r.url().endsWith("/api/auth/password"));
+    await page.getByRole("button", { name: "Save and continue" }).click();
+    assert.ok((await refused).status() >= 400, "the setup credential cannot become the password");
+    await page.locator("#new-password").fill(NEW_PASSWORD);
+    await page.locator("#confirm-password").fill(NEW_PASSWORD);
+    await page.getByRole("button", { name: "Save and continue" }).click();
+    await page.getByTestId("recovery-codes").waitFor();
+    assert.equal(await page.getByTestId("recovery-codes").locator("li").count(), 10);
+    await shot("login-recovery-codes");
+    const enter = page.getByRole("button", { name: "Enter headquarters" });
+    assert.equal(await enter.isDisabled(), true);
+    await page.getByLabel("I have saved these codes").check();
+    await enter.click();
+    await page.waitForURL(/\/settings/);
+    cookie = `hq_session=${(await ctx.cookies()).find((c) => c.name === "hq_session").value}`;
+    assert.equal((await hq("/api/state")).status, 200);
+  });
+
+  await step("the setup credential stops working after the change", async () => {
+    assert.equal((await login(BOOTSTRAP)).status, 401);
+  });
+
+  await hq("/api/demo", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "reset" }) });
 
   for (const p of ["/dashboard", "/monitor", "/notifications", "/employees", "/tasks", "/communications", "/deliverables", "/approvals", "/analytics", "/costs", "/company", "/settings", "/employees/agent-researcher"]) {
     await step(`page ${p} renders`, async () => {
@@ -98,14 +169,14 @@ try {
   await step("duplicate submission is rejected by idempotency key", async () => {
     const body = JSON.stringify({ title: "Idem", idempotency_key: "e2e-idem-key-1" });
     const h = { "content-type": "application/json" };
-    const [a, b] = await Promise.all([fetch(URL + "/api/tasks", { method: "POST", headers: h, body }), fetch(URL + "/api/tasks", { method: "POST", headers: h, body })]);
+    const [a, b] = await Promise.all([hq("/api/tasks", { method: "POST", headers: h, body }), hq("/api/tasks", { method: "POST", headers: h, body })]);
     const ja = await a.json(), jb = await b.json();
     assert.equal(ja.data.task.id, jb.data.task.id);
     assert.equal((await api("/api/state")).tasks.filter((t) => t.title === "Idem").length, 1);
   });
 
   await step("invalid input is rejected with 422", async () => {
-    const r = await fetch(URL + "/api/tasks", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "", idempotency_key: "x" }) });
+    const r = await hq("/api/tasks", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "", idempotency_key: "x" }) });
     assert.equal(r.status, 422);
   });
 
@@ -119,7 +190,11 @@ try {
 
   await step("save spending settings", async () => {
     await page.goto(URL + "/settings");
+    const wrong = await hq("/api/settings", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ daily_limit_usd: 7, confirm_password: "wrong-password" }) });
+    assert.ok([401, 403].includes(wrong.status), `raise without the password: ${wrong.status}`);
+    assert.equal((await api("/api/state")).settings.daily_limit_usd, 5);
     await page.getByLabel("Daily limit $").fill("7");
+    await page.getByLabel("Confirm password to raise limits").fill(NEW_PASSWORD);
     await page.getByRole("button", { name: "Save settings" }).click();
     await page.getByText("Settings saved").waitFor();
     assert.equal((await api("/api/state")).settings.daily_limit_usd, 7);
@@ -163,6 +238,8 @@ try {
 
   // A fresh browser profile: counts permission prompts and records shown system notifications.
   const nctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  const signedIn = (await ctx.cookies()).filter((c) => c.name === "hq_session");
+  await nctx.addCookies(signedIn);
   await nctx.grantPermissions(["notifications"], { origin: URL });
   await nctx.addInitScript(() => {
     window.__permissionRequests = 0;
@@ -300,6 +377,7 @@ try {
     hasTouch: true,
     userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
   });
+  await iphone.addCookies(signedIn);
   await iphone.addInitScript(() => {
     window.__permissionRequests = 0;
     if ("Notification" in window) Notification.requestPermission = async () => (window.__permissionRequests++, "default");
@@ -350,6 +428,7 @@ try {
       hasTouch: true,
       userAgent: "Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
     });
+    await ipad.addCookies(signedIn);
     // This CI container has 4 cores, which the app treats as low-power; report a real iPad's 8.
     await ipad.addInitScript(() => Object.defineProperty(navigator, "hardwareConcurrency", { get: () => 8 }));
     const t = await ipad.newPage();
@@ -365,8 +444,35 @@ try {
     await ipad.close();
   });
 
-  await fetch(URL + "/api/demo", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "reset" }) });
-  const real = errors.filter((e) => !/WebGL|GPU stall|swiftshader/i.test(e) && !/^\[offline[^\]]*\] console: Failed to load resource: net::ERR_INTERNET_DISCONNECTED/.test(e));
+  await hq("/api/demo", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "reset" }) });
+
+  await step("signing out ends the session on the server", async () => {
+    const c = sessionOf(await login(NEW_PASSWORD));
+    assert.ok(c, "second session issued");
+    assert.equal((await fetch(URL + "/api/state", { headers: { cookie: `hq_session=${c}` } })).status, 200);
+    await fetch(URL + "/api/auth/logout", { method: "POST", headers: { cookie: `hq_session=${c}`, origin: ORIGIN, "content-type": "application/json" }, body: "{}" });
+    assert.equal((await fetch(URL + "/api/state", { headers: { cookie: `hq_session=${c}` } })).status, 401);
+  });
+
+  await step("repeated wrong passwords lock sign-in temporarily (existing sessions unaffected)", async () => {
+    let last;
+    for (let i = 0; i < 6; i++) last = await login(`wrong-${i}-password`);
+    assert.equal(last.status, 429);
+    assert.ok(Number(last.headers.get("retry-after")) > 0);
+    assert.equal((await login(NEW_PASSWORD)).status, 429, "even the right password waits out the lock");
+    assert.equal((await hq("/api/state")).status, 200);
+  });
+
+  await step("the Sign out button returns to the sign-in screen", async () => {
+    await page.goto(URL + "/dashboard");
+    await page.getByTestId("sign-out").first().click();
+    await page.waitForURL(/\/login/);
+    assert.equal((await hq("/api/state")).status, 401);
+  });
+
+  // Expected: the browser logs the deliberately refused requests (wrong password 401, setup credential reused 422).
+  const expectedRefusal = /^\[(a wrong password|setup credential)[^\]]*\] console: Failed to load resource: the server responded with a status of (401|422)/;
+  const real = errors.filter((e) => !/WebGL|GPU stall|swiftshader/i.test(e) && !/^\[offline[^\]]*\] console: Failed to load resource: net::ERR_INTERNET_DISCONNECTED/.test(e) && !expectedRefusal.test(e));
   assert.deepEqual(real, [], "no console errors");
   console.log("\nAll end-to-end checks passed.");
 } catch (e) {

@@ -4,6 +4,8 @@ import { api, useHQ } from "@/lib/database/client";
 import { Button, Card, Field, PageHeader, inputCls } from "@/components/ui/primitives";
 import type { CompanySettings } from "@/lib/database/schema";
 import { DeviceNotifications, NotificationPreferences } from "@/components/notifications/NotificationSettings";
+import { SecurityCard } from "@/components/security/SecurityCard";
+import { wideningChanges } from "@/backend/execution/budget-guard";
 
 type Sys = {
   supabase: boolean;
@@ -19,9 +21,11 @@ export default function Settings() {
   const snap = useHQ((s) => s.snap);
   const [f, setF] = useState<CompanySettings | null>(null);
   const [sys, setSys] = useState<Sys | null>(null);
+  const [confirmPw, setConfirmPw] = useState("");
   useEffect(() => { if (snap && !f) setF(snap.settings); }, [snap, f]);
   useEffect(() => { fetch("/api/system").then((r) => r.json()).then((j) => j.ok && setSys(j.data)); }, []);
   if (!snap || !f) return <div className="text-slate-400">Loading…</div>;
+  const widening = wideningChanges(snap.settings, f);
   const num = (k: keyof CompanySettings) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value === "" ? 0 : Number(e.target.value) });
 
   return (
@@ -29,10 +33,11 @@ export default function Settings() {
       <PageHeader title="Settings" subtitle="Spending limits, safety switches, graphics and data." />
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Spending controls">
-          <form className="space-y-4" onSubmit={(e) => {
+          <form className="space-y-4" onSubmit={async (e) => {
             e.preventDefault();
             const { company_name, daily_limit_usd, monthly_limit_usd, per_task_limit_usd, alert_threshold, spending_suspended, graphics_quality } = f;
-            api("/api/settings", "PATCH", { company_name, daily_limit_usd, monthly_limit_usd, per_task_limit_usd, alert_threshold, spending_suspended, graphics_quality }, "Settings saved");
+            const r = await api("/api/settings", "PATCH", { company_name, daily_limit_usd, monthly_limit_usd, per_task_limit_usd, alert_threshold, spending_suspended, graphics_quality, ...(widening.length ? { confirm_password: confirmPw } : {}) }, "Settings saved");
+            if (r) setConfirmPw("");
           }}>
             <Field label="Company name"><input className={inputCls} value={f.company_name} maxLength={80} onChange={(e) => setF({ ...f, company_name: e.target.value })} /></Field>
             <div className="grid grid-cols-3 gap-3">
@@ -52,7 +57,13 @@ export default function Settings() {
                 <option value="low">Low (mobile / older GPUs)</option>
               </select>
             </Field>
-            <Button>Save settings</Button>
+            {widening.length > 0 && (
+              <div className="rounded-xl border border-amber-300/30 bg-amber-300/5 p-3">
+                <p className="mb-2 text-xs text-amber-100">Raising spending power ({widening.join(", ")}) needs your password. Limits are never raised automatically.</p>
+                <input type="password" className={inputCls} placeholder="Your password" autoComplete="current-password" value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} aria-label="Confirm password to raise limits" />
+              </div>
+            )}
+            <Button disabled={widening.length > 0 && !confirmPw}>Save settings</Button>
           </form>
         </Card>
         <div className="space-y-6">
@@ -80,6 +91,7 @@ export default function Settings() {
               Active data store: <b>{sys?.store === "supabase" ? "Supabase" : "local file (.data/hq.json)"}</b>. Only set/not-set is shown here; key values are never sent to the browser.
             </p>
           </Card>
+          <SecurityCard />
           <DeviceNotifications />
           <NotificationPreferences />
           <Card title="Demo data">

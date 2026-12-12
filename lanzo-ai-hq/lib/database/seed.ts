@@ -25,6 +25,8 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
 export function normalizeState(s: StoredState): StoredState {
   s.notifications ??= [];
   s.push_subscriptions ??= [];
+  s.budget_reservations ??= [];
+  s.agent_runs ??= [];
   s.settings.notification_prefs = { ...DEFAULT_NOTIFICATION_PREFS, ...(s.settings.notification_prefs ?? {}) };
   return s;
 }
@@ -196,5 +198,7 @@ export function buildSeed(nowMs = Date.now()): StoredState {
     // Notifications are never seeded: each one must come from a real event.
     notifications: [],
     push_subscriptions: [],
+    budget_reservations: [],
+    agent_runs: [],
   };
 }

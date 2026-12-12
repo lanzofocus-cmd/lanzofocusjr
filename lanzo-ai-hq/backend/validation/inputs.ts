@@ -53,6 +53,7 @@ export const SettingsPatch = CompanySettings.pick({
   graphics_quality: true,
 })
   .partial()
+  .extend({ confirm_password: z.string().min(1).max(200).optional() })
   .strict();
 
 export const OfficePatch = z
@@ -111,3 +112,11 @@ export const PushSubscribeInput = z
   .strict();
 
 export const PushUnsubscribeInput = z.object({ endpoint: z.string().url().max(1000) }).strict();
+
+/* ---------- Authentication ---------- */
+const Secret = z.string().min(1).max(200);
+export const LoginInput = z.object({ password: Secret, remember: z.boolean().optional() }).strict();
+export const ChangePasswordInput = z.object({ current_password: Secret.optional(), new_password: Secret, remember: z.boolean().optional() }).strict();
+export const RecoverInput = z.object({ code: z.string().min(10).max(40), new_password: Secret }).strict();
+export const LogoutInput = z.object({ all: z.boolean().optional() }).strict();
+export const ConfirmPasswordInput = z.object({ password: Secret }).strict();

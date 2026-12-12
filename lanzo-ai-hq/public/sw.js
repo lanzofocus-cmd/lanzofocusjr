@@ -1,5 +1,5 @@
 /* LANZO AI HQ service worker: offline shell, web push, notification clicks. */
-const VERSION = "hq-v1";
+const VERSION = "hq-v2";
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const OFFLINE_URL = "/offline.html";
@@ -44,7 +44,8 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          if (res.ok) {
+          // Never cache redirects (e.g. to /login) or the sign-in screen itself.
+          if (res.ok && !res.redirected && !new URL(res.url).pathname.startsWith("/login")) {
             const copy = res.clone();
             caches.open(PAGE_CACHE).then((c) => c.put(req, copy));
           }

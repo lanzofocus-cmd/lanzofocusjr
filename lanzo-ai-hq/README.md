@@ -4,10 +4,12 @@ The virtual headquarters of an AI-operated content company. You are the CEO: wal
 click employees, assign tasks, send instructions, review deliverables, decide approvals and control
 spending.
 
-**Status: Phase 1 (virtual headquarters) complete.** The office, dashboard and all management pages
-work against a local store. AI execution (Claude API, workers, Supabase) is Phase 2: tasks you create
-are stored and queued, but nothing executes them yet, and the UI says so. Records tagged **DEMO** are
-seeded sample data, not AI output.
+**Status: Phase 1 complete; CEO sign-in and Phase 2 groundwork done.** The office, dashboard
+and all management pages work against a local store, behind a server-side CEO sign-in. The AI
+workforce engine (delegation, QC review, spending reservations, execution logs) is built and
+tested with a stub. **Paid AI execution is off** until the CEO approves Phase 2: tasks are stored
+and queued, but no model runs them yet. Records tagged **DEMO** are seeded sample data, not AI
+output. See `docs/phase-2-plan.md`.
 
 ## Run it
 
@@ -18,7 +20,10 @@ npm run dev
 # open http://localhost:3000
 ```
 
-No credentials are needed for Phase 1. See `docs/setup.md` for tests, `.env.example` for later phases.
+First sign-in: put the setup password you were given in `.env.local` as
+`HQ_BOOTSTRAP_PASSWORD=...` (never in git), sign in at `/login`, choose your own password and
+save the recovery codes. The setup password then stops working. Details: `docs/security.md`.
+See `docs/setup.md` for tests and every environment variable.
 
 ## What's inside
 
@@ -37,6 +42,7 @@ No credentials are needed for Phase 1. See `docs/setup.md` for tests, `.env.exam
 | Settings | `/settings` |
 | Mobile monitor | `/monitor` |
 | Notification center | `/notifications` |
+| Sign in | `/login` |
 
 Folders: `app/` pages and API routes · `components/` (3d-office, characters, workstations,
 departments, dashboard, employee-panels, ui) · `agents/` role definitions and prompts ·
@@ -65,7 +71,6 @@ center, Web Push when the app is closed) come only from real events. See
 
 ## To proceed to Phase 2
 
-1. A Supabase project: URL, publishable key, secret key (in `.env.local`). Apply `supabase/migrations` (including the notifications migration).
-2. An Anthropic API key for the worker (`ANTHROPIC_API_KEY`).
-3. A host for a persistent worker process (Fly.io, Railway or Render).
-4. Decide initial spending limits (defaults: $5/day, $50/month, $1/task).
+Read `docs/phase-2-plan.md`: the checklist, credentials, migration and worker plans, monthly cost
+estimate and recommended order. Nothing there runs, bills, migrates or deploys without your
+approval.

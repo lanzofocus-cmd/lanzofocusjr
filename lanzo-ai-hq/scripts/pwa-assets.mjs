@@ -54,9 +54,10 @@ const IPADS = [[744, 1133, 2], [768, 1024, 2], [810, 1080, 2], [820, 1180, 2], [
 const browser = await chromium.launch();
 const page = await browser.newPage();
 const shot = async (html, w, h, path, type = "png") => {
+  const svg = html.trimStart().startsWith("<svg");
   await page.setViewportSize({ width: w, height: h });
-  await page.setContent(html.startsWith("<svg") ? `<html><body style="margin:0;background:transparent">${html}</body></html>` : html);
-  await page.screenshot({ path, type, omitBackground: html.startsWith("<svg"), ...(type === "jpeg" ? { quality: 88 } : {}) });
+  await page.setContent(svg ? `<html><body style="margin:0;background:transparent;line-height:0">${html.trim()}</body></html>` : html);
+  await page.screenshot({ path, type, omitBackground: svg, ...(type === "jpeg" ? { quality: 88 } : {}) });
 };
 
 mkdirSync("public/icons", { recursive: true });

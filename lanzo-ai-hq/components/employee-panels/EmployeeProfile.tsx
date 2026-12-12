@@ -41,7 +41,7 @@ export function Avatar({ agent, size = 56 }: { agent: Agent; size?: number }) {
   );
 }
 
-type Tab = "overview" | "tasks" | "activity" | "tools";
+type Tab = "overview" | "tasks" | "activity" | "runs" | "tools";
 
 export function EmployeeProfile({ agentId, onClose, embedded }: { agentId: string; onClose?: () => void; embedded?: boolean }) {
   const snap = useHQ((s) => s.snap);
@@ -57,6 +57,7 @@ export function EmployeeProfile({ agentId, onClose, embedded }: { agentId: strin
   const demoStatus = snap.agent_status_source[a.id] === "demo";
   const events = snap.task_events.filter((e) => e.agent_id === a.id || e.actor === a.id).sort((x, y) => y.created_at.localeCompare(x.created_at)).slice(0, 20);
   const msgs = snap.messages.filter((x) => x.from === a.id || x.to === a.id).sort((x, y) => y.created_at.localeCompare(x.created_at)).slice(0, 10);
+  const runs = (snap.agent_runs ?? []).filter((r) => r.agent_id === a.id).sort((x, y) => y.started_at.localeCompare(x.started_at)).slice(0, 20);
   const name = (id: string) => (id === "ceo" ? "CEO" : (snap.agents.find((x) => x.id === id)?.name ?? id));
 
   return (
@@ -83,7 +84,7 @@ export function EmployeeProfile({ agentId, onClose, embedded }: { agentId: strin
       </div>
 
       <div className="flex gap-1 border-b border-white/5 px-5" role="tablist">
-        {(["overview", "tasks", "activity", "tools"] as Tab[]).map((t) => (
+        {(["overview", "tasks", "activity", "runs", "tools"] as Tab[]).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`border-b-2 px-3 py-2 text-xs font-semibold uppercase tracking-wider transition ${tab === t ? "border-cyan-400 text-cyan-100" : "border-transparent text-slate-500 hover:text-slate-200"}`}>
             {t}
           </button>
@@ -200,6 +201,31 @@ export function EmployeeProfile({ agentId, onClose, embedded }: { agentId: strin
           </>
         )}
 
+        {tab === "runs" && (
+          <div data-testid="execution-log">
+            <p className="mb-2 text-xs text-slate-400">Execution log: every AI run of {a.name}, with the model, tokens, cost and each tool call. Written only by the background worker.</p>
+            {runs.length === 0 ? (
+              <div className="rounded-lg border border-white/10 bg-white/[0.03] p-3 text-sm text-slate-300">
+                No AI runs yet. {snap.worker_online ? "The worker is online; runs appear here as tasks are processed." : "Paid AI execution is off: no background worker is running, so nothing is billed and no work is simulated."}
+              </div>
+            ) : (
+              <ul className="space-y-2">
+                {runs.map((r) => (
+                  <li key={r.id} className="rounded-lg bg-white/[0.03] px-3 py-2 text-sm">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={`text-xs font-semibold uppercase ${r.status === "succeeded" ? "text-emerald-300" : r.status === "running" ? "text-cyan-300" : r.status === "blocked" ? "text-amber-300" : "text-red-300"}`}>{r.status}</span>
+                      <span className="text-[11px] text-slate-500">{timeAgo(r.started_at)} · {r.model || "no model call"} · ${r.cost_usd.toFixed(4)} · {r.input_tokens + r.output_tokens} tokens</span>
+                    </div>
+                    <div className="text-xs text-slate-300">{snap.tasks.find((t) => t.id === r.task_id)?.title ?? r.task_id}</div>
+                    {r.tool_calls.length > 0 && <div className="mt-1 text-[11px] text-slate-400">Tools: {r.tool_calls.map((c) => `${c.name}${c.ok ? "" : " (refused)"}`).join(", ")}</div>}
+                    {r.error && <div className="mt-1 text-[11px] text-red-300">{r.error}</div>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+
         {tab === "tools" && (
           <ul className="space-y-2">
             {a.tools.map((t) => (
@@ -208,7 +234,7 @@ export function EmployeeProfile({ agentId, onClose, embedded }: { agentId: strin
                   <code className="text-cyan-200">{t}</code>
                   <span className="flex gap-1.5">
                     {TOOLS[t]?.requiresApproval && <span className="rounded bg-amber-300/15 px-1.5 text-[10px] font-semibold text-amber-200">CEO APPROVAL</span>}
-                    {!TOOLS[t]?.implemented && <span className="rounded bg-white/5 px-1.5 text-[10px] font-semibold text-slate-400">PHASE 2</span>}
+                    {!TOOLS[t]?.implemented && <span className="rounded bg-white/5 px-1.5 text-[10px] font-semibold text-slate-400">NOT BUILT</span>}
                   </span>
                 </div>
                 <div className="text-xs text-slate-400">{TOOLS[t]?.description}</div>

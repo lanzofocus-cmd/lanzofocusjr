@@ -11,7 +11,7 @@
  *   approval_required  a new pending approval requested by an employee (not by the CEO)
  *   employee_error     a new "error" task event, or an employee whose status became "error"
  *   manager_attention  a new message from the Manager to the CEO asking for something
- *   spending           monthly spend (non-demo usage) reached 80% / 100% of the monthly limit
+ *   spending           daily or monthly spend (non-demo usage) reached 80% / 100% of its limit
  *
  * Duplicate prevention: every notification has a dedupe_key derived from the event identity
  * (task id, approval id, event id, month + threshold...). A key that already exists is never
@@ -143,6 +143,25 @@ export function deriveNotifications(before: Fingerprint, s: StoredState, now = n
       body: `$${spent.toFixed(2)} of $${limit.toFixed(2)} this month (estimated).${pct >= 100 ? " New AI work is blocked until the limit is raised or the month ends." : ""}`,
       url: "/costs",
       dedupe_key: `spend:${month}:${pct}`,
+      task_id: null,
+      approval_id: null,
+      agent_id: null,
+    });
+  }
+
+  // 6. Daily spending thresholds (one notification per threshold per UTC day)
+  const day = now.toISOString().slice(0, 10);
+  const today = summarize(real, now).today;
+  const dayLimit = s.settings.daily_limit_usd;
+  for (const th of SPEND_THRESHOLDS) {
+    if (dayLimit <= 0 || today < dayLimit * th) continue;
+    const pct = Math.round(th * 100);
+    out.push({
+      category: "spending",
+      title: pct >= 100 ? "Daily API limit reached" : `Daily API spend at ${pct}%`,
+      body: `$${today.toFixed(2)} of $${dayLimit.toFixed(2)} today (estimated).${pct >= 100 ? " New AI work is blocked until tomorrow (UTC) or until you raise the limit." : ""}`,
+      url: "/costs",
+      dedupe_key: `spend-day:${day}:${pct}`,
       task_id: null,
       approval_id: null,
       agent_id: null,

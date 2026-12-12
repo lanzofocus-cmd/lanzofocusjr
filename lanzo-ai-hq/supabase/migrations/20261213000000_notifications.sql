@@ -9,11 +9,11 @@ create table public.notifications (
   id text primary key,
   category public.notification_category not null,
   title text not null check (char_length(title) <= 160),
-  body text not null check (char_length(body) <= 600),
+  body text not null check (char_length(body) <= 1000),
   url text not null check (url like '/%'),            -- in-app path only, never an external link
   dedupe_key text not null unique,                     -- one notification per real event, ever
-  task_id text references public.tasks(id) on delete set null,
-  approval_id text references public.approvals(id) on delete set null,
+  task_id uuid references public.tasks(id) on delete set null,
+  approval_id uuid references public.approvals(id) on delete set null,
   agent_id text references public.agents(id) on delete set null,
   created_at timestamptz not null default now(),
   read_at timestamptz,

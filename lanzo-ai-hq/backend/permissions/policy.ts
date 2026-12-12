@@ -13,28 +13,28 @@ export type ToolDef = {
   description: string;
   /** Sensitive / irreversible / external actions. */
   requiresApproval: boolean;
-  /** Implemented in backend/tools (Phase 2+). Unimplemented tools are shown but disabled. */
+  /** Implemented by the worker (backend/tools, or a Claude server tool). Runs only when paid AI execution is enabled. */
   implemented: boolean;
 };
 
 export const TOOLS: Record<string, ToolDef> = {
-  delegate_task: { name: "delegate_task", description: "Create a sub-task and assign it to an employee", requiresApproval: false, implemented: false },
-  send_message: { name: "send_message", description: "Send a structured message to another employee or the CEO", requiresApproval: false, implemented: false },
-  read_task_board: { name: "read_task_board", description: "Read task statuses and progress", requiresApproval: false, implemented: false },
-  request_ceo_approval: { name: "request_ceo_approval", description: "Open an approval request for the CEO", requiresApproval: false, implemented: false },
-  web_search: { name: "web_search", description: "Search the web (Claude server tool)", requiresApproval: false, implemented: false },
+  delegate_task: { name: "delegate_task", description: "Create a sub-task and assign it to an employee", requiresApproval: false, implemented: true },
+  send_message: { name: "send_message", description: "Send a structured message to another employee or the CEO", requiresApproval: false, implemented: true },
+  read_task_board: { name: "read_task_board", description: "Read task statuses and progress", requiresApproval: false, implemented: true },
+  request_ceo_approval: { name: "request_ceo_approval", description: "Open an approval request for the CEO", requiresApproval: false, implemented: true },
+  web_search: { name: "web_search", description: "Search the web (Claude server tool)", requiresApproval: false, implemented: true },
   web_fetch: { name: "web_fetch", description: "Read a web page (Claude server tool)", requiresApproval: false, implemented: false },
-  save_research: { name: "save_research", description: "Save a research report deliverable", requiresApproval: false, implemented: false },
-  write_script: { name: "write_script", description: "Create or revise a script deliverable", requiresApproval: false, implemented: false },
+  save_research: { name: "save_research", description: "Save a research report deliverable", requiresApproval: false, implemented: true },
+  write_script: { name: "write_script", description: "Create or revise a script deliverable", requiresApproval: false, implemented: true },
   organize_assets: { name: "organize_assets", description: "Organize production assets in storage", requiresApproval: false, implemented: false },
-  write_production_plan: { name: "write_production_plan", description: "Write production instructions", requiresApproval: false, implemented: false },
-  review_deliverable: { name: "review_deliverable", description: "Approve or reject a deliverable with notes", requiresApproval: false, implemented: false },
-  prepare_captions: { name: "prepare_captions", description: "Prepare platform captions and schedules", requiresApproval: false, implemented: false },
-  publish_external: { name: "publish_external", description: "Publish to an external platform", requiresApproval: true, implemented: false },
+  write_production_plan: { name: "write_production_plan", description: "Write production instructions", requiresApproval: false, implemented: true },
+  review_deliverable: { name: "review_deliverable", description: "Approve or reject a deliverable with notes", requiresApproval: false, implemented: true },
+  prepare_captions: { name: "prepare_captions", description: "Prepare platform captions and schedules", requiresApproval: false, implemented: true },
+  publish_external: { name: "publish_external", description: "Publish to an external platform", requiresApproval: true, implemented: true },
   read_analytics: { name: "read_analytics", description: "Read authorized performance data", requiresApproval: false, implemented: false },
-  write_report: { name: "write_report", description: "Save an analytics report", requiresApproval: false, implemented: false },
-  delete_files: { name: "delete_files", description: "Delete stored files", requiresApproval: true, implemented: false },
-  save_memory: { name: "save_memory", description: "Store a long-term memory note", requiresApproval: false, implemented: false },
+  write_report: { name: "write_report", description: "Save an analytics report", requiresApproval: false, implemented: true },
+  delete_files: { name: "delete_files", description: "Delete stored files", requiresApproval: true, implemented: true },
+  save_memory: { name: "save_memory", description: "Store a long-term memory note", requiresApproval: false, implemented: true },
 };
 
 export const ROLE_TOOL_CEILING: Record<AgentRole, string[]> = {

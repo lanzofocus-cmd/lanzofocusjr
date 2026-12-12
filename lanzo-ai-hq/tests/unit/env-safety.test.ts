@@ -9,6 +9,8 @@ describe("public env guard", () => {
     expect(() => assertNoSecretsInPublicEnv({ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_secret_x" })).toThrow(/NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY/);
     expect(() => assertNoSecretsInPublicEnv({ NEXT_PUBLIC_SUPABASE_SECRET_KEY: "anything" })).toThrow();
     expect(() => assertNoSecretsInPublicEnv({ NEXT_PUBLIC_ANTHROPIC_API_KEY: "sk-ant-x" })).toThrow();
+    expect(() => assertNoSecretsInPublicEnv({ NEXT_PUBLIC_HQ_BOOTSTRAP_PASSWORD: "anything" })).toThrow();
+    expect(() => assertNoSecretsInPublicEnv({ NEXT_PUBLIC_ADMIN_PASSWORD: "anything" })).toThrow();
   });
   it("refuses a legacy service_role JWT in a public variable", () => {
     const jwt = ["e30", Buffer.from(JSON.stringify({ role: "service_role" })).toString("base64url"), "sig"].join(".");

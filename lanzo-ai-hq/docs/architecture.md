@@ -37,6 +37,9 @@ Browser (Next.js client)                 Server (Next.js route handlers)        
 | Idempotency key on every task | Double clicks, retries and concurrent requests can never create duplicates (enforced in the command and as a unique DB column). |
 | Permission widening goes through approvals | "Changing agent permissions" requires CEO approval per the brief; narrowing applies immediately. |
 | Custom orchestration on the Messages API (Phase 2) | The brief asks for custom orchestration with per-agent tools and permission checks, run by our own worker. |
+| Server-side CEO sign-in (`proxy.ts` + `handle()`) | Every page and API needs a session, checked on the server twice (proxy and handler). Local provider now, Supabase Auth later behind the same functions. See `docs/security.md`. |
+| Reserve-before-call budget | Concurrent AI calls hold their estimated cost first, so the limits can never be overshot. Holds are then settled to actual usage. Raising limits needs the password. |
+| Worker engine independent of the model client | `runOnce` takes an executor: tests use a stub, production uses `ClaudeExecutor`. Paid execution needs an explicit `HQ_AI_EXECUTION=enabled`. |
 | TypeScript 7 | Next 16 runs the project-local `tsc` CLI, which supports TS 7. |
 
 ## Mobile app and notifications

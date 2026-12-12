@@ -322,6 +322,42 @@ export const CompanySettings = z.object({
 export type CompanySettings = z.infer<typeof CompanySettings>;
 
 /** Full snapshot the UI renders from. */
+/* ---------- Phase 2: spending reservations and AI run log ---------- */
+
+/** Money set aside for one AI call before it starts, so concurrent calls can never overshoot a limit. */
+export const BudgetReservation = z.object({
+  id: ID,
+  task_id: ID,
+  agent_id: ID,
+  amount_usd: z.number().nonnegative(),
+  status: z.enum(["held", "settled", "released"]),
+  created_at: ISO,
+  /** A held reservation stops counting after this (crashed worker). */
+  expires_at: ISO,
+  settled_cost_usd: z.number().nonnegative().nullable(),
+});
+export type BudgetReservation = z.infer<typeof BudgetReservation>;
+
+/** One execution of an AI employee on a task: the employee's own execution log. */
+export const AgentRun = z.object({
+  id: ID,
+  agent_id: ID,
+  task_id: ID,
+  worker_id: z.string().max(80),
+  model: z.string().max(80),
+  status: z.enum(["running", "succeeded", "failed", "blocked"]),
+  started_at: ISO,
+  finished_at: ISO.nullable(),
+  reserved_usd: z.number().nonnegative(),
+  cost_usd: z.number().nonnegative(),
+  input_tokens: z.number().int().nonnegative(),
+  output_tokens: z.number().int().nonnegative(),
+  tool_calls: z.array(z.object({ name: z.string().max(60), ok: z.boolean(), note: z.string().max(500) })).max(100),
+  summary: z.string().max(2000).nullable(),
+  error: z.string().max(2000).nullable(),
+});
+export type AgentRun = z.infer<typeof AgentRun>;
+
 export const HQSnapshot = z.object({
   mode: z.enum(["demo", "supabase"]),
   departments: z.array(Department),
@@ -337,6 +373,8 @@ export const HQSnapshot = z.object({
   settings: CompanySettings,
   notifications: z.array(Notification),
   push_devices: z.array(PushDevice),
+  budget_reservations: z.array(BudgetReservation),
+  agent_runs: z.array(AgentRun),
   /** Whether a background worker has reported a heartbeat recently. */
   worker_online: z.boolean(),
   worker_last_seen: ISO.nullable(),

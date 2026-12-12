@@ -1,22 +1,20 @@
-# Background workers (Phase 2, not running yet)
+# Background worker (built, paid execution OFF)
 
-Workers run outside the browser and the web server (e.g. a small Node process on Fly.io,
-Railway or Render), so authorised tasks keep running when the CEO closes the site.
+The worker runs outside the browser and the web server, so authorised tasks keep running when every
+device is closed. Start: `npm run worker`. It exits immediately unless `HQ_AI_EXECUTION=enabled`
+and `ANTHROPIC_API_KEY` are both set (`gate.ts`).
 
-Loop, per worker:
+- `engine.ts`: `runOnce()` = heartbeat, recover crashed runs (lease), close finished Manager tasks,
+  queue tasks whose dependencies are done, claim the next task atomically, run the executor, finalize
+  the task and write the employee's run log (`agent_runs`).
+- `claude-executor.ts`: the Claude Messages API tool loop. It counts tokens, reserves the estimate,
+  calls the API, settles to the actual usage and applies tool calls. Strict tools,
+  `tool_choice: auto`, server-side refusal fallbacks for Opus/Sonnet, web search for the Researcher
+  only.
+- `main.ts`: the process (concurrency from `HQ_WORKER_CONCURRENCY`, graceful SIGTERM).
+- Tool execution: `backend/tools/apply.ts` (role ceiling + employee tool list + zod validation;
+  publish/delete only open approvals).
+- Budget: `backend/execution/budget.ts` (`reserveBudget`, `settleReservation`, `releaseReservation`).
 
-1. Write a heartbeat to `worker_heartbeats` every 15 s (the UI shows "AI worker online").
-2. `claim_next_task(worker_id)`: atomic lease; skips paused tasks and unmet dependencies.
-3. `checkBudget()` (backend/execution/budget.ts) before every Claude call. If it refuses,
-   move the task to `waiting` with the reason and stop.
-4. Build the agent's request from its definition (agents/<role>), task, recent memory and
-   handoff messages. Expose only tools allowed by `checkTool()` (backend/permissions/policy.ts).
-   Tools marked `requiresApproval` create an `approvals` row instead of running.
-5. Record a `usage_logs` row from `response.usage` for every call (estimated cost).
-6. Record every tool call and state change as `task_events`; set the agent's status
-   (`status_source = 'worker'`) so the 3D office reflects real work.
-7. Before each step, re-read the task: if paused or cancelled, stop at that checkpoint.
-8. Submit outputs as `deliverables`. Only Quality Control can approve a deliverable;
-   the Manager cannot approve its own work.
-
-Nothing in this folder executes in Phase 1.
+Tests: `tests/unit/workforce.test.ts` runs the whole chain with a stub executor and never calls the
+API. Plan and rollout: `docs/phase-2-plan.md`.
