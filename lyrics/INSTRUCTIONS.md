@@ -89,6 +89,8 @@ Renderer: `python3 render_lyric.py projects/<song>/spec.py sonance|wavory output
 - `[m:ss.xx]` format for timestamp rows. Re-check rendered frames at every changed word, the audio offset and the end.
 
 ## 9. Lyrics
+- ALWAYS look the song's lyrics up online (web search) and recheck every word's spelling against them before
+  rendering; lyrics the user sends win (their spelling too, e.g. apologise). Mishears like line/lie must not pass.
 - Exact words, ALL words (I/a/you/that get missed), include ooh/aah when sung.
 - Different parts of one song are different parts; overlapping parts merged. Two voices at once: both lines stacked.
 

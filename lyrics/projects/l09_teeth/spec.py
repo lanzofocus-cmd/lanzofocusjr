@@ -10,8 +10,8 @@ BEATS = [0.39, 1.18, 1.97, 2.81, 3.62, 4.41, 5.2, 5.99, 6.78, 7.57, 8.36, 9.15, 
 
 SCREENS = [
     {'kind': 'phrase', 'words': [(1.88, 'call'), (2.12, 'me'), (2.36, 'in'), (2.51, 'the'), (2.69, [(2.69, 'mo'), (2.85, 'moo'), (3.01, 'moorning')]), (3.47, 'to')]},
-    {'kind': 'big', 't': 3.89, 'word': 'APOLOGIZE'},
-    {'kind': 'phrase', 'words': [(5.05, [(5.05, 'every')]), (5.98, 'little'), (6.26, 'line'), (6.46, 'gives'), (6.63, 'me')]},
+    {'kind': 'big', 't': 3.89, 'word': 'APOLOGISE'},
+    {'kind': 'phrase', 'words': [(5.05, [(5.05, 'every')]), (5.98, 'little'), (6.26, 'lie'), (6.46, 'gives'), (6.63, 'me')]},
     {'kind': 'big', 't': 6.89, 'word': [(6.89, 'BU'), (7.09, 'BUU'), (7.29, 'BUUU'), (7.49, 'BUUUU'), (7.69, 'BUUUUTTERFLIES')]},
     {'kind': 'phrase', 'words': [(8.19, 'something'), (8.78, 'in'), (9.0, 'the'), (9.14, 'way'), (9.34, "you're"), (9.53, 'looking'), (9.75, 'through'), (9.99, 'my')]},
     {'kind': 'big', 't': 10.44, 'word': 'EYES'},
