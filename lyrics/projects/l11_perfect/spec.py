@@ -19,7 +19,11 @@ SCREENS = [
     {'kind': 'big', 't': 12.33, 'word': [(12.33, 'PE'), (12.53, 'PEE'), (12.73, 'PEERSON')]},
     {'kind': 'phrase', 'words': [(13.28, 'and'), (13.9, [(13.9, 'she'), (14.06, 'shee'), (14.22, 'sheee'), (14.38, 'sheeee'), (14.54, 'sheeee')])]},
     {'kind': 'big', 't': 15.14, 'word': 'LOOKS'},
-    {'kind': 'phrase', 'words': [(16.08, [(16.08, 'pe'), (16.24, 'pee'), (16.4, 'peee'), (16.56, 'peeee'), (16.72, 'peeeerfect')])]},
+    {'kind': 'big', 't': 16.08, 'word': [(16.08, 'PER'), (16.3, 'PEER'), (16.52, 'PEEERFECT')]},
 ]
 HANDLES = [(3.08, 0), (12.11, 6), (14.25, 8)]
 AUDIO_CUT = 17.790
+
+# kick colour flips (tools/kicks.py)
+DROP = 0.5
+KICKS = [0.621, 0.935, 2.827, 4.406, 6.618, 7.906, 8.197, 8.516, 10.408, 11.987, 12.237, 13.88, 14.199, 15.778, 16.091]

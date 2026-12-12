@@ -1,0 +1,40 @@
+{
+ "timing": [
+  {
+   "i": 0,
+   "edit": 0.69,
+   "ref": 0.33,
+   "diff": 0.36,
+   "flag": true
+  },
+  {
+   "i": 6,
+   "edit": 4.08,
+   "ref": 4.33,
+   "diff": -0.25,
+   "flag": false
+  },
+  {
+   "i": 13,
+   "edit": 7.51,
+   "ref": 7.67,
+   "diff": -0.16,
+   "flag": false
+  },
+  {
+   "i": 19,
+   "edit": 10.09,
+   "ref": 10.0,
+   "diff": 0.09,
+   "flag": false
+  },
+  {
+   "i": 23,
+   "edit": 13.87,
+   "ref": 13.0,
+   "diff": 0.87,
+   "flag": true
+  }
+ ],
+ "spelling": []
+}
