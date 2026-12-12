@@ -38,6 +38,10 @@ Renderer: `python3 render_lyric.py projects/<song>/spec.py sonance|wavory output
   The old moving-text style (kinetic.py) was rejected.
 - Words appear only while sung (never early). A lyric stays until the next starts; after a gap > 3.2 s it leaves
   2.5 s after its last word.
+- BEAT DROP: from the drop on, the colours swap (light <-> dark) on EVERY kick instead of per screen.
+  After the spec is built run `python3 tools/kicks.py projects/<name> [--drop S]` (kicks = sharp rises of the
+  30-130 Hz band of no_vocals.wav; check them on a plot and pass --drop where the beat really drops). It writes
+  DROP/KICKS into spec.py (re-run it after every auto_spec run). Songs with no kick drum get none.
 - Same exact lyric line repeating: change the background colour once, not twice.
 - Swear words are never skipped: censor with an asterisk (b*tch, f*cking, a**).
 
@@ -89,6 +93,6 @@ Renderer: `python3 render_lyric.py projects/<song>/spec.py sonance|wavory output
 - Different parts of one song are different parts; overlapping parts merged. Two voices at once: both lines stacked.
 
 ## Skull intro (even edits)
-- `INTRO = dict(kind="skull", end=<first word - 0.2>)`. Frames come from `assets/skull_intro.npz` (the E190 reference with
+- `INTRO = dict(kind="skull", end=<first word - 0.2>)`. Frames come from `assets/skull_intro_mask.mp4` (the E190 reference with
   the ASTRE logo removed; rebuild with `tools/make_skull_mask.py`). The skull is drawn in screen 0's background colour on
   the text colour, time-resampled to end at `end`, then hard-cuts to the first lyric screen.

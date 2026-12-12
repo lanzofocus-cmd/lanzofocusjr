@@ -183,6 +183,9 @@ class Renderer:
         self.end_t = spec.END_CARD
         self.beats = np.array(spec.BEATS)
         self.strong = set(getattr(spec, "STRONG", []))
+        self.kicks = np.array(getattr(spec, "KICKS", None) or [], float)  # colour flips after the drop
+        if getattr(spec, "INTRO", None):
+            self.kicks = self.kicks[self.kicks >= spec.INTRO["end"]]   # intro keeps its own colours
         yy, xx = np.mgrid[0:H, 0:W]
         r = np.sqrt(((xx - W / 2) / (W * 0.62)) ** 2 + ((yy - H / 2) / (H * 0.75)) ** 2)
         self.vig = np.clip(1 - r, 0, 1).astype(np.float32) ** 1.6  # 1 centre .. 0 edge
@@ -280,6 +283,10 @@ class Renderer:
         else:
             idx = self.screen_at(t)
             bg, fg = self.scheme(max(idx, 0))  # pre-roll uses screen 0's colours
+            if len(self.kicks) and t >= self.kicks[0]:
+                # after the drop: colours swap on every kick (screen changes no longer flip)
+                s0 = max(self.screen_at(self.kicks[0] - 1e-3), 0)
+                bg, fg = self.scheme(s0 + int(np.searchsorted(self.kicks, t + 1e-6)))
         lum = 1 + 0.025 * pulse + 0.03 * flash
         lum *= (1 - 0.012 * (self.flick[n] < 0.975))  # faint flicker
         centre = 0.07 if bg.mean() < 128 else 0.035

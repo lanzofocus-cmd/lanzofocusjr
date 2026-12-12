@@ -37,3 +37,7 @@ SCREENS = [
     {'kind': 'big', 't': 35.2, 'word': 'VU?'},
 ]
 HANDLES = [(6.63, 2), (24.5, 18), (30.67, 23)]
+
+# kick colour flips (tools/kicks.py)
+DROP = None
+KICKS = []
