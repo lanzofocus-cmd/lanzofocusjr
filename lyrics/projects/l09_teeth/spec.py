@@ -21,8 +21,9 @@ SCREENS = [
     {'kind': 'big', 't': 16.75, 'word': 'SWEET'},
     {'kind': 'phrase', 'words': [(17.59, 'talk'), (18.0, 'so'), (18.4, 'pretty'), (18.8, 'but'), (19.01, 'your'), (19.33, 'heart'), (19.52, 'got')]},
     {'kind': 'big', 't': 19.91, 'word': 'TEETH'},
-    {'kind': 'phrase', 'words': [(20.83, 'late'), (21.13, 'night'), (21.48, 'devil'), (21.94, 'put'), (22.15, 'your'), (22.43, 'hands'), (22.83, 'on'), (23.13, 'me')]},
-    {'kind': 'phrase', 'words': [(23.72, 'and'), (23.89, 'never'), (24.3, 'ever'), (24.49, 'ever'), (25.07, 'let')]},
-    {'kind': 'big', 't': 25.3, 'word': 'GO'},
+    {'kind': 'phrase', 'words': [(20.83, 'late'), (21.13, 'night'), (21.48, 'devil'), (21.94, 'put'), (22.15, 'your'), (22.43, 'hands'), (22.83, 'on'), (23.13, [(23.13, 'me')])]},
+    {'kind': 'phrase', 'words': [(23.89, 'and'), (24.3, 'never'), (24.71, 'ever')]},
+    {'kind': 'big', 't': 25.3, 'word': 'EVER'},
+    {'kind': 'phrase', 'words': [(26.26, 'let'), (26.62, 'go')]},
 ]
-HANDLES = [(3.66, 0), (16.55, 8), (23.4, 12)]
+HANDLES = [(10.19, 4), (16.55, 8), (23.47, 12)]

@@ -21,6 +21,8 @@ ap.add_argument("--prompt-file", default=None)
 ap.add_argument("--max-words", type=int, default=8)
 ap.add_argument("--lang", default="en")
 ap.add_argument("--reuse", action="store_true")
+ap.add_argument("--anchor-whisper", action="store_true",
+                help="text mode: per-line alignment inside Whisper word windows (can slip by a word; off by default)")
 ap.add_argument("--from-t", type=float, default=0.0, help="text mode: singing starts after this time")
 ap.add_argument("--text-file", default=None, help="word list from ocr_captions.py: align it instead of Whisper")
 args = ap.parse_args()
@@ -100,21 +102,107 @@ elif args.text_file:
         return out
 
     # the text file must hold only what is sung inside the clip (check it: render it with an image, trim by hand)
-    lo, hi = 0, len(words)
-    res = align(words)
-    print("caption words", len(words), "low-score", sum(1 for v in res.values() if v["p"] < 0.05))
+    if not args.anchor_whisper:
+        # whole-clip alignment (checked best on real songs); check words in silence with the vocal level afterwards
+        off = args.from_t
+        res = align(words)
+        print("caption words", len(words), "low-score", sum(1 for v in res.values() if v["p"] < 0.05))
+    else:
+        # word anchors from Whisper (prompted with the caption text), matched to the caption words
+        from faster_whisper import WhisperModel
+        import difflib
+        wm = WhisperModel("large-v3", device="cpu", compute_type="int8")
+        segs, _ = wm.transcribe(a16, word_timestamps=True, language=args.lang, vad_filter=False,
+                                condition_on_previous_text=False, initial_prompt=" ".join(words))
+        ww = [dict(k=clean(w.word), s=w.start, e=w.end) for sg in segs for w in sg.words if clean(w.word)]
+        ck = [clean(w) for w in words]
+        sm = difflib.SequenceMatcher(None, ck, [x["k"] for x in ww], autojunk=False)
+        anc = {}
+        for blk in sm.get_matching_blocks():
+            for j in range(blk.size):
+                anc[blk.a + j] = ww[blk.b + j]
+        # fuzzy matches inside replaced stretches of equal length
+        for tag, i1, i2, j1, j2 in sm.get_opcodes():
+            if tag == "replace" and i2 - i1 == j2 - j1:
+                for j in range(i2 - i1):
+                    anc[i1 + j] = ww[j1 + j]
+        if args.from_t:
+            anc = {i: v for i, v in anc.items() if v["s"] >= args.from_t - 0.1}
+        print("caption words", len(words), "whisper words", len(ww), "anchored", len(anc))
+        # anchor times for every word (interpolated between anchors)
+        known = sorted(anc)
+        est = {}
+        for i in range(len(words)):
+            if i in anc:
+                est[i] = (anc[i]["s"], anc[i]["e"])
+                continue
+            lft = max([k for k in known if k < i], default=None)
+            rgt = min([k for k in known if k > i], default=None)
+            if lft is not None and rgt is not None:
+                f = (i - lft) / (rgt - lft)
+                t0 = anc[lft]["e"] + f * (anc[rgt]["s"] - anc[lft]["e"])
+            elif lft is not None:
+                t0 = anc[lft]["e"] + 0.25 * (i - lft)
+            else:
+                t0 = max(args.from_t, anc[rgt]["s"] - 0.25 * (rgt - i)) if rgt is not None else args.from_t
+            est[i] = (t0, t0 + 0.2)
+        # per caption line: forced alignment inside the line's own window
+        bounds = sorted(lstart | {0}) + [len(words)]
+        full = a16
+        res = {}
+        for li in range(len(bounds) - 1):
+            i0, i1 = bounds[li], bounds[li + 1]
+            wa = max(0.0, est[i0][0] - 0.4)
+            wb = min(len(full) / 16000, est[i1 - 1][1] + 0.4)
+            if i1 < len(words):
+                wb = min(wb, est[i1][0] + 0.1)
+            seg = full[int(wa * 16000):int(wb * 16000)]
+            ok = False
+            if len(seg) > 3200:
+                with torch.inference_mode():
+                    lp = torch.log_softmax(mdl(torch.tensor(seg)[None]).logits, -1)
+                r = len(seg) / 16000 / lp.shape[1]
+                off = wa
+                try:
+                    rr = align(words[i0:i1])
+                    ps = [v["p"] for v in rr.values()]
+                    ok = len(rr) == sum(1 for w in words[i0:i1] if clean(w)) and np.mean(ps) >= 0.15
+                except Exception:
+                    ok = False
+            for k in range(i0, i1):
+                fa = rr.get(k - i0) if ok else None
+                ws, we = est[k]
+                if fa is not None and (k not in anc or abs(fa["s"] - ws) < 0.35):
+                    st = min(fa["s"], ws + 0.05) if k in anc else fa["s"]
+                    res[k] = dict(s=st, e=max(fa["e"], st + 0.05))
+                else:
+                    res[k] = dict(s=ws, e=we)
+            print(f"line {li}: {'fa' if ok else 'whisper'} {wa:.2f}-{wb:.2f}")
     line = []
-    for i, w in enumerate(words[lo:hi]):
-        if i in res:
-            line.append(dict(w=w, s=res[i]["s"], e=res[i]["e"], fa=res[i]["s"], ls=i in lstart))
+    for i, w in enumerate(words):
+        line.append(dict(w=w, s=res[i]["s"], e=res[i]["e"], fa=res[i]["s"], ls=i in lstart))
     lines = [line]
     y, sr = librosa.load(VOC, sr=22050)
     on = librosa.onset.onset_detect(y=y, sr=sr, hop_length=128, backtrack=True, units="time", delta=0.04)
+    rv = librosa.feature.rms(y=y, hop_length=256)[0]
+    rv = rv / rv.max()
+    rvt = librosa.frames_to_time(np.arange(len(rv)), sr=sr, hop_length=256)
+    lvl = lambda a, b: rv[(rvt >= a) & (rvt < b)]
     for l in lines:
+        prev = -1.0
         for x in l:
             t = x["s"]
             c = [o for o in on if t - 0.09 <= o <= t + 0.012]
-            x["t"] = round(float(max(c)) if c else float(t), 2)
+            tt = float(max(c)) if c else float(t)
+            # a word that starts after a rest: the aligner often lands late on a soft onset; pull it back to where
+            # the voice actually comes in (quiet before, voiced all the way to the aligned time)
+            for o in sorted(o for o in on if tt - 0.45 <= o < tt - 0.05 and o > prev + 0.15):
+                before, during = lvl(o - 0.15, o - 0.06), lvl(o + 0.03, tt)
+                if len(before) and len(during) and before.max() < 0.12 and during.min() > 0.12:
+                    tt = float(o)
+                    break
+            x["t"] = round(tt, 2)
+            prev = x["t"]
         for i in range(1, len(l)):
             if l[i]["t"] <= l[i - 1]["t"] + 0.04:
                 l[i]["t"] = round(l[i - 1]["t"] + 0.05, 2)
