@@ -3,3 +3,4 @@ lyrics/output/*.mp4
 __pycache__/
 lyrics/output/*.hq.mkv
 lyrics/output/*.2pass*
+lyrics/output/fixed/
