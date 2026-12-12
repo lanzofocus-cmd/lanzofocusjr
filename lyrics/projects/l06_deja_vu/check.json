@@ -1,0 +1,103 @@
+{
+ "timing": [
+  {
+   "i": 0,
+   "edit": 3.42,
+   "ref": 3.67,
+   "diff": -0.25,
+   "flag": false
+  },
+  {
+   "i": 6,
+   "edit": 7.49,
+   "ref": 7.33,
+   "diff": 0.16,
+   "flag": false
+  },
+  {
+   "i": 11,
+   "edit": 9.29,
+   "ref": 9.33,
+   "diff": -0.04,
+   "flag": false
+  },
+  {
+   "i": 15,
+   "edit": 12.72,
+   "ref": 12.67,
+   "diff": 0.05,
+   "flag": false
+  },
+  {
+   "i": 19,
+   "edit": 14.61,
+   "ref": 14.67,
+   "diff": -0.06,
+   "flag": false
+  },
+  {
+   "i": 23,
+   "edit": 16.03,
+   "ref": 16.67,
+   "diff": -0.64,
+   "flag": true
+  },
+  {
+   "i": 27,
+   "edit": 17.37,
+   "ref": 17.0,
+   "diff": 0.37,
+   "flag": true
+  },
+  {
+   "i": 31,
+   "edit": 18.59,
+   "ref": 18.67,
+   "diff": -0.08,
+   "flag": false
+  },
+  {
+   "i": 35,
+   "edit": 19.9,
+   "ref": 20.0,
+   "diff": -0.1,
+   "flag": false
+  },
+  {
+   "i": 39,
+   "edit": 23.38,
+   "ref": 23.33,
+   "diff": 0.05,
+   "flag": false
+  },
+  {
+   "i": 44,
+   "edit": 25.3,
+   "ref": 25.33,
+   "diff": -0.03,
+   "flag": false
+  },
+  {
+   "i": 48,
+   "edit": 28.66,
+   "ref": 29.0,
+   "diff": -0.34,
+   "flag": false
+  },
+  {
+   "i": 54,
+   "edit": 33.95,
+   "ref": 31.0,
+   "diff": 2.95,
+   "flag": true
+  }
+ ],
+ "spelling": [
+  {
+   "i": 28,
+   "edit": "made",
+   "ref": "imade",
+   "sim": 0.89
+  }
+ ]
+}

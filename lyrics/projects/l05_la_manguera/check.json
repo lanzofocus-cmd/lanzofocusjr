@@ -1,0 +1,182 @@
+{
+ "timing": [
+  {
+   "i": 0,
+   "edit": 0.27,
+   "ref": 1.0,
+   "diff": -0.73,
+   "flag": true
+  },
+  {
+   "i": 1,
+   "edit": 0.74,
+   "ref": 1.0,
+   "diff": -0.26,
+   "flag": false
+  },
+  {
+   "i": 2,
+   "edit": 0.89,
+   "ref": 1.0,
+   "diff": -0.11,
+   "flag": false
+  },
+  {
+   "i": 3,
+   "edit": 1.41,
+   "ref": 1.67,
+   "diff": -0.26,
+   "flag": false
+  },
+  {
+   "i": 9,
+   "edit": 3.12,
+   "ref": 3.67,
+   "diff": -0.55,
+   "flag": true
+  },
+  {
+   "i": 10,
+   "edit": 3.3,
+   "ref": 3.67,
+   "diff": -0.37,
+   "flag": true
+  },
+  {
+   "i": 12,
+   "edit": 3.77,
+   "ref": 3.67,
+   "diff": 0.1,
+   "flag": false
+  },
+  {
+   "i": 13,
+   "edit": 5.7,
+   "ref": 8.0,
+   "diff": -2.3,
+   "flag": true
+  },
+  {
+   "i": 14,
+   "edit": 5.84,
+   "ref": 8.33,
+   "diff": -2.49,
+   "flag": true
+  },
+  {
+   "i": 15,
+   "edit": 7.64,
+   "ref": 8.33,
+   "diff": -0.69,
+   "flag": true
+  },
+  {
+   "i": 16,
+   "edit": 7.95,
+   "ref": 8.33,
+   "diff": -0.38,
+   "flag": true
+  },
+  {
+   "i": 17,
+   "edit": 8.13,
+   "ref": 8.33,
+   "diff": -0.2,
+   "flag": false
+  },
+  {
+   "i": 18,
+   "edit": 9.85,
+   "ref": 8.33,
+   "diff": 1.52,
+   "flag": true
+  },
+  {
+   "i": 19,
+   "edit": 10.15,
+   "ref": 8.33,
+   "diff": 1.82,
+   "flag": true
+  },
+  {
+   "i": 20,
+   "edit": 10.33,
+   "ref": 8.33,
+   "diff": 2.0,
+   "flag": true
+  },
+  {
+   "i": 21,
+   "edit": 10.77,
+   "ref": 12.0,
+   "diff": -1.23,
+   "flag": true
+  },
+  {
+   "i": 22,
+   "edit": 11.88,
+   "ref": 12.0,
+   "diff": -0.12,
+   "flag": false
+  },
+  {
+   "i": 23,
+   "edit": 12.05,
+   "ref": 12.0,
+   "diff": 0.05,
+   "flag": false
+  },
+  {
+   "i": 24,
+   "edit": 12.31,
+   "ref": 12.33,
+   "diff": -0.02,
+   "flag": false
+  },
+  {
+   "i": 25,
+   "edit": 12.42,
+   "ref": 12.67,
+   "diff": -0.25,
+   "flag": false
+  }
+ ],
+ "spelling": [
+  {
+   "i": 0,
+   "edit": "pásame",
+   "ref": "pasame",
+   "sim": 0.83
+  },
+  {
+   "i": 6,
+   "edit": "a",
+   "ref": "la",
+   "sim": 0.67
+  },
+  {
+   "i": 7,
+   "edit": "hacer",
+   "ref": "manguera",
+   "sim": 0.46
+  },
+  {
+   "i": 8,
+   "edit": "lío",
+   "ref": "la",
+   "sim": 0.4
+  },
+  {
+   "i": 9,
+   "edit": "Aquí",
+   "ref": "aqui",
+   "sim": 0.75
+  },
+  {
+   "i": 11,
+   "edit": "¿qué",
+   "ref": "aqui",
+   "sim": 0.57
+  }
+ ]
+}

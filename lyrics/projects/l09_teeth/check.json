@@ -1,0 +1,99 @@
+{
+ "timing": [
+  {
+   "i": 0,
+   "edit": 1.88,
+   "ref": 2.0,
+   "diff": -0.12,
+   "flag": false
+  },
+  {
+   "i": 31,
+   "edit": 14.46,
+   "ref": 21.0,
+   "diff": -6.54,
+   "flag": true
+  },
+  {
+   "i": 55,
+   "edit": 23.89,
+   "ref": 24.0,
+   "diff": -0.11,
+   "flag": false
+  }
+ ],
+ "spelling": [
+  {
+   "i": 0,
+   "edit": "Call",
+   "ref": "cal",
+   "sim": 0.86
+  },
+  {
+   "i": 4,
+   "edit": "morning",
+   "ref": "mornin",
+   "sim": 0.92
+  },
+  {
+   "i": 8,
+   "edit": "little",
+   "ref": "ittee",
+   "sim": 0.73
+  },
+  {
+   "i": 9,
+   "edit": "line",
+   "ref": "alive",
+   "sim": 0.67
+  },
+  {
+   "i": 16,
+   "edit": "way",
+   "ref": "heway",
+   "sim": 0.75
+  },
+  {
+   "i": 39,
+   "edit": "Talk",
+   "ref": "talkso",
+   "sim": 0.8
+  },
+  {
+   "i": 44,
+   "edit": "heart",
+   "ref": "heway",
+   "sim": 0.6
+  },
+  {
+   "i": 46,
+   "edit": "teeth",
+   "ref": "teetfh",
+   "sim": 0.91
+  },
+  {
+   "i": 52,
+   "edit": "hands",
+   "ref": "han",
+   "sim": 0.75
+  },
+  {
+   "i": 57,
+   "edit": "ever",
+   "ref": "every",
+   "sim": 0.89
+  },
+  {
+   "i": 58,
+   "edit": "ever",
+   "ref": "every",
+   "sim": 0.89
+  },
+  {
+   "i": 60,
+   "edit": "go",
+   "ref": "got",
+   "sim": 0.8
+  }
+ ]
+}

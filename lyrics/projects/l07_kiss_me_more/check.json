@@ -1,0 +1,54 @@
+{
+ "timing": [
+  {
+   "i": 0,
+   "edit": 0.13,
+   "ref": 0.67,
+   "diff": -0.54,
+   "flag": true
+  },
+  {
+   "i": 5,
+   "edit": 1.85,
+   "ref": 1.0,
+   "diff": 0.85,
+   "flag": true
+  },
+  {
+   "i": 7,
+   "edit": 4.24,
+   "ref": 4.0,
+   "diff": 0.24,
+   "flag": false
+  },
+  {
+   "i": 13,
+   "edit": 6.79,
+   "ref": 6.0,
+   "diff": 0.79,
+   "flag": true
+  },
+  {
+   "i": 18,
+   "edit": 8.95,
+   "ref": 6.0,
+   "diff": 2.95,
+   "flag": true
+  },
+  {
+   "i": 24,
+   "edit": 11.37,
+   "ref": 16.33,
+   "diff": -4.96,
+   "flag": true
+  }
+ ],
+ "spelling": [
+  {
+   "i": 4,
+   "edit": "secret,",
+   "ref": "sec",
+   "sim": 0.67
+  }
+ ]
+}

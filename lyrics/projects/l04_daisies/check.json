@@ -1,0 +1,215 @@
+{
+ "timing": [
+  {
+   "i": 0,
+   "edit": 0.31,
+   "ref": 0.0,
+   "diff": 0.31,
+   "flag": false
+  },
+  {
+   "i": 1,
+   "edit": 0.56,
+   "ref": 0.0,
+   "diff": 0.56,
+   "flag": true
+  },
+  {
+   "i": 2,
+   "edit": 0.89,
+   "ref": 0.0,
+   "diff": 0.89,
+   "flag": true
+  },
+  {
+   "i": 3,
+   "edit": 1.17,
+   "ref": 0.0,
+   "diff": 1.17,
+   "flag": true
+  },
+  {
+   "i": 4,
+   "edit": 1.6,
+   "ref": 0.0,
+   "diff": 1.6,
+   "flag": true
+  },
+  {
+   "i": 5,
+   "edit": 2.25,
+   "ref": 0.0,
+   "diff": 2.25,
+   "flag": true
+  },
+  {
+   "i": 6,
+   "edit": 2.9,
+   "ref": 4.67,
+   "diff": -1.77,
+   "flag": true
+  },
+  {
+   "i": 7,
+   "edit": 3.67,
+   "ref": 4.67,
+   "diff": -1.0,
+   "flag": true
+  },
+  {
+   "i": 8,
+   "edit": 4.13,
+   "ref": 4.67,
+   "diff": -0.54,
+   "flag": true
+  },
+  {
+   "i": 9,
+   "edit": 4.39,
+   "ref": 4.67,
+   "diff": -0.28,
+   "flag": false
+  },
+  {
+   "i": 10,
+   "edit": 4.53,
+   "ref": 4.67,
+   "diff": -0.14,
+   "flag": false
+  },
+  {
+   "i": 11,
+   "edit": 5.46,
+   "ref": 5.0,
+   "diff": 0.46,
+   "flag": true
+  },
+  {
+   "i": 12,
+   "edit": 5.77,
+   "ref": 5.0,
+   "diff": 0.77,
+   "flag": true
+  },
+  {
+   "i": 13,
+   "edit": 6.04,
+   "ref": 5.0,
+   "diff": 1.04,
+   "flag": true
+  },
+  {
+   "i": 14,
+   "edit": 6.44,
+   "ref": 5.0,
+   "diff": 1.44,
+   "flag": true
+  },
+  {
+   "i": 15,
+   "edit": 6.64,
+   "ref": 5.0,
+   "diff": 1.64,
+   "flag": true
+  },
+  {
+   "i": 16,
+   "edit": 6.93,
+   "ref": 5.0,
+   "diff": 1.93,
+   "flag": true
+  },
+  {
+   "i": 17,
+   "edit": 7.01,
+   "ref": 5.0,
+   "diff": 2.01,
+   "flag": true
+  },
+  {
+   "i": 18,
+   "edit": 7.71,
+   "ref": 5.0,
+   "diff": 2.71,
+   "flag": true
+  },
+  {
+   "i": 19,
+   "edit": 8.07,
+   "ref": 5.0,
+   "diff": 3.07,
+   "flag": true
+  },
+  {
+   "i": 20,
+   "edit": 8.27,
+   "ref": 5.0,
+   "diff": 3.27,
+   "flag": true
+  },
+  {
+   "i": 21,
+   "edit": 8.45,
+   "ref": 5.0,
+   "diff": 3.45,
+   "flag": true
+  },
+  {
+   "i": 23,
+   "edit": 8.93,
+   "ref": 5.0,
+   "diff": 3.93,
+   "flag": true
+  },
+  {
+   "i": 24,
+   "edit": 9.18,
+   "ref": 5.0,
+   "diff": 4.18,
+   "flag": true
+  },
+  {
+   "i": 25,
+   "edit": 9.32,
+   "ref": 5.0,
+   "diff": 4.32,
+   "flag": true
+  },
+  {
+   "i": 26,
+   "edit": 9.51,
+   "ref": 5.0,
+   "diff": 4.51,
+   "flag": true
+  },
+  {
+   "i": 27,
+   "edit": 10.42,
+   "ref": 5.0,
+   "diff": 5.42,
+   "flag": true
+  },
+  {
+   "i": 28,
+   "edit": 10.78,
+   "ref": 5.0,
+   "diff": 5.78,
+   "flag": true
+  },
+  {
+   "i": 29,
+   "edit": 11.54,
+   "ref": 5.0,
+   "diff": 6.54,
+   "flag": true
+  }
+ ],
+ "spelling": [
+  {
+   "i": 22,
+   "edit": "four-leaf",
+   "ref": "four",
+   "sim": 0.67
+  }
+ ]
+}
