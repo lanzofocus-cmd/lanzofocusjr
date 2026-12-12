@@ -550,6 +550,11 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
                 if not flip_t or t - flip_t[-1] >= min_flip:
                     flip_t.append(t)
         _prev = _n
+    _bf = getattr(mod, "BEAT_FLIPS", None)   # [song times]: from the first one on the background flips on EVERY listed beat (the drop)
+    if _bf:
+        _bfo = ((mod.PREROLL[1] - mod.PREROLL[0]) if getattr(mod, "PREROLL", None) else 0.0) - mod.CLIP[0]
+        _bt = [x + _bfo for x in _bf]
+        flip_t = [t_ for t_ in flip_t if t_ < _bt[0] - 0.05] + _bt
     ramp_p, ramp_x, exit_d = (0.05, 0.06, 0.04) if fast else (0.15, 0.12, 0.13)
     smooth = getattr(mod, "SMOOTH", True)  # glide-in with motion blur instead of a hard pop (song edits)
     if smooth and fast:
