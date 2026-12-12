@@ -3,20 +3,21 @@
 The reference is a compressed 30 fps TikTok clip. For each frame:
   * take the cream-ness (blue channel), fill the ASTRE logo box,
   * denoise (median + edge-preserving bilateral) so compression blotches vanish,
-  * cut a crisp shape at the mid level with a ~1.5 px anti-aliased edge (no grey mush),
+  * cut a crisp shape at the mid level at 2x resolution, downsampled for clean anti-aliased edges,
   * drop specks and pin-holes smaller than MIN_AREA px.
-In-between frames (x4 -> 120 fps) come from DIS optical flow on the soft maps and are re-cut, so they are as
+In-between frames (x8 -> 240 fps) come from DIS optical flow on the soft maps and are re-cut, so they are as
 sharp as the real frames (no ghosting, unlike ffmpeg minterpolate or frame blending).
 
-usage: python3 tools/make_skull_mask.py [src.mp4] [out.mp4]   -> assets/skull_intro_mask.mp4 (gray, 120 fps)
+usage: python3 tools/make_skull_mask.py [src.mp4] [out.mp4]   -> assets/skull_intro_mask.mp4 (gray, 240 fps)
 """
 import subprocess, sys
 import numpy as np, cv2
 
 src = sys.argv[1] if len(sys.argv) > 1 else "../video/assets/lyric_intros/skull_intro_ref.mp4"
 out = sys.argv[2] if len(sys.argv) > 2 else "assets/skull_intro_mask.mp4"
-W, H, UP = 1920, 1080, 4
-MIN_AREA = 40
+W, H, UP = 1920, 1080, 8
+SS = 2                                          # cut the shape at 2x resolution, then downsample
+MIN_AREA = 40 * 4                               # at 2x resolution
 y0, y1, x0, x1 = 940, 1056, 770, 1150          # ASTRE logo box (full res)
 
 raw = subprocess.run(["ffmpeg", "-v", "error", "-i", src, "-vf", f"scale={W}:{H}:flags=lanczos",
@@ -49,10 +50,11 @@ def clean_bin(b):
 
 
 def crisp(s):
-    s = cv2.GaussianBlur(s, (0, 0), 1.0)                # smooth the contour before cutting
+    s = cv2.resize(s, (W * SS, H * SS), interpolation=cv2.INTER_CUBIC)
+    s = cv2.GaussianBlur(s, (0, 0), 1.0 * SS)          # smooth the contour before cutting
     b = clean_bin((s > 0.5).astype(np.uint8))
-    a = cv2.GaussianBlur(b.astype(np.float32), (0, 0), 0.9)   # ~1.5 px anti-aliased edge
-    return np.clip((a - 0.5) * 1.6 + 0.5, 0, 1)
+    a = cv2.resize(b.astype(np.float32), (W, H), interpolation=cv2.INTER_AREA)   # supersampled anti-aliasing
+    return np.clip(a, 0, 1)
 
 
 S = [soft(f) for f in frames]

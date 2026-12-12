@@ -344,7 +344,7 @@ class Renderer:
 
     def draw_skull_intro(self, t, T):
         """Skull intro from the E190 reference (full res, motion-interpolated to 120 fps, ASTRE logo removed),
-        time-resampled to end at T (nearest of the 120 fps optical-flow frames).
+        time-resampled to end at T (nearest of the 240 fps optical-flow frames).
         Skull in screen 0's background colour on the text colour; hard cut to screen 0 at T."""
         if not hasattr(self, "_skull"):
             import subprocess
@@ -355,7 +355,7 @@ class Renderer:
         light, dark = self.scheme(0)
         n = len(self._skull)
         x = min(n - 1.0, max(0.0, t / T * (n - 1)))
-        m = self._skull[int(round(x))].astype(np.float32)[..., None] / 255   # 120 fps crisp frames: nearest, no ghosting
+        m = self._skull[int(round(x))].astype(np.float32)[..., None] / 255   # nearest crisp 240 fps frame (no ghosting)
         base = dark[None, None, :] * (1 - 0.10 * (1 - self.vig[..., None]))
         frame = base + (255 - dark)[None, None, :] * 0.07 * self.vig[..., None]
         frame = frame * (1 - m) + light[None, None, :] * m
@@ -500,19 +500,37 @@ def main():
         sheet.save(out, quality=88)
         return
     nfr = int(round(spec.END * FPS))
-    vk = int(min(3000, max(1300, 6.2 * 8 * 1000 / spec.END - 170)))   # aim ~6 MB whatever the length
+    # 1) near-lossless intermediate, 2) two-pass x264 to ~7.2 MB with extra bits for the intro (fast full-screen
+    #    motion starves under a flat bitrate cap and smears)
+    tmp = out + ".hq.mkv"
     cmd = ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
            "-r", str(FPS), "-i", "-", "-ss", str(getattr(spec, "AUDIO_OFFSET", 0.0)), "-i", spec.AUDIO,
            "-t", f"{spec.END:.3f}", "-map", "0:v", "-map", "1:a",
-           "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-maxrate", f"{vk}k", "-bufsize", f"{2 * vk}k",
-           "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k",
-           "-af", f"afade=t=out:st={spec.END - 0.25:.3f}:d=0.25", "-movflags", "+faststart", out]
+           "-c:v", "libx264", "-preset", "veryfast", "-crf", "8", "-pix_fmt", "yuv420p",
+           "-c:a", "pcm_s16le", "-af", f"afade=t=out:st={spec.END - 0.25:.3f}:d=0.25", tmp]
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     for n in range(nfr):
         p.stdin.write(R.frame(n).tobytes())
         if n % 300 == 0:
             print(f"{copy}: frame {n}/{nfr}", flush=True)
     p.stdin.close(); p.wait()
+    MB = float(os.environ.get("TARGET_MB", "7.2"))
+    vk = int(min(3600, MB * 8 * 1000 / spec.END - 140))
+    xp = ""
+    intro = getattr(spec, "INTRO", None)
+    if intro:
+        xp = f"zones=0,{int(intro['end'] * FPS) + 6},b=3.0"
+    plog = out + ".2pass"
+    base = ["ffmpeg", "-v", "error", "-y", "-i", tmp, "-c:v", "libx264", "-preset", "slow", "-b:v", f"{vk}k",
+            "-pix_fmt", "yuv420p", "-passlogfile", plog] + (["-x264-params", xp] if xp else [])
+    subprocess.run(base + ["-pass", "1", "-an", "-f", "mp4", "/dev/null"], check=True)
+    subprocess.run(base + ["-pass", "2", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out], check=True)
+    for x in [tmp] + [f for f in os.listdir(os.path.dirname(os.path.abspath(out)))
+                      if f.startswith(os.path.basename(plog))]:
+        try:
+            os.remove(x if os.path.isabs(x) or x == tmp else os.path.join(os.path.dirname(os.path.abspath(out)), x))
+        except OSError:
+            pass
     print("wrote", out)
 
 
