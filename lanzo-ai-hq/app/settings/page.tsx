@@ -1,0 +1,78 @@
+"use client";
+import { useEffect, useState } from "react";
+import { api, useHQ } from "@/lib/database/client";
+import { Button, Card, Field, PageHeader, inputCls } from "@/components/ui/primitives";
+import type { CompanySettings } from "@/lib/database/schema";
+
+type Sys = { supabase: boolean; supabase_service_role: boolean; anthropic: boolean; phase: number };
+
+export default function Settings() {
+  const snap = useHQ((s) => s.snap);
+  const [f, setF] = useState<CompanySettings | null>(null);
+  const [sys, setSys] = useState<Sys | null>(null);
+  useEffect(() => { if (snap && !f) setF(snap.settings); }, [snap, f]);
+  useEffect(() => { fetch("/api/system").then((r) => r.json()).then((j) => j.ok && setSys(j.data)); }, []);
+  if (!snap || !f) return <div className="text-slate-400">Loading…</div>;
+  const num = (k: keyof CompanySettings) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value === "" ? 0 : Number(e.target.value) });
+
+  return (
+    <div className="mx-auto max-w-5xl">
+      <PageHeader title="Settings" subtitle="Spending limits, safety switches, graphics and data." />
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card title="Spending controls">
+          <form className="space-y-4" onSubmit={(e) => {
+            e.preventDefault();
+            const { company_name, daily_limit_usd, monthly_limit_usd, per_task_limit_usd, alert_threshold, spending_suspended, graphics_quality } = f;
+            api("/api/settings", "PATCH", { company_name, daily_limit_usd, monthly_limit_usd, per_task_limit_usd, alert_threshold, spending_suspended, graphics_quality }, "Settings saved");
+          }}>
+            <Field label="Company name"><input className={inputCls} value={f.company_name} maxLength={80} onChange={(e) => setF({ ...f, company_name: e.target.value })} /></Field>
+            <div className="grid grid-cols-3 gap-3">
+              <Field label="Daily limit $"><input type="number" min={0} step={0.5} className={inputCls} value={f.daily_limit_usd} onChange={num("daily_limit_usd")} /></Field>
+              <Field label="Monthly limit $"><input type="number" min={0} step={1} className={inputCls} value={f.monthly_limit_usd} onChange={num("monthly_limit_usd")} /></Field>
+              <Field label="Per task $"><input type="number" min={0} step={0.05} className={inputCls} value={f.per_task_limit_usd} onChange={num("per_task_limit_usd")} /></Field>
+            </div>
+            <Field label={`Alert threshold: ${Math.round(f.alert_threshold * 100)}%`}><input type="range" min={0.1} max={1} step={0.05} className="w-full accent-cyan-400" value={f.alert_threshold} onChange={num("alert_threshold")} /></Field>
+            <label className="flex items-center gap-2 text-sm text-slate-300">
+              <input type="checkbox" checked={f.spending_suspended} onChange={(e) => setF({ ...f, spending_suspended: e.target.checked })} /> Suspend all API spending (emergency stop)
+            </label>
+            <p className="text-xs text-slate-500">External publishing always requires CEO approval; this cannot be turned off.</p>
+            <Field label="Office graphics quality">
+              <select className={inputCls} value={f.graphics_quality} onChange={(e) => setF({ ...f, graphics_quality: e.target.value as CompanySettings["graphics_quality"] })}>
+                <option value="high">High (bloom, full lighting)</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low (mobile / older GPUs)</option>
+              </select>
+            </Field>
+            <Button>Save settings</Button>
+          </form>
+        </Card>
+        <div className="space-y-6">
+          <Card title="Integrations">
+            <ul className="space-y-2 text-sm">
+              {[
+                ["Supabase database", sys?.supabase, "NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY"],
+                ["Supabase service role (workers)", sys?.supabase_service_role, "SUPABASE_SERVICE_ROLE_KEY"],
+                ["Claude API", sys?.anthropic, "ANTHROPIC_API_KEY"],
+                ["Video production tools", false, "Not built yet (Phase 4)"],
+                ["Social publishing", false, "Not built yet (Phase 4)"],
+              ].map(([k, v, env]) => (
+                <li key={k as string} className="flex items-start justify-between gap-3 rounded-lg bg-white/[0.03] px-3 py-2">
+                  <span className="text-slate-200">{k}<span className="block font-mono text-[11px] text-slate-500">{env}</span></span>
+                  <span className={`shrink-0 text-xs font-semibold ${v ? "text-emerald-300" : "text-slate-500"}`}>{v ? "Configured" : "Not configured"}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 text-xs text-slate-500">Phase 1 stores data locally in <code>.data/hq.json</code>. Secrets are read only on the server and never sent to the browser.</p>
+          </Card>
+          <Card title="Demo data">
+            <p className="text-sm text-slate-400">Records marked DEMO are seeded samples so the office has something to show before AI workers exist.</p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button variant="ghost" onClick={() => confirm("Delete all DEMO records? Your own tasks and settings are kept.") && api("/api/demo", "POST", { action: "clear" }, "Demo data removed")}>Clear demo data</Button>
+              <Button variant="danger" onClick={() => confirm("Reset the whole HQ to its initial state? This deletes everything you created.") && api("/api/demo", "POST", { action: "reset" }, "HQ reset").then(() => setF(null))}>Reset everything</Button>
+            </div>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}

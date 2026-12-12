@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", "Segoe UI", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  color-scheme: dark;
+  --bg: #04070f;
+}
+
+html,
+body {
+  background: var(--bg);
+  color: #e2e8f0;
+  min-height: 100%;
+}
+
+body {
+  background:
+    radial-gradient(1200px 600px at 70% -10%, rgba(14, 116, 144, 0.18), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgba(30, 58, 138, 0.25), transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
+}
+
+.glass {
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.72), rgba(8, 13, 28, 0.72));
+  border: 1px solid rgba(56, 189, 248, 0.12);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.02) inset, 0 20px 40px -20px rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(14px);
+}
+
+.glass-strong {
+  background: linear-gradient(180deg, rgba(12, 20, 40, 0.96), rgba(6, 10, 22, 0.96));
+  border: 1px solid rgba(56, 189, 248, 0.2);
+  box-shadow: 0 0 60px -20px rgba(34, 211, 238, 0.35);
+}
+
+.grid-bg {
+  background-image: linear-gradient(rgba(56, 189, 248, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(56, 189, 248, 0.05) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.2); border-radius: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+
+select option { background: #0b1222; }

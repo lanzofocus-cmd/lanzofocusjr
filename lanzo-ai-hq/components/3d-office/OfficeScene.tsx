@@ -1,0 +1,262 @@
+"use client";
+/**
+ * The 3D headquarters. Everything visible is derived from the HQ snapshot:
+ * employees, their statuses, desks (office_state), departments and the wall display.
+ */
+import * as THREE from "three";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Canvas, useThree, type ThreeEvent } from "@react-three/fiber";
+import { CameraControls, AdaptiveDpr, PerformanceMonitor } from "@react-three/drei";
+import { EffectComposer, Bloom, Vignette } from "@react-three/postprocessing";
+import type { HQSnapshot, OfficeState } from "@/lib/database/schema";
+import { Building, FLOOR } from "./Environment";
+import { DepartmentZone } from "@/components/departments/DepartmentZone";
+import { Workstation } from "@/components/workstations/Workstation";
+import { Character } from "@/components/characters/Character";
+
+export type Focus = { kind: "overview" } | { kind: "agent"; id: string } | { kind: "dept"; id: string };
+
+type Props = {
+  snap: HQSnapshot;
+  layout: OfficeState["workstations"];
+  selectedId: string | null;
+  focus: Focus;
+  focusNonce: number;
+  editing: boolean;
+  showLabels: boolean;
+  onSelect: (id: string | null) => void;
+  onMoveDesk: (id: string, x: number, z: number) => void;
+  onSelectDesk: (id: string) => void;
+};
+
+const OVERVIEW = { pos: new THREE.Vector3(0, 19, 26), target: new THREE.Vector3(0, 0, -2.5) };
+
+/** Character home = 0.8 m in front of its desk; it faces the monitor. */
+export function homeFor(ws: { x: number; z: number; rot: number }) {
+  return { pos: new THREE.Vector3(ws.x + Math.sin(ws.rot) * 0.8, 0, ws.z + Math.cos(ws.rot) * 0.8), heading: ws.rot + Math.PI };
+}
+
+export default function OfficeScene(props: Props) {
+  const quality = props.snap.settings.graphics_quality;
+  const [degraded, setDegraded] = useState(false);
+  const q = degraded && quality === "high" ? "medium" : quality;
+  return (
+    <Canvas
+      dpr={q === "high" ? [1, 2] : q === "medium" ? [1, 1.5] : 1}
+      gl={{ antialias: q !== "low", powerPreference: "high-performance", alpha: false }}
+      camera={{ position: OVERVIEW.pos.toArray(), fov: 42, near: 0.1, far: 200 }}
+      onPointerMissed={() => !props.editing && props.onSelect(null)}
+      data-testid="office-canvas"
+    >
+      <color attach="background" args={["#03060d"]} />
+      <fog attach="fog" args={["#03060d", 38, 85]} />
+      <PerformanceMonitor onDecline={() => setDegraded(true)} />
+      <AdaptiveDpr pixelated={false} />
+      <Lights quality={q} />
+      <Suspense fallback={null}>
+        <SceneContent {...props} quality={q} />
+      </Suspense>
+      {q !== "low" && (
+        <EffectComposer multisampling={0}>
+          <Bloom mipmapBlur intensity={q === "high" ? 0.9 : 0.6} luminanceThreshold={0.55} luminanceSmoothing={0.2} />
+          <Vignette eskil={false} offset={0.25} darkness={0.7} />
+        </EffectComposer>
+      )}
+    </Canvas>
+  );
+}
+
+function Lights({ quality }: { quality: string }) {
+  return (
+    <>
+      <ambientLight intensity={0.35} color="#7dd3fc" />
+      <hemisphereLight args={["#1e3a8a", "#020617", 0.6]} />
+      <directionalLight position={[10, 20, 10]} intensity={0.9} color="#bae6fd" />
+      {quality !== "low" && (
+        <>
+          <pointLight position={[-13, 4, 1]} color="#a78bfa" intensity={4} distance={14} />
+          <pointLight position={[0, 4, 1]} color="#f472b6" intensity={3.5} distance={12} />
+          <pointLight position={[13, 4, 1]} color="#fbbf24" intensity={3.5} distance={12} />
+          <pointLight position={[0, 4, 11]} color="#34d399" intensity={3.5} distance={14} />
+          <pointLight position={[0, 4, -9]} color="#38bdf8" intensity={3.5} distance={12} />
+        </>
+      )}
+    </>
+  );
+}
+
+function SceneContent({ snap, layout, selectedId, focus, focusNonce, editing, showLabels, onSelect, onMoveDesk, onSelectDesk, quality }: Props & { quality: "low" | "medium" | "high" }) {
+  const controls = useRef<CameraControls>(null);
+  const charRefs = useRef(new Map<string, THREE.Object3D>());
+  const [dragId, setDragId] = useState<string | null>(null);
+  const { gl, camera, size } = useThree();
+
+  // Test/automation hook: project a desk's floor position to screen pixels (used by e2e tests).
+  useEffect(() => {
+    const w = window as unknown as { __HQ_OFFICE__?: { projectDesk: (id: string) => { x: number; y: number } | null } };
+    w.__HQ_OFFICE__ = {
+      projectDesk: (id) => {
+        const ws = layout[id];
+        if (!ws) return null;
+        const v = new THREE.Vector3(ws.x, 0.77, ws.z).project(camera);
+        const r = gl.domElement.getBoundingClientRect();
+        return { x: r.left + ((v.x + 1) / 2) * size.width, y: r.top + ((1 - v.y) / 2) * size.height };
+      },
+    };
+  }, [layout, camera, gl, size]);
+
+  const homes = useMemo(() => {
+    const m = new Map<string, { pos: THREE.Vector3; heading: number }>();
+    for (const a of snap.agents) {
+      const ws = layout[a.id];
+      if (ws) m.set(a.id, homeFor(ws));
+    }
+    return m;
+  }, [snap.agents, layout]);
+
+  // Walk target for communicating employees: the recipient of their most recent message.
+  const walkTargets = useMemo(() => {
+    const m = new Map<string, THREE.Vector3>();
+    for (const a of snap.agents) {
+      if (a.status !== "communicating") continue;
+      const last = [...snap.messages].filter((x) => x.from === a.id && x.to !== "ceo").sort((x, y) => y.created_at.localeCompare(x.created_at))[0];
+      const to = last && homes.get(last.to);
+      const from = homes.get(a.id);
+      if (to && from) {
+        const dir = new THREE.Vector3().subVectors(from.pos, to.pos).setY(0).normalize();
+        m.set(a.id, to.pos.clone().addScaledVector(dir, 1.1));
+      }
+    }
+    return m;
+  }, [snap.agents, snap.messages, homes]);
+
+  // Camera transitions
+  useEffect(() => {
+    const c = controls.current;
+    if (!c) return;
+    if (focus.kind !== "agent") c.setFocalOffset(0, 0, 0, true);
+    if (focus.kind === "overview") {
+      // Portrait screens need a longer shot to fit the floor width.
+      const k = size.width < size.height ? 1.9 : 1;
+      const eye = OVERVIEW.target.clone().add(OVERVIEW.pos.clone().sub(OVERVIEW.target).multiplyScalar(k));
+      c.setLookAt(...eye.toArray(), ...OVERVIEW.target.toArray(), true);
+    } else if (focus.kind === "agent") {
+      const obj = charRefs.current.get(focus.id);
+      const h = homes.get(focus.id);
+      const p = obj ? obj.position.clone() : h?.pos;
+      if (!p) return;
+      // Three-quarter view from the desk side so both the employee and the monitor are visible.
+      const hd = h?.heading ?? 0;
+      const fwd = new THREE.Vector3(Math.sin(hd), 0, Math.cos(hd)); // towards the desk
+      const side = new THREE.Vector3(fwd.z, 0, -fwd.x);
+      const look = p.clone().addScaledVector(fwd, 0.4).setY(1.1);
+      const eye = look.clone().addScaledVector(fwd, 3.6).addScaledVector(side, 3.4).setY(3.6);
+      c.setLookAt(eye.x, eye.y, eye.z, look.x, look.y, look.z, true);
+      // Shift the subject left of centre so the profile drawer does not cover it (desktop only).
+      if (size.width > 900) c.setFocalOffset(1.6, 0, 0, true);
+    } else {
+      const d = snap.departments.find((x) => x.id === focus.id);
+      if (!d) return;
+      c.setLookAt(d.zone.x, 11, d.zone.z + 13, d.zone.x, 0.5, d.zone.z, true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusNonce]);
+
+  useEffect(() => {
+    if (controls.current) controls.current.enabled = !dragId;
+  }, [dragId]);
+
+  const floorMove = (e: ThreeEvent<PointerEvent>) => {
+    if (!dragId) return;
+    e.stopPropagation();
+    const snapTo = (v: number) => Math.round(v * 2) / 2;
+    const x = THREE.MathUtils.clamp(snapTo(e.point.x), FLOOR.cx - FLOOR.w / 2 + 2, FLOOR.cx + FLOOR.w / 2 - 2);
+    const z = THREE.MathUtils.clamp(snapTo(e.point.z), FLOOR.cz - FLOOR.d / 2 + 2, FLOOR.cz + FLOOR.d / 2 - 2);
+    onMoveDesk(dragId, x, z);
+  };
+  const endDrag = () => {
+    if (dragId) {
+      setDragId(null);
+      gl.domElement.style.cursor = "";
+    }
+  };
+
+  const tasksById = useMemo(() => new Map(snap.tasks.map((t) => [t.id, t])), [snap.tasks]);
+
+  return (
+    <>
+      <CameraControls
+        ref={controls}
+        makeDefault
+        minDistance={4}
+        maxDistance={70}
+        maxPolarAngle={Math.PI * 0.46}
+        smoothTime={0.6}
+        dollyToCursor
+      />
+      <Building snap={snap} quality={quality} />
+
+      {snap.departments.map((d) => {
+        const staff = snap.agents.filter((a) => a.department_id === d.id);
+        return <DepartmentZone key={d.id} dept={d} staff={staff.length} active={staff.filter((a) => a.status !== "idle" && a.status !== "completed").length} />;
+      })}
+
+      {/* Invisible drag plane, only active while moving a desk */}
+      {editing && (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, FLOOR.cz]} onPointerMove={floorMove} onPointerUp={endDrag} onPointerLeave={endDrag}>
+          <planeGeometry args={[FLOOR.w * 1.5, FLOOR.d * 1.5]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        </mesh>
+      )}
+
+      {snap.agents.map((a) => {
+        const ws = layout[a.id];
+        const home = homes.get(a.id);
+        if (!ws || !home) return null;
+        return (
+          <group key={a.id}>
+            <Workstation
+              agent={a}
+              task={a.current_task_id ? tasksById.get(a.current_task_id) : undefined}
+              position={[ws.x, 0, ws.z]}
+              rotation={ws.rot}
+              selected={selectedId === a.id}
+              editing={editing}
+              dragging={dragId === a.id}
+              onPointerDown={
+                editing
+                  ? (e) => {
+                      e.stopPropagation();
+                      setDragId(a.id);
+                      onSelectDesk(a.id);
+                      gl.domElement.style.cursor = "grabbing";
+                    }
+                  : undefined
+              }
+              onClick={
+                editing
+                  ? undefined
+                  : (e) => {
+                      e.stopPropagation();
+                      onSelect(a.id);
+                    }
+              }
+            />
+            <Character
+                agent={a}
+                home={home.pos}
+                heading={home.heading}
+                walkTarget={walkTargets.get(a.id) ?? null}
+                selected={selectedId === a.id}
+                isDemoStatus={snap.agent_status_source[a.id] === "demo"}
+                showLabel={showLabels}
+                hidden={editing}
+                onSelect={(id) => onSelect(id)}
+                registerRef={(id, o) => (o ? charRefs.current.set(id, o) : charRefs.current.delete(id))}
+              />
+          </group>
+        );
+      })}
+    </>
+  );
+}
