@@ -1,0 +1,52 @@
+{
+ "timing": [
+  {
+   "i": 0,
+   "edit": 0.45,
+   "ref": 0.67,
+   "diff": -0.22,
+   "flag": false
+  },
+  {
+   "i": 5,
+   "edit": 1.74,
+   "ref": 2.33,
+   "diff": -0.59,
+   "flag": true
+  },
+  {
+   "i": 12,
+   "edit": 5.68,
+   "ref": 5.67,
+   "diff": 0.01,
+   "flag": false
+  },
+  {
+   "i": 20,
+   "edit": 11.56,
+   "ref": 12.0,
+   "diff": -0.44,
+   "flag": true
+  }
+ ],
+ "spelling": [
+  {
+   "i": 9,
+   "edit": "I'll",
+   "ref": "i",
+   "sim": 0.4
+  },
+  {
+   "i": 15,
+   "edit": "tori",
+   "ref": "totori",
+   "sim": 0.8
+  },
+  {
+   "i": 17,
+   "edit": "I'm",
+   "ref": "i",
+   "sim": 0.5
+  }
+ ]
+}
