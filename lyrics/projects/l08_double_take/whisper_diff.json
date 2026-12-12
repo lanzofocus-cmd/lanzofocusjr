@@ -1,0 +1,1 @@
+[{"op": "insert", "edit_idx": [0, 0], "whisper_n": 4, "t": 3.6}, {"op": "replace", "edit_idx": [1, 2], "whisper_n": 1, "t": 3.88}, {"op": "insert", "edit_idx": [6, 6], "whisper_n": 1, "t": 6.09}, {"op": "replace", "edit_idx": [25, 26], "whisper_n": 1, "t": 14.45}, {"op": "replace", "edit_idx": [57, 58], "whisper_n": 2, "t": 31.5}]
