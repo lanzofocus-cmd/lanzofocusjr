@@ -180,7 +180,8 @@ elif args.text_file:
             print(f"line {li}: {'fa' if ok else 'whisper'} {wa:.2f}-{wb:.2f}")
     line = []
     for i, w in enumerate(words):
-        line.append(dict(w=w, s=res[i]["s"], e=res[i]["e"], fa=res[i]["s"], ls=i in lstart))
+        if i in res:
+            line.append(dict(w=w, s=res[i]["s"], e=res[i]["e"], fa=res[i]["s"], ls=i in lstart))
     lines = [line]
     y, sr = librosa.load(VOC, sr=22050)
     on = librosa.onset.onset_detect(y=y, sr=sr, hop_length=128, backtrack=True, units="time", delta=0.04)
