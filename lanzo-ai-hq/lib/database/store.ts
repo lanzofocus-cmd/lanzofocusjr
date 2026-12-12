@@ -15,7 +15,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { buildSeed, type StoredState } from "./seed";
 import type { HQSnapshot } from "./schema";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { assertNoSecretsInPublicEnv, selectedStore } from "@/lib/supabase/config";
 
 export interface HQStore {
   read(): Promise<StoredState>;
@@ -81,9 +81,10 @@ class FileStore implements HQStore {
 const g = globalThis as unknown as { __hqStore?: HQStore };
 
 export function getStore(): HQStore {
-  if (isSupabaseConfigured()) {
-    // Supabase store is Phase 2. Fail loudly rather than silently falling back.
-    throw new Error("Supabase is configured but the Supabase store is not implemented yet (Phase 2). Unset NEXT_PUBLIC_SUPABASE_URL to use the local store.");
+  assertNoSecretsInPublicEnv();
+  if (selectedStore() === "supabase") {
+    // Requested explicitly but not built yet (Phase 2). Fail loudly rather than silently using local data.
+    throw new Error("HQ_STORE=supabase is set, but the Supabase store ships in Phase 2. Remove HQ_STORE to use the local store.");
   }
   if (!g.__hqStore) g.__hqStore = new FileStore(process.env.HQ_DATA_FILE || path.join(process.cwd(), ".data", "hq.json"));
   return g.__hqStore;

@@ -1,5 +1,5 @@
 import { handle, ok } from "@/backend/validation/http";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { isSupabaseConfigured, selectedStore, supabaseEnvReport } from "@/lib/supabase/config";
 
 export const dynamic = "force-dynamic";
 
@@ -8,7 +8,9 @@ export async function GET(req: Request) {
   return handle(req, async () =>
     ok({
       supabase: isSupabaseConfigured(),
-      supabase_service_role: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY),
+      supabase_secret: Boolean(process.env.SUPABASE_SECRET_KEY),
+      supabase_env: supabaseEnvReport(),
+      store: selectedStore(),
       anthropic: Boolean(process.env.ANTHROPIC_API_KEY),
       phase: 1,
     }),

@@ -4,7 +4,14 @@ import { api, useHQ } from "@/lib/database/client";
 import { Button, Card, Field, PageHeader, inputCls } from "@/components/ui/primitives";
 import type { CompanySettings } from "@/lib/database/schema";
 
-type Sys = { supabase: boolean; supabase_service_role: boolean; anthropic: boolean; phase: number };
+type Sys = {
+  supabase: boolean;
+  supabase_secret: boolean;
+  anthropic: boolean;
+  store: "local" | "supabase";
+  supabase_env: { url_valid: boolean; url_set: boolean; publishable_key_set: boolean; publishable_key_valid: boolean; secret_key_set: boolean; secret_key_valid: boolean };
+  phase: number;
+};
 
 export default function Settings() {
   const snap = useHQ((s) => s.snap);
@@ -50,8 +57,9 @@ export default function Settings() {
           <Card title="Integrations">
             <ul className="space-y-2 text-sm">
               {[
-                ["Supabase database", sys?.supabase, "NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY"],
-                ["Supabase service role (workers)", sys?.supabase_service_role, "SUPABASE_SERVICE_ROLE_KEY"],
+                ["Supabase URL", sys?.supabase_env.url_valid, "NEXT_PUBLIC_SUPABASE_URL"],
+                ["Supabase publishable key", sys?.supabase_env.publishable_key_valid, "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"],
+                ["Supabase secret key (server/workers)", sys?.supabase_env.secret_key_valid, "SUPABASE_SECRET_KEY"],
                 ["Claude API", sys?.anthropic, "ANTHROPIC_API_KEY"],
                 ["Video production tools", false, "Not built yet (Phase 4)"],
                 ["Social publishing", false, "Not built yet (Phase 4)"],
@@ -62,7 +70,12 @@ export default function Settings() {
                 </li>
               ))}
             </ul>
-            <p className="mt-3 text-xs text-slate-500">Phase 1 stores data locally in <code>.data/hq.json</code>. Secrets are read only on the server and never sent to the browser.</p>
+            {sys && (sys.supabase_env.url_set && !sys.supabase_env.url_valid || sys.supabase_env.publishable_key_set && !sys.supabase_env.publishable_key_valid || sys.supabase_env.secret_key_set && !sys.supabase_env.secret_key_valid) && (
+              <p className="mt-3 rounded-lg bg-amber-300/10 p-2 text-xs text-amber-200">A Supabase variable is set but does not look right (expected https://&lt;ref&gt;.supabase.co, sb_publishable_…, sb_secret_…).</p>
+            )}
+            <p className="mt-3 text-xs text-slate-500">
+              Active data store: <b>{sys?.store === "supabase" ? "Supabase" : "local file (.data/hq.json)"}</b>. Only set/not-set is shown here; key values are never sent to the browser.
+            </p>
           </Card>
           <Card title="Demo data">
             <p className="text-sm text-slate-400">Records marked DEMO are seeded samples so the office has something to show before AI workers exist.</p>
