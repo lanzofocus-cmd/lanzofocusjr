@@ -1,0 +1,18 @@
+{
+  // Opens LANZO AI HQ in GitHub Codespaces (works from a phone browser).
+  // The app builds on creation and starts automatically; open the "LANZO AI HQ" port link.
+  "name": "LANZO AI HQ",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
+  "secrets": {
+    "HQ_BOOTSTRAP_PASSWORD": {
+      "description": "One-time setup password for the first CEO sign-in. Stored as your private Codespaces secret, never in the repository."
+    }
+  },
+  "postCreateCommand": "cd lanzo-ai-hq && npm ci && npm run build",
+  "postStartCommand": "bash lanzo-ai-hq/scripts/codespace-start.sh",
+  "postAttachCommand": "bash lanzo-ai-hq/scripts/codespace-start.sh",
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": { "label": "LANZO AI HQ", "onAutoForward": "notify" }
+  }
+}

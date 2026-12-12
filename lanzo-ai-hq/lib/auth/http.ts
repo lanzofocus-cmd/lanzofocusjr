@@ -7,7 +7,7 @@ export const COOKIE_PLAIN = "hq_session";
 
 /** HTTPS (directly or behind a TLS-terminating proxy) gets the stricter __Host- cookie. */
 export function isSecure(req: Request): boolean {
-  if (new URL(req.url).protocol === "https:") return true;
+  if (new URL(req.url).protocol === "https:" || publicOrigin()?.protocol === "https:") return true;
   return process.env.HQ_TRUST_PROXY === "1" && req.headers.get("x-forwarded-proto") === "https";
 }
 
@@ -58,13 +58,34 @@ export async function getSession(req: Request): Promise<SessionInfo | null> {
   return validateSession(sessionToken(req));
 }
 
+/**
+ * The address people use to open the app, when it differs from what the server sees (a forwarding
+ * proxy such as GitHub Codespaces that rewrites Host to localhost). Set HQ_PUBLIC_ORIGIN to it.
+ */
+export function publicOrigin(): URL | null {
+  const v = process.env.HQ_PUBLIC_ORIGIN;
+  if (!v) return null;
+  try {
+    const u = new URL(v);
+    return u.protocol === "https:" || u.protocol === "http:" ? u : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Base for absolute redirects: the public origin when configured, else the request URL. */
+export function redirectBase(req: Request): string {
+  return publicOrigin()?.origin ?? req.url;
+}
+
 /** Rejects cross-site writes: browsers always send Origin on POST/PATCH/DELETE from pages. */
 export function sameOrigin(req: Request): boolean {
   const origin = req.headers.get("origin");
   if (!origin) return true; // non-browser clients (no ambient cookies to abuse)
   const host = (process.env.HQ_TRUST_PROXY === "1" && req.headers.get("x-forwarded-host")) || req.headers.get("host");
   try {
-    return new URL(origin).host === host;
+    const o = new URL(origin);
+    return o.host === host || o.origin === publicOrigin()?.origin;
   } catch {
     return false;
   }

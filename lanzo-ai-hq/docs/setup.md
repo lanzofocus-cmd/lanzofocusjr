@@ -67,3 +67,20 @@ Details: `docs/pwa-and-notifications.md`.
 
 The e2e test uses Playwright's full Chromium build (`channel: "chromium"`), because the headless
 shell always reports notification permission as denied.
+
+## Try it from a phone (GitHub Codespaces)
+
+No computer needed: GitHub runs the app in a private cloud machine and gives you an https link.
+Personal accounts get free monthly Codespaces hours (a 2-core codespace uses them at 2× the clock time).
+
+1. github.com → Settings → Codespaces → **New secret**: name `HQ_BOOTSTRAP_PASSWORD`, value = your
+   setup password, repository access = this repository.
+2. Open the repository → switch to the branch → **Code → Codespaces → Create codespace on …**.
+   The first start installs and builds the app (a few minutes).
+3. In the editor's **Ports** tab, open port 3000 ("LANZO AI HQ"). It is private: only your GitHub
+   account can open it. If nothing answers, run `bash lanzo-ai-hq/scripts/codespace-start.sh`
+   in the terminal.
+4. Stop the codespace when done (github.com/codespaces → … → Stop). Data is kept until you delete it.
+
+`scripts/codespace-start.sh` sets `HQ_PUBLIC_ORIGIN` to the forwarded https address, because the
+Codespaces proxy presents every request to the server as `localhost`.

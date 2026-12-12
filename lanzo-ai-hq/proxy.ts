@@ -6,7 +6,7 @@
  */
 import { NextResponse, type NextRequest } from "next/server";
 import { validateSession } from "@/lib/auth/service";
-import { sessionToken } from "@/lib/auth/http";
+import { redirectBase, sessionToken } from "@/lib/auth/http";
 
 const PUBLIC_PAGES = new Set(["/login"]);
 const PUBLIC_API = new Set(["/api/auth/login", "/api/auth/logout", "/api/auth/recover", "/api/auth/session"]);
@@ -21,13 +21,13 @@ export async function proxy(req: NextRequest) {
 
   if (PUBLIC_PAGES.has(pathname)) {
     // Already signed in: skip the login screen.
-    if (session?.stage === "full") return NextResponse.redirect(new URL(safeNext(req.nextUrl.searchParams.get("next")), req.url));
+    if (session?.stage === "full") return NextResponse.redirect(new URL(safeNext(req.nextUrl.searchParams.get("next")), redirectBase(req)));
     return NextResponse.next();
   }
 
   if (!session) {
     if (isApi) return NextResponse.json({ ok: false, error: "Not signed in" }, { status: 401 });
-    const url = new URL("/login", req.url);
+    const url = new URL("/login", redirectBase(req));
     if (pathname !== "/") url.searchParams.set("next", pathname + search);
     return NextResponse.redirect(url);
   }
@@ -35,7 +35,7 @@ export async function proxy(req: NextRequest) {
   if (session.stage !== "full") {
     if (isApi && SETUP_API.has(pathname)) return NextResponse.next();
     if (isApi) return NextResponse.json({ ok: false, error: "Set a new password to continue" }, { status: 403 });
-    return NextResponse.redirect(new URL("/login", req.url));
+    return NextResponse.redirect(new URL("/login", redirectBase(req)));
   }
 
   const res = NextResponse.next();
