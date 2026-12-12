@@ -30,7 +30,7 @@ SCREENS = [
     {'kind': 'phrase', 'words': [(25.41, 'I'), (25.61, "don't"), (25.91, 'see')]},
     {'kind': 'big', 't': 26.17, 'word': [(26.17, 'NO'), (26.37, 'NOO'), (26.57, 'NOOBODY')]},
     {'kind': 'phrase', 'words': [(27.02, 'but'), (27.57, [(27.57, 'you')])]},
-    {'kind': 'phrase', 'words': [(30.32, 'boy,'), (30.6, 'you'), (30.72, 'got'), (30.95, 'me'), (31.17, 'hooked'), (31.5, 'on'), (31.65, 'to'), (31.96, 'some')]},
+    {'kind': 'phrase', 'words': [(30.32, 'boy,'), (30.6, 'you'), (30.72, 'got'), (30.95, 'me'), (31.17, 'hooked'), (31.5, [(31.5, 'on'), (31.65, 'onto')]), (31.96, [(31.96, 'some'), (32.08, 'something')])]},
     {'kind': 'phrase', 'words': [(32.22, 'who'), (32.51, 'could'), (32.92, 'say'), (33.17, 'that'), (33.31, 'they'), (33.63, 'saw'), (33.94, 'us')]},
     {'kind': 'big', 't': 34.14, 'word': 'COMING?'},
     {'kind': 'phrase', 'words': [(34.73, 'tell'), (35.13, [(35.13, 'me')])]},
