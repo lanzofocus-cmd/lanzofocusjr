@@ -69,4 +69,5 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
 - Audio must ALWAYS fade in from silence and fade out to silence (0.5–1 s each; config `fadeIn`/`fadeOut`,
   applied in `render.js`). Start the song in a calm part, never mid-loud section.
 - Audio loudness -9 LUFS (user found -14 too quiet), limited so peaks stay below -1 dBTP. `--audio` re-mixes only the audio.
+- Deliver a ~25 MB copy too (`maxSizeMB: 25`, two-pass HEVC, same 1080x1920 30 fps): user wants files around 25 MB.
 - Pipeline: `python3 analyze.py projects/<name>` then `node render.js projects/<name>` (headless Chromium + ffmpeg).

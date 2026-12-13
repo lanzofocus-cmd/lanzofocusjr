@@ -5,6 +5,7 @@
 //   node render.js projects/<name> --range 6 10    only seconds 6..10 (quick test clip)
 // Options: --workers N (default 3)
 //   node render.js projects/<name> --audio      redo only the audio of an existing render
+//   node render.js projects/<name> --compress 25 make a ~25 MB HEVC copy of an existing render
 const http = require('http'), fs = require('fs'), path = require('path'), { spawn, execFileSync } = require('child_process');
 const { chromium } = require('playwright');
 
@@ -50,9 +51,24 @@ function muxAudio(videoInput, start, len, out) {
     '-movflags', '+faststart', '-shortest', out]);
   console.log(`audio: ${m ? m[1] : '?'} LUFS -> ${target} LUFS (gain ${gain.toFixed(1)} dB, limited at -1.7 dB)`);
 }
+
+// Shrink a finished render to about `mb` megabytes: two-pass HEVC (hvc1 tag so iPhone/TikTok play it),
+// same resolution, fps and audio loudness.
+function compress(src, mb) {
+  const dur = parseFloat(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', src]).toString());
+  const audioK = 192, videoK = Math.floor((mb * 0.94 * 8 * 1024 * 1024) / dur / 1000 - audioK);
+  const out = src.replace(/\.mp4$/, `_${mb}mb.mp4`), log = path.join(outDir, `.x265_${path.basename(proj)}`);
+  const base = ['-v', 'error', '-y', '-i', src, '-c:v', 'libx265', '-preset', 'slow', '-b:v', `${videoK}k`, '-pix_fmt', 'yuv420p'];
+  execFileSync('ffmpeg', [...base, '-x265-params', `pass=1:stats=${log}:log-level=error`, '-an', '-f', 'null', '-']);
+  execFileSync('ffmpeg', [...base, '-x265-params', `pass=2:stats=${log}:log-level=error`, '-map', '0:v', '-map', '0:a',
+    '-tag:v', 'hvc1', '-c:a', 'aac', '-b:a', `${audioK}k`, '-movflags', '+faststart', out]);
+  for (const f of fs.readdirSync(outDir)) if (f.startsWith(`.x265_${path.basename(proj)}`)) fs.unlinkSync(path.join(outDir, f));
+  console.log(`compressed: ${out} (${(fs.statSync(out).size / 1048576).toFixed(1)} MB, video ${videoK} kbps)`);
+}
 const grab = async (page, f) => Buffer.from((await page.evaluate(f => window.renderFrame(f), f)).split(',')[1], 'base64');
 
 (async () => {
+  if (args.includes('--compress')) { compress(path.join(outDir, cfg.output), +opt('--compress', cfg.maxSizeMB || 25)); return; }
   if (args.includes('--audio')) {
     const out = path.join(outDir, cfg.output), tmpv = out + '.video.mp4';
     fs.renameSync(out, tmpv);
@@ -100,6 +116,7 @@ const grab = async (page, f) => Buffer.from((await page.evaluate(f => window.ren
     const out = path.join(outDir, args.includes('--range') ? `test_${path.basename(proj)}.mp4` : cfg.output);
     muxAudio(['-f', 'concat', '-safe', '0', '-i', path.join(tmp, 'list.txt')], (cfg.musicStart || 0) + f0 / fps, (f1 - f0) / fps, out);
     fs.rmSync(tmp, { recursive: true, force: true });
+    if (cfg.maxSizeMB && !args.includes('--range')) compress(out, cfg.maxSizeMB);
     console.log(`wrote ${out} in ${((Date.now() - tStart) / 1000).toFixed(0)}s`);
   } finally { await browser.close(); server.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
