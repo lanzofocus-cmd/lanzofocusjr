@@ -72,4 +72,8 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
 - Deliver a ~25 MB copy too (`maxSizeMB: 25`, two-pass HEVC, same 1080x1920 30 fps): user wants files around 25 MB.
 - Every video gets a TikTok caption (`output/<name>_caption.txt`, NK MUSIC style: `PART n | 𝐔𝐬𝐞 𝐇𝐞𝐚𝐝𝐬𝐞𝐭 🎧🔥 | 𝐒𝐨𝐧𝐠 𝐍𝐚𝐦𝐞: …`
   + artist + hashtags). `part` goes up by 1 per video (PART 1 = TSELUY FUNK). Paste the caption in the reply.
+- TikTok drafts: Higgsfield connector `tiktok-vanta` (connector_id 212d04ae-2bdf-49cf-8bf6-f540956de837 = @vanta_musicc;
+  the other `tiktok` connector is the older LanzoFocus account, never use it for music). Flow: media_upload the
+  `_25mb.mp4` (PUT to upload.higgsfield.ai), media_confirm, tiktok_prepare_publish mode UPLOAD_TO_DRAFT with the
+  caption as title; the user approves in the publish-form widget.
 - Pipeline: `python3 analyze.py projects/<name>` then `node render.js projects/<name>` (headless Chromium + ffmpeg).
