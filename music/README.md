@@ -1,0 +1,32 @@
+# Chrome music visualizer (9:16 music account)
+
+Reusable template: black/silver chrome emblem, liquid spectrum outline, warp particles,
+foreground light blobs, chrome countdown, branded end card. 1080x1920, 60 fps.
+
+## Make a new video
+1. `mkdir projects/<name>` and put the song in it (e.g. `song.m4a`, any format ffmpeg reads).
+2. Copy `projects/demo/config.json` and change: `title`, `artist`, `music`, `musicStart` (seconds into
+   the song), `duration`, and optionally `logo` (`"auto"` = placeholder, or a PNG/SVG path relative to
+   the project, transparent background, white or light artwork), `logo2` (`false` = no swap).
+3. `python3 analyze.py projects/<name>`: spectrum, kicks and drop (prints the drop time).
+4. `node render.js projects/<name> --stills 2,8,20`: check a few frames in `output/stills/`.
+5. `node render.js projects/<name>`: full MP4 in `output/` (~0.6 s per frame with 3 workers).
+   `--range 5 13` renders a short test clip.
+
+## Rules
+- Audio always starts from silence and ends in silence: `fadeIn` (default 0.8 s) and `fadeOut`
+  (default 1.0 s) are applied by `render.js`. Pick `musicStart` in a calm part before the drop.
+- Countdown counts down to the end card (`"timer": "up"` for elapsed time like the references).
+
+## Config reference
+| key | meaning |
+|---|---|
+| `brand`, `handle` | shown on the end card; `brand` initials also make the placeholder logo |
+| `endCard` | seconds of end card at the end of `duration` (default 3.5) |
+| `tint` | final colour grade multiplier, `[0.86,0.9,0.96]` = cool silver |
+| `fill` | glowing band inside the outline (0..1, default 0.3) |
+| `squareness` | 0 = round resting shape, ~1 = squarish |
+| `ringGain`, `shake`, `logoScale`, `logoSwap` | outline size, camera shake, logo size in disc, swap period (s) |
+
+## Preview on a phone
+`template/index.html?project=../projects/<name>` plays the song and renders live at half resolution.

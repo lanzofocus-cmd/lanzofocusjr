@@ -1,0 +1,23 @@
+{
+  "title": "TSELUY FUNK",
+  "artist": "MCELODIEOFC",
+  "brand": "LF SOUND",
+  "handle": "@YOURHANDLE",
+  "logo": "auto",
+  "music": "song.m4a",
+  "musicStart": 2.6,
+  "duration": 41.7,
+  "endCard": 3.5,
+  "timer": "down",
+  "fps": 60,
+  "width": 1080,
+  "height": 1920,
+  "tint": [
+    0.86,
+    0.9,
+    0.96
+  ],
+  "output": "demo_tseluy_funk_9x16.mp4",
+  "fadeIn": 0.8,
+  "fadeOut": 1.0
+}

@@ -1,0 +1,708 @@
+/* Chrome music visualizer: deterministic WebGL2 renderer.
+ * Engine.create(canvas, config, analysis, {base, scale}) -> { render(frameIndex) }
+ * Every frame is a pure function of (frame index, analysis), so frames can be rendered
+ * in any order or in parallel chunks, and live preview matches the final export.
+ */
+(function () {
+'use strict';
+
+const NC = 48;          // ring control points on the half circle (top -> bottom, mirrored)
+const RING_TEX = 512;   // angular samples uploaded to the GPU
+
+// ---------- small math helpers ----------
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const easeOutCubic = x => 1 - Math.pow(1 - clamp(x), 3);
+const easeOutBack = x => { x = clamp(x); const c1 = 1.5, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+const easeInOut = x => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+// ---------- GLSL ----------
+const VS = `#version 300 es
+in vec2 aPos; out vec2 vUv;
+void main(){ vUv = aPos*0.5+0.5; gl_Position = vec4(aPos,0.,1.); }`;
+
+const NOISE = `
+float hash12(vec2 p){ vec3 p3=fract(vec3(p.xyx)*.1031); p3+=dot(p3,p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }
+float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); vec2 u=f*f*(3.-2.*f);
+  return mix(mix(hash12(i),hash12(i+vec2(1,0)),u.x), mix(hash12(i+vec2(0,1)),hash12(i+vec2(1,1)),u.x),u.y); }
+float fbm(vec2 p){ float s=0., a=.5; mat2 m=mat2(1.6,1.2,-1.2,1.6); for(int i=0;i<5;i++){ s+=a*vnoise(p); p=m*p; a*=.5;} return s; }
+`;
+
+const FS_BG = `#version 300 es
+precision highp float;
+in vec2 vUv; out vec4 o;
+uniform vec2 uRes, uCenter; uniform float uR, uT, uBass, uKick, uSlow, uEnd;
+${NOISE}
+void main(){
+  vec2 px = vUv*uRes; vec2 p = (px-uCenter)/uR; float r = length(p);
+  vec3 col = vec3(0.010,0.011,0.014);
+  col += vec3(0.85,0.9,1.0)*exp(-r*r*0.22)*(0.02+0.04*uBass);
+  // drifting smoke
+  vec2 q = px/uRes.y*2.4;
+  vec2 w = vec2(fbm(q+vec2(0.,uT*0.05)), fbm(q+vec2(5.2,1.3)-uT*0.04));
+  float s = fbm(q*1.2 + w*1.8 + vec2(uT*0.025,-uT*0.06));
+  s = smoothstep(0.38,0.95,s);
+  col += vec3(0.78,0.82,0.88)*s*s*(0.03+0.05*uSlow);
+  // light rays from behind the emblem
+  vec2 dir = p/max(r,1e-3);
+  float n = fbm(dir*2.6 + vec2(uT*0.10,-uT*0.06));
+  float n2 = vnoise(dir*8.0 + vec2(uT*0.25, uT*0.11));
+  float rays = pow(clamp(n*1.3,0.,1.),4.0)*0.9 + pow(n2,7.0)*0.6;
+  float fall = smoothstep(0.9,1.3,r)*exp(-(r-1.)*0.5);
+  col += vec3(0.95,0.97,1.0)*rays*fall*(0.02+0.13*uBass+0.14*uKick)*(1.-uEnd*0.6);
+  // vertical dust haze
+  col += vec3(0.6,0.65,0.7)*0.012*vnoise(vec2(px.x*0.004, px.y*0.0015 - uT*0.05));
+  o = vec4(col,1.);
+}`;
+
+const FS_COPY = `#version 300 es
+precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uTex;
+void main(){ o = texture(uTex, vUv); }`;
+
+const FS_EMBLEM = `#version 300 es
+precision highp float;
+in vec2 vUv; out vec4 o;
+uniform vec2 uRes, uCenter; uniform float uR, uGain, uT, uLight, uSweep, uFill, uLogoScale, uLogoMix;
+uniform sampler2D uRing, uLogo, uLogo2;
+float ringD(float th){ return texture(uRing, vec2(th/6.2831853+0.5, 0.5)).r*uGain; }
+vec3 chromeLogo(sampler2D tex, vec2 luv){
+  float a = texture(tex, luv).a;
+  vec2 ts = 1.0/vec2(textureSize(tex,0));
+  float o2 = 5.0, lod = 2.6;
+  float hx = textureLod(tex, luv+vec2(ts.x*o2,0.),lod).a - textureLod(tex, luv-vec2(ts.x*o2,0.),lod).a;
+  float hy = textureLod(tex, luv-vec2(0.,ts.y*o2),lod).a - textureLod(tex, luv+vec2(0.,ts.y*o2),lod).a;
+  vec3 n = normalize(vec3(-hx*2.4, -hy*2.4, 1.0));
+  vec3 rf = reflect(vec3(0.,0.,-1.), n);
+  float env = 0.05 + 0.45*pow(smoothstep(-0.2,1.0, rf.y),2.) + 0.6*pow(max(0.,-rf.x),3.);
+  vec3 L = normalize(vec3(cos(uT*0.6)*0.8, 0.55+0.3*sin(uT*0.45), 0.9));
+  float spec = pow(max(dot(reflect(-L,n), vec3(0,0,1)),0.), 40.)*1.6;
+  float band = exp(-pow(dot(luv-0.5, vec2(0.7071,-0.7071))*2.2 - uSweep, 2.)*20.);
+  float inner = textureLod(tex, luv, 3.0).a;
+  float edge = clamp(a - inner, 0., 1.);
+  float bevel = clamp(length(vec2(hx,hy))*3.0,0.,1.);
+  float lum = a*(0.035 + uLight*(env*0.55 + spec + bevel*0.5) + band*1.5*a) + edge*(0.10+uLight*0.9);
+  return vec3(lum)*mix(vec3(0.70,0.74,0.80), vec3(1.0), clamp(lum*0.8,0.,1.));
+}
+void main(){
+  vec2 px = vUv*uRes; vec2 p = (px-uCenter)/uR; float r = length(p);
+  float th = atan(p.x, p.y);
+  float aa = 1.2/uR;
+  float d = ringD(th);
+  float e = 0.006;
+  float dd = (ringD(th+e)-ringD(th-e))/(2.*e);
+  float strokes = 0., glow = 0.;
+  for(int k=0;k<3;k++){
+    float g = k==0 ? 1.0 : (k==1 ? 0.80 : 0.60);
+    float wd = k==0 ? 3.4 : (k==1 ? 2.3 : 1.6);
+    float Rk = 1.0 + d*g;
+    float slope = dd*g/max(r,0.3);
+    float dist = abs(r-Rk)/sqrt(1.+slope*slope)*uR;
+    float w = wd*(1.0+0.5*min(d*2.,1.0));
+    strokes += smoothstep(w+1.0, w-0.6, dist)*(k==0?1.0:0.7);
+    glow += exp(-dist/(5.+9.*d))*(k==0?0.16:0.05);
+  }
+  float R0 = 1.+d;
+  float inBand = step(1.,r)*smoothstep(R0+aa, R0-aa, r);
+  float bandG = inBand*(0.03 + 0.30*pow(clamp((r-1.)/max(d,1e-3),0.,1.),2.))*uFill;
+  float sh = 0.70 + 0.30*cos(th*2.0 - 0.9 + uT*0.35);
+  vec3 metal = mix(vec3(0.55,0.58,0.63), vec3(1.0), sh);
+  vec3 col = metal*(strokes*1.05 + bandG) + vec3(0.86,0.9,1.0)*glow*(0.35+0.5*uLight);
+  // black disc with the chrome logo
+  float disc = smoothstep(1.0+aa, 1.0-aa, r);
+  vec3 inside = vec3(0.004,0.005,0.007) + vec3(0.05,0.055,0.06)*pow(r,6.)*(0.4+uLight);
+  vec2 luv = p/uLogoScale*0.5+0.5; luv.y = 1.-luv.y;
+  if(r < 1.0 && all(greaterThan(luv,vec2(0.))) && all(lessThan(luv,vec2(1.)))){
+    vec3 l1 = chromeLogo(uLogo, luv);
+    vec3 l2 = uLogoMix > 0.001 ? chromeLogo(uLogo2, luv) : vec3(0.);
+    inside += mix(l1, l2, uLogoMix);
+  }
+  float rim = smoothstep(2.0,0.,abs(r-1.)*uR);
+  col = mix(col, inside, disc) + metal*rim*(0.35+0.5*uLight);
+  o = vec4(col, disc);
+}`;
+
+const VS_PART = `#version 300 es
+in vec2 aC; in vec2 aP0; in vec2 aP1; in vec2 aWA;
+uniform vec2 uRes;
+out vec2 vL; out float vLen; out float vA; out float vW;
+void main(){
+  vec2 d = aP1-aP0; float len = length(d);
+  vec2 dir = len>1e-3 ? d/len : vec2(1.,0.); vec2 nrm = vec2(-dir.y,dir.x);
+  float hw = aWA.x+1.5;
+  vec2 pos = mix(aP0,aP1, aC.x*0.5+0.5) + dir*aC.x*hw + nrm*aC.y*hw;
+  vL = vec2((aC.x*0.5+0.5)*len + aC.x*hw, aC.y*hw); vLen = len; vA = aWA.y; vW = aWA.x;
+  gl_Position = vec4(pos/uRes*2.-1., 0., 1.);
+}`;
+const FS_PART = `#version 300 es
+precision highp float;
+in vec2 vL; in float vLen; in float vA; in float vW; out vec4 o;
+void main(){
+  float dx = max(max(-vL.x, vL.x-vLen), 0.);
+  float dist = length(vec2(dx, vL.y));
+  float a = smoothstep(vW+1.0, max(vW*0.25-0.5,0.), dist);
+  a *= mix(0.35, 1.0, clamp(vL.x/max(vLen,1e-3),0.,1.));
+  a *= vA * min(1.0, 2.0/max(vW,1.0));
+  o = vec4(vec3(a), 0.);
+}`;
+
+const FS_TEXT = `#version 300 es
+precision highp float;
+in vec2 vUv; out vec4 o; uniform sampler2D uTex; uniform vec2 uVel; uniform float uTrail;
+void main(){
+  vec4 c = texture(uTex, vUv);
+  vec4 g = vec4(0.);
+  for(int k=1;k<=3;k++){ g += texture(uTex, vUv - uVel*float(k))*(uTrail/float(k)); }
+  o = c + g*(1.-c.a);
+}`;
+
+const FS_PREFILTER = `#version 300 es
+precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uTex; uniform vec2 uTexel;
+void main(){
+  vec3 c = vec3(0.);
+  c += texture(uTex, vUv+uTexel*vec2(-1,-1)).rgb; c += texture(uTex, vUv+uTexel*vec2(1,-1)).rgb;
+  c += texture(uTex, vUv+uTexel*vec2(-1,1)).rgb;  c += texture(uTex, vUv+uTexel*vec2(1,1)).rgb;
+  c *= 0.25;
+  float l = max(c.r,max(c.g,c.b));
+  float k = smoothstep(0.55, 1.25, l);
+  o = vec4(c*k, 1.);
+}`;
+const FS_DOWN = `#version 300 es
+precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uTex; uniform vec2 uTexel;
+void main(){
+  vec3 s = texture(uTex, vUv).rgb*4.;
+  s += texture(uTex, vUv+uTexel*vec2(-1,-1)).rgb; s += texture(uTex, vUv+uTexel*vec2(1,-1)).rgb;
+  s += texture(uTex, vUv+uTexel*vec2(-1,1)).rgb;  s += texture(uTex, vUv+uTexel*vec2(1,1)).rgb;
+  o = vec4(s/8., 1.);
+}`;
+const FS_UP = `#version 300 es
+precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uTex; uniform vec2 uTexel; uniform float uW;
+void main(){
+  vec3 s = vec3(0.);
+  s += texture(uTex, vUv+uTexel*vec2(-2,0)).rgb; s += texture(uTex, vUv+uTexel*vec2(2,0)).rgb;
+  s += texture(uTex, vUv+uTexel*vec2(0,-2)).rgb; s += texture(uTex, vUv+uTexel*vec2(0,2)).rgb;
+  s += texture(uTex, vUv+uTexel*vec2(-1,-1)).rgb*2.; s += texture(uTex, vUv+uTexel*vec2(1,-1)).rgb*2.;
+  s += texture(uTex, vUv+uTexel*vec2(-1,1)).rgb*2.;  s += texture(uTex, vUv+uTexel*vec2(1,1)).rgb*2.;
+  o = vec4(s/12.*uW, 1.);
+}`;
+
+const FS_FINAL = `#version 300 es
+precision highp float;
+in vec2 vUv; out vec4 o;
+uniform sampler2D uScene, uBloom;
+uniform vec2 uRes, uPivot;
+uniform vec4 uCam, uCamPrev;
+uniform float uT, uFrame, uFlash, uFade, uKick, uBloomAmt, uZoomBlur;
+uniform vec3 uTint;
+uniform vec4 uBlob[6]; uniform vec4 uBlob2[6];
+${NOISE}
+vec2 camMap(vec2 uv, vec4 cam){
+  vec2 p = (uv-uPivot)*uRes;
+  float c = cos(cam.y), s = sin(cam.y);
+  p = mat2(c,-s,s,c)*p / cam.x;
+  p += cam.zw*uRes.y;
+  return p/uRes + uPivot;
+}
+float blob(vec2 px, vec4 b, vec4 b2){
+  if(b2.x <= 0.0) return 0.;
+  vec2 q = px-b.xy; float c = cos(b.w), s = sin(b.w);
+  q = mat2(c,-s,s,c)*q / b.z; q.x *= b2.z;
+  float l = length(q); if(l > 1.7) return 0.;
+  float n = vnoise(q*1.6 + b2.y*13.)*0.6 + vnoise(q*3.1 + b2.y*7.)*0.25;
+  float d = l + n - 0.45;
+  return (smoothstep(0.95,0.55,d)*0.75 + smoothstep(1.2,0.1,d)*0.25)*b2.x;
+}
+void main(){
+  vec2 uv = vUv;
+  vec2 c = uv-0.5;
+  float ca = 0.0016 + 0.004*uKick;
+  vec3 col = vec3(0.);
+  const int N = 7;
+  for(int i=0;i<N;i++){
+    float f = float(i)/float(N-1);
+    vec2 u0 = camMap(uv, uCam), u1 = camMap(uv, uCamPrev);
+    vec2 su = mix(u0, u1, f*0.85);
+    su = uPivot + (su-uPivot)*(1.0 - uZoomBlur*f);
+    vec2 off = c*ca;
+    col.r += texture(uScene, su+off).r;
+    col.g += texture(uScene, su).g;
+    col.b += texture(uScene, su-off).b;
+  }
+  col /= float(N);
+  vec2 bu = camMap(uv, uCam);
+  col += texture(uBloom, bu).rgb*uBloomAmt;
+  // foreground out-of-focus blobs (screen blend)
+  vec2 px = uv*uRes; float bl = 0.;
+  for(int i=0;i<6;i++) bl += blob(px, uBlob[i], uBlob2[i]);
+  col = 1.0 - (1.0-col)*(1.0 - clamp(bl,0.,1.)*vec3(0.82,0.85,0.9));
+  // grade: soft filmic shoulder, crushed blacks, silver tint
+  col = col*(1.0+col*0.15)/(1.0+col*0.9);
+  col = max(col-0.004, 0.)*1.08;
+  float lum = dot(col, vec3(0.299,0.587,0.114));
+  col = mix(vec3(lum), col, 0.35)*uTint;
+  col += uFlash*0.30*(1.0 - smoothstep(0.0,0.9,length(c*vec2(1.,1.7))));
+  float vig = smoothstep(1.05, 0.25, length(c*vec2(1.15,0.95)));
+  col *= mix(0.35, 1.0, vig);
+  float gr = hash12(px + fract(uFrame*0.6180339)*917.) - 0.5;
+  col += gr*0.022;
+  col *= uFade;
+  col += (hash12(px*1.7+uFrame) - 0.5)/255.;
+  o = vec4(clamp(col,0.,1.), 1.);
+}`;
+
+// ---------- GL plumbing ----------
+function compile(gl, vs, fs) {
+  const p = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) + '\n' + src.split('\n').map((l, i) => (i + 1) + ': ' + l).join('\n'));
+    gl.attachShader(p, s);
+  }
+  gl.bindAttribLocation(p, 0, 'aPos');
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) { const info = gl.getActiveUniform(p, i); const name = info.name.replace(/\[0\]$/, ''); u[name] = gl.getUniformLocation(p, info.name); }
+  return { p, u };
+}
+
+function makeTarget(gl, w, h, fmt) {
+  const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, fmt.internal, w, h, 0, gl.RGBA, fmt.type, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  return { tex, fb, w, h };
+}
+
+function loadImage(src) {
+  return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
+}
+
+// Placeholder emblem: original hexagon monogram, drawn white on transparent.
+function placeholderLogo(text, variant) {
+  const c = document.createElement('canvas'); c.width = c.height = 1024;
+  const x = c.getContext('2d'); x.fillStyle = x.strokeStyle = '#fff';
+  x.lineJoin = 'miter';
+  const hex = (r) => { x.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; x.lineTo(512 + r * Math.cos(a), 512 + r * Math.sin(a)); } x.closePath(); };
+  if (variant === 0) {
+    x.lineWidth = 46; hex(430); x.stroke();
+    x.lineWidth = 12; hex(352); x.stroke();
+    x.font = '900 330px Orbitron'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(text.split(' ')[0], 512, 540);
+    x.fillRect(300, 712, 424, 16);
+  } else {
+    // second variant: wordmark stacked, used for the timed logo swap
+    const [a, b] = text.split(' ');
+    x.font = '900 250px Orbitron'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(a, 512, 420);
+    x.font = '700 132px Orbitron'; x.fillText((b || '').split('').join(' '), 512, 640);
+    x.fillRect(250, 520, 524, 14);
+  }
+  return c;
+}
+
+// ---------- typography (Canvas2D, uploaded as a texture) ----------
+function spacedWidth(ctx, text, spacing) {
+  let w = 0; for (const ch of text) w += ctx.measureText(ch).width + spacing; return w - spacing;
+}
+function chromeGradient(ctx, y, size) {
+  const g = ctx.createLinearGradient(0, y - size * 0.85, 0, y + size * 0.1);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(0.42, '#d5dae1'); g.addColorStop(0.5, '#757b85');
+  g.addColorStop(0.6, '#eef1f5'); g.addColorStop(1, '#9aa1ab');
+  return g;
+}
+// draws spaced text centred on cx; perChar(i) -> {a, dy} for staggered reveals
+function drawSpaced(ctx, text, cx, y, font, size, spacing, fill, perChar, slashZero) {
+  ctx.font = font; ctx.textBaseline = 'alphabetic';
+  const w = spacedWidth(ctx, text, spacing); let x = cx - w / 2; let i = 0;
+  for (const ch of text) {
+    const cw = ctx.measureText(ch).width;
+    const pc = perChar ? perChar(i) : { a: 1, dy: 0 };
+    if (pc.a > 0.001) {
+      ctx.globalAlpha = pc.a; ctx.fillStyle = fill;
+      ctx.fillText(ch, x, y + pc.dy);
+      if (slashZero && ch === '0') {
+        ctx.save(); ctx.strokeStyle = fill; ctx.lineWidth = size * 0.075; ctx.lineCap = 'butt';
+        ctx.beginPath(); ctx.moveTo(x + cw * 0.28, y + pc.dy - size * 0.12); ctx.lineTo(x + cw * 0.72, y + pc.dy - size * 0.6); ctx.stroke(); ctx.restore();
+      }
+    }
+    x += cw + spacing; i++;
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ---------- engine ----------
+async function create(canvas, cfg, an, opts = {}) {
+  const scale = opts.scale || 1;
+  const W = Math.round(cfg.width * scale), H = Math.round(cfg.height * scale);
+  canvas.width = W; canvas.height = H;
+  const S = W / 1080;  // layout is authored at 1080x1920
+  const gl = canvas.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false, premultipliedAlpha: false, alpha: false });
+  if (!gl) throw new Error('WebGL2 not available');
+  let fmt = { internal: gl.RGBA8, type: gl.UNSIGNED_BYTE };
+  if (gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')) fmt = { internal: gl.RGBA16F, type: gl.HALF_FLOAT };
+
+  await Promise.all(['500 10px Orbitron', '700 10px Orbitron', '900 10px Orbitron', '500 10px Rajdhani', '600 10px Rajdhani'].map(f => document.fonts.load(f)));
+
+  const fps = an.fps, frames = an.frames;
+  const A = (key, f) => an[key][clamp(f, 0, frames - 1)];
+  const dur = cfg.duration, endStart = dur - (cfg.endCard || 3.5);
+
+  // ---- programs & geometry ----
+  const P = {
+    bg: compile(gl, VS, FS_BG), copy: compile(gl, VS, FS_COPY), emblem: compile(gl, VS, FS_EMBLEM),
+    text: compile(gl, VS, FS_TEXT), pre: compile(gl, VS, FS_PREFILTER), down: compile(gl, VS, FS_DOWN),
+    up: compile(gl, VS, FS_UP), fin: compile(gl, VS, FS_FINAL), part: compile(gl, VS_PART, FS_PART),
+  };
+  const quad = gl.createVertexArray(); gl.bindVertexArray(quad);
+  const qb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, qb);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+  // particles: instanced capsules
+  const MAXP = 1400;
+  const pdata = new Float32Array(MAXP * 6);
+  const pvao = gl.createVertexArray(); gl.bindVertexArray(pvao);
+  const cb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, cb);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const locC = gl.getAttribLocation(P.part.p, 'aC'); gl.enableVertexAttribArray(locC); gl.vertexAttribPointer(locC, 2, gl.FLOAT, false, 0, 0);
+  const ib = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, ib); gl.bufferData(gl.ARRAY_BUFFER, pdata.byteLength, gl.DYNAMIC_DRAW);
+  for (const [name, off, n] of [['aP0', 0, 2], ['aP1', 2, 2], ['aWA', 4, 2]]) {
+    const l = gl.getAttribLocation(P.part.p, name); gl.enableVertexAttribArray(l);
+    gl.vertexAttribPointer(l, n, gl.FLOAT, false, 24, off * 4); gl.vertexAttribDivisor(l, 1);
+  }
+  gl.bindVertexArray(null);
+
+  // ---- targets ----
+  const scene = makeTarget(gl, W, H, fmt);
+  const bgT = makeTarget(gl, W >> 1, H >> 1, fmt);
+  const mips = []; { let w = W >> 1, h = H >> 1; for (let i = 0; i < 6; i++) { mips.push(makeTarget(gl, Math.max(1, w), Math.max(1, h), fmt)); w >>= 1; h >>= 1; } }
+
+  // ---- textures ----
+  const texFrom = (src, mip) => {
+    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+    if (mip) gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return t;
+  };
+  const logoSrc = async (path, variant) => {
+    if (!path || path === 'auto') return placeholderLogo(cfg.brand || 'LF SOUND', variant);
+    const im = await loadImage((opts.base || '') + path);
+    const c = document.createElement('canvas'); c.width = c.height = 1024; const x = c.getContext('2d');
+    const k = Math.min(1024 / im.width, 1024 / im.height) * 0.92;
+    x.drawImage(im, 512 - im.width * k / 2, 512 - im.height * k / 2, im.width * k, im.height * k);
+    return c;
+  };
+  const logoTex = texFrom(await logoSrc(cfg.logo, 0), true);
+  // optional second emblem for the timed swap: explicit logo2, or the placeholder wordmark
+  const hasLogo2 = cfg.logo2 !== false && (!!cfg.logo2 || !cfg.logo || cfg.logo === 'auto');
+  const logo2Tex = hasLogo2 ? texFrom(await logoSrc(cfg.logo2 || 'auto', 1), true) : logoTex;
+
+  const ringTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, ringTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, RING_TEX, 1, 0, gl.RED, gl.FLOAT, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+  const textCanvas = document.createElement('canvas'); textCanvas.width = W; textCanvas.height = H;
+  const tctx = textCanvas.getContext('2d');
+  const textTex = texFrom(textCanvas, false);
+
+  // ---- precomputed timelines (deterministic) ----
+  // impacts: kicks where the energy jumps up (drops, re-drops) -> flash + camera punch
+  const slowAvg = (a, b) => { let s = 0, n = 0; for (let f = Math.max(0, a); f < Math.min(frames, b); f++) { s += an.slow[f]; n++; } return n ? s / n : 0; };
+  const impacts = [];
+  for (const k of an.kicks) {
+    const f = Math.round(k * fps);
+    const jump = slowAvg(f, f + fps * 0.6) - slowAvg(f - fps * 1.6, f - fps * 0.3);
+    if (jump > 0.25) impacts.push({ t: k, w: clamp(jump * 1.6, 0.4, 1) });
+  }
+  if (!impacts.some(i => Math.abs(i.t - an.drop) < 0.4)) impacts.push({ t: an.drop, w: 1 });
+  const impactAt = (t, tau) => { let v = 0; for (const i of impacts) if (t >= i.t) v = Math.max(v, i.w * Math.exp(-(t - i.t) / tau)); return v; };
+
+  // shine sweeps across the logo: periodic + on every impact
+  const sweeps = []; for (let s = 1.4; s < dur; s += 3.6) sweeps.push(s);
+  for (const i of impacts) sweeps.push(i.t);
+  sweeps.push(endStart + 0.5); sweeps.sort((a, b) => a - b);
+  const sweepAt = t => { let s = -99; for (const x of sweeps) if (x <= t) s = x; return -1.8 + (t - s) * 3.2; };
+
+  // cumulative particle travel (speed rises with energy, so dots become warp streaks on the drop)
+  const cumW = new Float32Array(frames), cumD = new Float32Array(frames);
+  for (let f = 1; f < frames; f++) {
+    const e = an.energy[f], k = an.kick[f], b = an.bass[f];
+    cumW[f] = cumW[f - 1] + (0.05 + 0.75 * e * e + 1.1 * k + 0.25 * b) / fps;
+    cumD[f] = cumD[f - 1] + (0.35 + 0.9 * e * e + 0.6 * k) / fps;
+  }
+
+  // ring contour: map spectrum to half circle, spring physics for the liquid overshoot
+  const bandAt = (bands, x) => { x = clamp(x, 0, bands.length - 1.001); const i = Math.floor(x), f = x - i; return bands[i] * (1 - f) + bands[i + 1] * f; };
+  const ring = new Float32Array(frames * NC);
+  {
+    const x = new Float32Array(NC), v = new Float32Array(NC), tgt = new Float32Array(NC), tmp = new Float32Array(NC);
+    const omega = 2 * Math.PI * 3.4, zeta = 0.36, dt = 1 / fps, sq = cfg.squareness || 0;
+    for (let f = 0; f < frames; f++) {
+      const bands = an.bands[f], bass = an.bass[f], kick = an.kick[f], t = f / fps;
+      for (let i = 0; i < NC; i++) {
+        const u = i / (NC - 1);
+        let b, w;
+        if (u < 0.17) { b = 9 * (1 - u / 0.17); w = 0.45 + 0.55 * smooth(0, 1, u / 0.17); }
+        else { const s = (u - 0.17) / 0.83; b = Math.pow(s, 1.2) * 54; w = 1.0 - 0.62 * smooth(0, 1, s); }
+        tgt[i] = Math.pow(bandAt(bands, b), 1.25) * w;
+      }
+      // contrast: subtract the average so only real peaks push out (sharp spikes, not a bloated ring)
+      let mean = 0; for (let i = 0; i < NC; i++) mean += tgt[i]; mean /= NC;
+      for (let i = 0; i < NC; i++) {
+        const u = i / (NC - 1);
+        let val = Math.max(0, tgt[i] - 0.55 * mean) * 1.35;
+        const ear = Math.exp(-Math.pow((u - 0.2) / 0.07, 2));
+        val += ear * (0.45 * Math.pow(bass, 3) + 0.75 * kick);
+        val += 0.012 + 0.012 * Math.sin(u * 11 + t * 1.7) + 0.008 * Math.sin(u * 23 - t * 2.3);
+        val += sq * 0.12 * (Math.cos(4 * u * Math.PI) + 1) / 2;
+        tgt[i] = val;
+      }
+      for (let i = 0; i < NC; i++) {
+        const a = omega * omega * (tgt[i] - x[i]) - 2 * zeta * omega * v[i];
+        v[i] += a * dt; x[i] += v[i] * dt; if (x[i] < -0.01) { x[i] = -0.01; v[i] = 0; }
+      }
+      // two passes of spatial smoothing (mirrored at the ends) for a liquid contour
+      tmp.set(x);
+      for (let pass = 0; pass < 1; pass++) {
+        for (let i = 0; i < NC; i++) {
+          const l = tmp[Math.abs(i - 1)], r = tmp[i + 1 < NC ? i + 1 : 2 * NC - 3 - i];
+          ring[f * NC + i] = 0.25 * l + 0.5 * tmp[i] + 0.25 * r;
+        }
+        tmp.set(ring.subarray(f * NC, f * NC + NC));
+      }
+    }
+  }
+  const ringBuf = new Float32Array(RING_TEX);
+  const catmull = (p0, p1, p2, p3, t) => 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t);
+  function uploadRing(f) {
+    const o = clamp(f, 0, frames - 1) * NC;
+    const cp = i => ring[o + (i < 0 ? -i : (i >= NC ? 2 * NC - 2 - i : i))];
+    for (let j = 0; j < RING_TEX; j++) {
+      const th = (j + 0.5) / RING_TEX * 2 * Math.PI - Math.PI;
+      const u = Math.abs(th) / Math.PI * (NC - 1);
+      const i = Math.floor(u), t = u - i;
+      ringBuf[j] = catmull(cp(i - 1), cp(i), cp(i + 1), cp(i + 2), t);
+    }
+    gl.bindTexture(gl.TEXTURE_2D, ringTex);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, RING_TEX, 1, gl.RED, gl.FLOAT, ringBuf);
+  }
+
+  // particle seeds
+  const R = rng(1234);
+  const warp = Array.from({ length: 520 }, () => ({ phi: R() * Math.PI * 2, z0: R(), s: 0.6 + R() * 0.9, b: 0.4 + R() * 0.6, j: 0.85 + R() * 0.3 }));
+  const dust = Array.from({ length: 300 }, (_, i) => ({ x: R() * 1180 - 50, y: R() * 2020 - 50, fall: 0.5 + R() * 1.2, sway: 10 + R() * 40, ph: R() * 6.28, w: i < 24 ? 4 + R() * 5 : 0.8 + R() * 1.6, a: i < 24 ? 0.05 + R() * 0.07 : 0.15 + R() * 0.45, tw: 0.5 + R() * 2.5 }));
+  // foreground blobs: each crosses the frame on its own cycle
+  const blobs = Array.from({ length: 6 }, (_, i) => ({ period: 4.5 + R() * 5, ph: R(), side: R() < 0.5 ? -1 : 1, y0: R(), y1: R(), size: 160 + R() * 330, rot: R() * 6.28, spin: (R() - 0.5) * 1.6, aspect: 1.2 + R() * 1.4, seed: R() * 10, amp: 0.18 + R() * 0.25 }));
+
+  // ---- camera ----
+  const noise1 = (t, s) => Math.sin(t * 1.31 + s) * 0.5 + Math.sin(t * 2.71 + s * 2.1) * 0.3 + Math.sin(t * 5.13 + s * 3.7) * 0.2;
+  function camera(t) {
+    const f = Math.round(t * fps);
+    const bass = A('bass', f), kick = A('kick', f), imp = impactAt(t, 0.35);
+    const amp = 0.0025 + 0.006 * bass + 0.012 * kick + 0.02 * imp;
+    const zoom = 1.035 + 0.045 * kick + 0.08 * imp + 0.012 * A('slow', f) + t * 0.0012;
+    return [zoom, (noise1(t * 1.7, 9) * 0.006 + noise1(t * 6, 2) * 0.004 * (kick + imp)) * (cfg.shake ?? 1),
+      noise1(t * 2.3, 1) * amp * (cfg.shake ?? 1), noise1(t * 2.1, 5) * amp * (cfg.shake ?? 1)];
+  }
+
+  // ---- layout (authored at 1080x1920, y down) ----
+  const L = { cx: 540, cy: 860, R: 215, titleY: 352, artistY: 412, timerY: 1430,
+    brandY: 1250, handleY: 1322, followY: 1420 };
+
+  function drawText(t, f, camVel) {
+    const ctx = tctx; ctx.setTransform(S, 0, 0, S, 0, 0); ctx.clearRect(0, 0, 1080, 1920);
+    const intro = t - 1.1;
+    const endP = clamp((t - endStart) / 0.8);
+    const titleA = 1 - endP;
+    // title + artist: staggered reveal, wide tracking
+    if (titleA > 0.001 && intro > 0) {
+      const tl = (cfg.title || '').toUpperCase();
+      drawSpaced(ctx, tl, L.cx, L.titleY, '900 54px Orbitron', 54, 17, chromeGradient(ctx, L.titleY, 54),
+        i => { const p = easeOutCubic((intro - i * 0.045) / 0.5); return { a: p * titleA, dy: (1 - p) * 18 }; });
+      const ar = (cfg.artist || '').toUpperCase();
+      const ap = easeOutCubic((intro - 0.45) / 0.7) * titleA;
+      ctx.font = '600 30px Rajdhani';
+      const aw = spacedWidth(ctx, ar, 12);
+      drawSpaced(ctx, ar, L.cx, L.artistY, '600 30px Rajdhani', 30, 12, '#a7adb6', () => ({ a: ap, dy: 0 }));
+      ctx.globalAlpha = ap * 0.7; ctx.fillStyle = '#8d939c';
+      const lw = 70 * ap;
+      ctx.fillRect(L.cx - aw / 2 - 26 - lw, L.artistY - 11, lw, 2);
+      ctx.fillRect(L.cx + aw / 2 + 26, L.artistY - 11, lw, 2);
+      ctx.globalAlpha = 1;
+    }
+    // countdown timer (or elapsed)
+    const timerA = smooth(1.3, 2.0, t) * (1 - endP);
+    if (timerA > 0.001) {
+      const remain = cfg.timer === 'up' ? Math.floor(t) : Math.max(0, Math.ceil(endStart - t));
+      const tick = cfg.timer === 'up' ? t - Math.floor(t) : (Math.ceil(endStart - t) - (endStart - t));
+      const pop = 1 - (cfg.timer === 'up' ? tick : 1 - tick);
+      const flick = 0.82 + 0.18 * Math.exp(-(cfg.timer === 'up' ? tick : 1 - tick) / 0.12);
+      const txt = Math.floor(remain / 60) + ':' + String(remain % 60).padStart(2, '0');
+      const sz = 96 * (1 + 0.05 * Math.exp(-(1 - pop) / 0.1));
+      ctx.save();
+      ctx.translate(L.cx, L.timerY); ctx.scale(sz / 96, sz / 96); ctx.translate(-L.cx, -L.timerY);
+      drawSpaced(ctx, txt, L.cx, L.timerY, '700 96px Orbitron', 96, 6, chromeGradient(ctx, L.timerY, 96), () => ({ a: timerA * flick, dy: 0 }), true);
+      ctx.restore();
+    }
+    // end card
+    if (endP > 0) {
+      const e = t - endStart;
+      const p1 = easeOutCubic((e - 0.15) / 0.9);
+      const brand = (cfg.brand || '').toUpperCase();
+      const sp = 60 - 42 * p1;
+      drawSpaced(ctx, brand, L.cx, L.brandY, '900 84px Orbitron', 84, sp, chromeGradient(ctx, L.brandY, 84), () => ({ a: p1, dy: 0 }));
+      const p2 = easeOutCubic((e - 0.55) / 0.7);
+      drawSpaced(ctx, cfg.handle || '', L.cx, L.handleY, '600 40px Rajdhani', 40, 9, '#c3c8d0', () => ({ a: p2, dy: (1 - p2) * 14 }));
+      const p3 = easeOutCubic((e - 0.95) / 0.7);
+      const fl = 'FOLLOW FOR MORE';
+      ctx.font = '500 24px Orbitron'; const fw = spacedWidth(ctx, fl, 14);
+      drawSpaced(ctx, fl, L.cx, L.followY, '500 24px Orbitron', 24, 14, '#e6e9ee', () => ({ a: p3, dy: 0 }));
+      ctx.globalAlpha = p3 * 0.8; ctx.fillStyle = '#9aa0a8';
+      ctx.fillRect(L.cx - fw / 2 - 30 - 80 * p3, L.followY - 9, 80 * p3, 2);
+      ctx.fillRect(L.cx + fw / 2 + 30, L.followY - 9, 80 * p3, 2);
+      ctx.globalAlpha = 1;
+    }
+    gl.bindTexture(gl.TEXTURE_2D, textTex);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, textCanvas);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  }
+
+  const draw = () => gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  const bindTex = (unit, tex) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex); };
+  const target = t => { gl.bindFramebuffer(gl.FRAMEBUFFER, t ? t.fb : null); gl.viewport(0, 0, t ? t.w : W, t ? t.h : H); };
+
+  function render(f) {
+    f = clamp(f, 0, frames - 1);
+    const t = f / fps;
+    const bass = A('bass', f), kick = A('kick', f), slow = A('slow', f), energy = A('energy', f);
+    const imp = impactAt(t, 0.18);
+    const endP = easeInOut((t - endStart) / 1.0);
+    const reveal = easeOutBack((t - 0.25) / 1.1);
+    // emblem placement (GL coords: y up)
+    const ecy = L.cy - 70 * endP;
+    const eR = L.R * (0.35 + 0.65 * reveal) * (1 + 0.035 * kick + 0.015 * bass + 0.06 * imp) * (1 + 0.12 * endP);
+    const center = [L.cx * S, (1920 - ecy) * S];
+    const light = clamp(0.12 + 1.05 * bass + 0.35 * kick + 0.5 * imp, 0, 1.6) * (1 - 0.4 * endP) + 0.35 * endP;
+
+    // 1) background (half res) -> scene
+    target(bgT); gl.useProgram(P.bg.p); gl.bindVertexArray(quad); gl.disable(gl.BLEND);
+    let u = P.bg.u;
+    gl.uniform2f(u.uRes, W, H); gl.uniform2f(u.uCenter, center[0], center[1]); gl.uniform1f(u.uR, eR * S);
+    gl.uniform1f(u.uT, t); gl.uniform1f(u.uBass, bass); gl.uniform1f(u.uKick, Math.max(kick, imp)); gl.uniform1f(u.uSlow, slow); gl.uniform1f(u.uEnd, endP);
+    draw();
+    target(scene); gl.useProgram(P.copy.p); bindTex(0, bgT.tex); gl.uniform1i(P.copy.u.uTex, 0); draw();
+
+    // 2) dust (behind emblem) + 4) warp streaks (in front)
+    const camNow = camera(t), camPrev = camera(t - 1 / fps);
+    const fillParticles = (front) => {
+      let n = 0;
+      const put = (x0, y0, x1, y1, w, a) => { if (a < 0.004 || n >= MAXP) return; const o = n * 6; pdata[o] = x0 * S; pdata[o + 1] = (1920 - y0) * S; pdata[o + 2] = x1 * S; pdata[o + 3] = (1920 - y1) * S; pdata[o + 4] = w * S; pdata[o + 5] = a; n++; };
+      if (!front) {
+        const cd = cumD[f], cdp = cumD[Math.max(0, f - 3)];
+        for (const d of dust) {
+          const y = ((d.y + cd * d.fall * 140) % 2020 + 2020) % 2020 - 50;
+          const yp = ((d.y + cdp * d.fall * 140) % 2020 + 2020) % 2020 - 50;
+          const x = d.x + Math.sin(t * 0.4 * d.tw + d.ph) * d.sway;
+          const tw = 0.6 + 0.4 * Math.sin(t * d.tw + d.ph);
+          put(x, Math.abs(y - yp) > 200 ? y : yp, x, y, d.w, d.a * tw * (0.6 + 0.6 * energy));
+        }
+      } else {
+        const cw = cumW[f], cwp = cumW[Math.max(0, f - 4)];
+        const ecx = L.cx;
+        for (const p of warp) {
+          const z = 1 - ((p.z0 + cw * p.s * 0.32) % 1);
+          let zp = z + (cw - cwp) * p.s * 0.32 * 1.6; if (zp > 1) zp = 1;
+          const proj = zz => 52 / (zz + 0.045);
+          const r1 = proj(z) * p.j, r0 = proj(zp) * p.j;
+          const cx = Math.cos(p.phi), cy = Math.sin(p.phi) * 1.15;
+          const dist = r1;
+          const a = smooth(0, 0.3, 1 - z) * smooth(L.R * 1.05, L.R * 1.7, dist) * p.b * (0.25 + 0.75 * energy) * (1 - 0.5 * endP);
+          put(ecx + cx * r0, ecy + cy * r0, ecx + cx * r1, ecy + cy * r1, 0.7 + 2.4 * Math.pow(1 - z, 2), a);
+        }
+      }
+      return n;
+    };
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+    const drawParticles = (front) => {
+      const n = fillParticles(front); if (!n) return;
+      gl.useProgram(P.part.p); gl.uniform2f(P.part.u.uRes, W, H);
+      gl.bindVertexArray(pvao); gl.bindBuffer(gl.ARRAY_BUFFER, ib); gl.bufferSubData(gl.ARRAY_BUFFER, 0, pdata, 0, n * 6);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+      gl.bindVertexArray(quad);
+    };
+    drawParticles(false);
+
+    // 3) emblem: ring + disc + chrome logo
+    uploadRing(f);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(P.emblem.p); gl.bindVertexArray(quad); u = P.emblem.u;
+    gl.uniform2f(u.uRes, W, H); gl.uniform2f(u.uCenter, center[0], center[1]); gl.uniform1f(u.uR, eR * S);
+    gl.uniform1f(u.uGain, reveal * (1 - 0.65 * endP) * (cfg.ringGain || 1));
+    gl.uniform1f(u.uT, t); gl.uniform1f(u.uLight, light); gl.uniform1f(u.uSweep, sweepAt(t));
+    gl.uniform1f(u.uFill, cfg.fill ?? 0.3); gl.uniform1f(u.uLogoScale, cfg.logoScale || 0.74);
+    const swapP = hasLogo2 ? (cfg.logoSwap ?? 5.0) : 0;
+    let mix = 0; if (swapP > 0) { const ph = (t / swapP) % 2; mix = smooth(0.9, 1.0, ph) * (1 - smooth(1.9, 2.0, ph)); if (endP > 0) mix *= 1 - endP; }
+    gl.uniform1f(u.uLogoMix, mix);
+    bindTex(0, ringTex); gl.uniform1i(u.uRing, 0); bindTex(1, logoTex); gl.uniform1i(u.uLogo, 1); bindTex(2, logo2Tex); gl.uniform1i(u.uLogo2, 2);
+    draw();
+
+    gl.blendFunc(gl.ONE, gl.ONE);
+    drawParticles(true);
+
+    // 5) typography (moves with the camera because it lives in the scene)
+    drawText(t, f);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(P.text.p); u = P.text.u; bindTex(0, textTex); gl.uniform1i(u.uTex, 0);
+    const vel = [(camNow[2] - camPrev[2]) * 6 * H / W, (camNow[3] - camPrev[3]) * 6 + 0.0015 * (kick + imp)];
+    gl.uniform2f(u.uVel, vel[0], vel[1]); gl.uniform1f(u.uTrail, 0.16 + 0.22 * kick);
+    draw();
+    gl.disable(gl.BLEND);
+
+    // 6) bloom
+    gl.useProgram(P.pre.p); target(mips[0]); bindTex(0, scene.tex); gl.uniform1i(P.pre.u.uTex, 0); gl.uniform2f(P.pre.u.uTexel, 0.5 / W, 0.5 / H); draw();
+    gl.useProgram(P.down.p);
+    for (let i = 1; i < mips.length; i++) { target(mips[i]); bindTex(0, mips[i - 1].tex); gl.uniform1i(P.down.u.uTex, 0); gl.uniform2f(P.down.u.uTexel, 1 / mips[i - 1].w, 1 / mips[i - 1].h); draw(); }
+    gl.useProgram(P.up.p); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+    for (let i = mips.length - 2; i >= 0; i--) { target(mips[i]); bindTex(0, mips[i + 1].tex); gl.uniform1i(P.up.u.uTex, 0); gl.uniform2f(P.up.u.uTexel, 0.5 / mips[i + 1].w, 0.5 / mips[i + 1].h); gl.uniform1f(P.up.u.uW, 1.0); draw(); }
+    gl.disable(gl.BLEND);
+
+    // 7) final: camera, motion blur, chromatic aberration, blobs, grade
+    target(null); gl.useProgram(P.fin.p); u = P.fin.u;
+    bindTex(0, scene.tex); gl.uniform1i(u.uScene, 0); bindTex(1, mips[0].tex); gl.uniform1i(u.uBloom, 1);
+    gl.uniform2f(u.uRes, W, H); gl.uniform2f(u.uPivot, center[0] / W, center[1] / H);
+    gl.uniform4f(u.uCam, ...camNow); gl.uniform4f(u.uCamPrev, ...camPrev);
+    gl.uniform1f(u.uT, t); gl.uniform1f(u.uFrame, f); gl.uniform1f(u.uFlash, imp * 0.9);
+    const fade = smooth(0.0, 0.5, t) * (1 - smooth(dur - 0.6, dur - 0.05, t));
+    gl.uniform1f(u.uFade, fade); gl.uniform1f(u.uKick, Math.max(kick, imp));
+    gl.uniform1f(u.uBloomAmt, 0.32 + 0.18 * bass + 0.35 * imp); gl.uniform1f(u.uZoomBlur, 0.006 * kick + 0.03 * imp);
+    const tint = cfg.tint || [0.86, 0.9, 0.96]; gl.uniform3f(u.uTint, tint[0], tint[1], tint[2]);
+    const b1 = new Float32Array(24), b2 = new Float32Array(24);
+    blobs.forEach((b, i) => {
+      const ph = ((t / b.period + b.ph) % 1);
+      const visible = ph < 0.45; const p = ph / 0.45;
+      const x = b.side < 0 ? -350 + p * 1780 : 1430 - p * 1780;
+      const y = 200 + (b.y0 * (1 - p) + b.y1 * p) * 1520;
+      b1.set([x * S, (1920 - y) * S, b.size * S * (1 + 0.15 * energy), b.rot + t * b.spin], i * 4);
+      const amp = visible ? b.amp * Math.sin(Math.PI * p) * (0.35 + 0.65 * Math.max(energy, slow)) * (1 - 0.6 * endP) * smooth(0.8, 2.5, t) : 0;
+      b2.set([amp, b.seed, b.aspect, 0], i * 4);
+    });
+    gl.uniform4fv(u.uBlob, b1); gl.uniform4fv(u.uBlob2, b2);
+    draw();
+  }
+
+  return { render, frames, fps, W, H };
+}
+
+window.Engine = { create };
+})();

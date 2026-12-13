@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Chrome Visualizer</title>
+<style>
+  @font-face { font-family: 'Orbitron'; font-weight: 500; src: url(fonts/orbitron-latin-500-normal.woff2) format('woff2'); }
+  @font-face { font-family: 'Orbitron'; font-weight: 700; src: url(fonts/orbitron-latin-700-normal.woff2) format('woff2'); }
+  @font-face { font-family: 'Orbitron'; font-weight: 900; src: url(fonts/orbitron-latin-900-normal.woff2) format('woff2'); }
+  @font-face { font-family: 'Rajdhani'; font-weight: 500; src: url(fonts/rajdhani-latin-500-normal.woff2) format('woff2'); }
+  @font-face { font-family: 'Rajdhani'; font-weight: 600; src: url(fonts/rajdhani-latin-600-normal.woff2) format('woff2'); }
+  html, body { margin: 0; background: #000; height: 100%; overflow: hidden; }
+  canvas#gl { display: block; }
+  body.preview canvas#gl { height: 100vh; width: auto; margin: 0 auto; }
+  #play { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+          color: #ccd; font: 600 22px Rajdhani, sans-serif; letter-spacing: .3em; background: rgba(0,0,0,.6); }
+  body.preview #play { display: flex; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="play">TAP TO PLAY</div>
+<script src="engine.js"></script>
+<script>
+(async () => {
+  const q = new URLSearchParams(location.search);
+  const project = q.get('project') || '../projects/demo';
+  const mode = q.get('mode') || 'preview';
+  const scale = parseFloat(q.get('scale') || (mode === 'preview' ? '0.5' : '1'));
+  const cfg = await (await fetch(project + '/config.json')).json();
+  const an = await (await fetch(project + '/analysis.json')).json();
+  const eng = await Engine.create(document.getElementById('gl'), cfg, an, { base: project + '/', scale });
+  window.renderFrame = (f) => { eng.render(f); return document.getElementById('gl').toDataURL('image/jpeg', 0.95); };
+  window.engine = eng;
+  window.ready = true;
+  if (mode !== 'preview') return;
+  document.body.classList.add('preview');
+  const audio = new Audio(project + '/' + cfg.music);
+  const playBtn = document.getElementById('play');
+  eng.render(Math.round(cfg.fps * 2));
+  playBtn.onclick = () => {
+    playBtn.style.display = 'none';
+    audio.currentTime = cfg.musicStart || 0; audio.play();
+    const loop = () => {
+      const t = audio.currentTime - (cfg.musicStart || 0);
+      if (t >= cfg.duration) { audio.pause(); playBtn.style.display = 'flex'; return; }
+      eng.render(Math.max(0, Math.floor(t * cfg.fps)));
+      requestAnimationFrame(loop);
+    };
+    loop();
+  };
+})();
+</script>
+</body>
+</html>
