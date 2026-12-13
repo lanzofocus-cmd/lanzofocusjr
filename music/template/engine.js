@@ -644,10 +644,10 @@ async function create(canvas, cfg, an, opts = {}) {
     // countdown timer (or elapsed)
     const timerA = smooth(1.3, 2.0, t) * (1 - endP);
     if (timerA > 0.001) {
-      const remain = cfg.timer === 'up' ? Math.floor(t) : Math.max(0, Math.ceil(endStart - t));
-      const tick = cfg.timer === 'up' ? t - Math.floor(t) : (Math.ceil(endStart - t) - (endStart - t));
-      const pop = 1 - (cfg.timer === 'up' ? tick : 1 - tick);
-      const flick = 0.82 + 0.18 * Math.exp(-(cfg.timer === 'up' ? tick : 1 - tick) / 0.12);
+      const remain = cfg.timer !== 'down' ? Math.floor(t) : Math.max(0, Math.ceil(endStart - t));
+      const tick = cfg.timer !== 'down' ? t - Math.floor(t) : (Math.ceil(endStart - t) - (endStart - t));
+      const pop = 1 - (cfg.timer !== 'down' ? tick : 1 - tick);
+      const flick = 0.82 + 0.18 * Math.exp(-(cfg.timer !== 'down' ? tick : 1 - tick) / 0.12);
       const txt = Math.floor(remain / 60) + ':' + String(remain % 60).padStart(2, '0');
       const sz = 96 * (1 + 0.05 * Math.exp(-(1 - pop) / 0.1));
       ctx.save();

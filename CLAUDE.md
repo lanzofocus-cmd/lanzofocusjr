@@ -65,7 +65,7 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
    Several at once: `ls -d projects/b1_* | xargs -P 3 -I{} ./build.sh {}` (4 CPUs).
 
 # Music visualizer account (`music/`)
-- Separate 9:16 template (black + silver chrome with a gold accent; account VANTA @vanta_musicc), 1080x1920 at 30 fps (user found 60 too slow to render). See `music/README.md`.
+- Separate 9:16 template (black + silver chrome with a gold accent; account VANTA @vanta_musicc; timer counts UP), 1080x1920 at 30 fps (user found 60 too slow to render). See `music/README.md`.
 - Audio must ALWAYS fade in from silence and fade out to silence (0.5–1 s each; config `fadeIn`/`fadeOut`,
   applied in `render.js`). Start the song in a calm part, never mid-loud section.
 - Pipeline: `python3 analyze.py projects/<name>` then `node render.js projects/<name>` (headless Chromium + ffmpeg).

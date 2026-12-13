@@ -16,7 +16,7 @@ foreground light blobs, chrome countdown, branded end card. 1080x1920, 30 fps (s
 ## Rules
 - Audio always starts from silence and ends in silence: `fadeIn` (default 0.8 s) and `fadeOut`
   (default 1.0 s) are applied by `render.js`. Pick `musicStart` in a calm part before the drop.
-- Countdown counts down to the end card (`"timer": "up"` for elapsed time like the references).
+- Timer counts up (elapsed time, like the references); `"timer": "down"` for a countdown to the end card.
 
 ## Config reference
 | key | meaning |
