@@ -4,6 +4,7 @@
 //   node render.js projects/<name> --stills 2,7.4  PNG stills at those seconds -> output/stills/
 //   node render.js projects/<name> --range 6 10    only seconds 6..10 (quick test clip)
 // Options: --workers N (default 3)
+//   node render.js projects/<name> --audio      redo only the audio of an existing render
 const http = require('http'), fs = require('fs'), path = require('path'), { spawn, execFileSync } = require('child_process');
 const { chromium } = require('playwright');
 
@@ -32,9 +33,33 @@ async function openPage(browser, port) {
   await page.waitForFunction('window.ready === true', null, { timeout: 120000 });
   return page;
 }
+
+// Audio: fade in from silence, fade out to silence, then bring it up to TikTok music loudness
+// (default -9 LUFS) with a limiter so peaks stay under -1 dBTP instead of clipping.
+function muxAudio(videoInput, start, len, out) {
+  const song = path.join(ROOT, proj, cfg.music);
+  const fin = cfg.fadeIn ?? 0.8, fout = cfg.fadeOut ?? 1.0, target = cfg.loudness ?? -9;
+  const fades = `afade=t=in:st=0:d=${fin},afade=t=out:st=${(len - fout).toFixed(3)}:d=${fout}`;
+  const meas = require('child_process').spawnSync('ffmpeg', ['-hide_banner', '-ss', String(start), '-t', String(len), '-i', song,
+    '-af', `${fades},ebur128`, '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
+  const m = [...meas.matchAll(/I:\s+(-?[\d.]+) LUFS/g)].pop();
+  const gain = m ? target - parseFloat(m[1]) : 0;
+  const af = `${fades},volume=${gain.toFixed(2)}dB,alimiter=limit=0.82:attack=3:release=60:level=disabled`;
+  execFileSync('ffmpeg', ['-v', 'error', '-y', ...videoInput, '-ss', String(start), '-t', String(len), '-i', song,
+    '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-af', af, '-c:a', 'aac', '-b:a', '256k', '-ar', '44100',
+    '-movflags', '+faststart', '-shortest', out]);
+  console.log(`audio: ${m ? m[1] : '?'} LUFS -> ${target} LUFS (gain ${gain.toFixed(1)} dB, limited at -1.7 dB)`);
+}
 const grab = async (page, f) => Buffer.from((await page.evaluate(f => window.renderFrame(f), f)).split(',')[1], 'base64');
 
 (async () => {
+  if (args.includes('--audio')) {
+    const out = path.join(outDir, cfg.output), tmpv = out + '.video.mp4';
+    fs.renameSync(out, tmpv);
+    try { muxAudio(['-i', tmpv], cfg.musicStart || 0, total / fps, out); fs.unlinkSync(tmpv); }
+    catch (e) { fs.renameSync(tmpv, out); throw e; }
+    return;
+  }
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const port = server.address().port;
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -73,14 +98,7 @@ const grab = async (page, f) => Buffer.from((await page.evaluate(f => window.ren
     console.log();
     fs.writeFileSync(path.join(tmp, 'list.txt'), files.map(f => `file '${f}'`).join('\n'));
     const out = path.join(outDir, args.includes('--range') ? `test_${path.basename(proj)}.mp4` : cfg.output);
-    const start = (cfg.musicStart || 0) + f0 / fps, len = (f1 - f0) / fps;
-    const fin = cfg.fadeIn ?? 0.8, fout = cfg.fadeOut ?? 1.0;
-    // audio always starts from silence and ends in silence (fade in / fade out)
-    const af = `afade=t=in:st=0:d=${fin},afade=t=out:st=${(len - fout).toFixed(3)}:d=${fout}`;
-    execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', path.join(tmp, 'list.txt'),
-      '-ss', String(start), '-t', String(len), '-i', path.join(ROOT, proj, cfg.music),
-      '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-af', af, '-c:a', 'aac', '-b:a', '256k', '-ar', '44100',
-      '-movflags', '+faststart', '-shortest', out]);
+    muxAudio(['-f', 'concat', '-safe', '0', '-i', path.join(tmp, 'list.txt')], (cfg.musicStart || 0) + f0 / fps, (f1 - f0) / fps, out);
     fs.rmSync(tmp, { recursive: true, force: true });
     console.log(`wrote ${out} in ${((Date.now() - tStart) / 1000).toFixed(0)}s`);
   } finally { await browser.close(); server.close(); }

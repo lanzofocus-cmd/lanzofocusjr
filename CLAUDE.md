@@ -68,4 +68,5 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
 - Separate 9:16 template (black + silver chrome with a gold accent; account VANTA @vanta_musicc; timer counts UP), 1080x1920 at 30 fps (user found 60 too slow to render). See `music/README.md`.
 - Audio must ALWAYS fade in from silence and fade out to silence (0.5–1 s each; config `fadeIn`/`fadeOut`,
   applied in `render.js`). Start the song in a calm part, never mid-loud section.
+- Audio loudness -9 LUFS (user found -14 too quiet), limited so peaks stay below -1 dBTP. `--audio` re-mixes only the audio.
 - Pipeline: `python3 analyze.py projects/<name>` then `node render.js projects/<name>` (headless Chromium + ffmpeg).

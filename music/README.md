@@ -16,6 +16,8 @@ foreground light blobs, chrome countdown, branded end card. 1080x1920, 30 fps (s
 ## Rules
 - Audio always starts from silence and ends in silence: `fadeIn` (default 0.8 s) and `fadeOut`
   (default 1.0 s) are applied by `render.js`. Pick `musicStart` in a calm part before the drop.
+- Audio is brought up to `loudness` (default -9 LUFS, typical TikTok phonk level) with a limiter, so it is loud
+  without clipping. `node render.js projects/<name> --audio` redoes only the audio of an existing render (seconds).
 - Timer counts up (elapsed time, like the references); `"timer": "down"` for a countdown to the end card.
 
 ## Config reference
