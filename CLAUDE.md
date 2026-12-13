@@ -70,7 +70,7 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   applied in `render.js`). Start the song in a calm part, never mid-loud section.
 - Audio loudness -9 LUFS (user found -14 too quiet), limited so peaks stay below -1 dBTP. `--audio` re-mixes only the audio.
 - Deliver a ~25 MB copy too (`maxSizeMB: 25`, two-pass HEVC, same 1080x1920 30 fps): user wants files around 25 MB.
-- Every video gets a TikTok caption (`output/<name>_caption.txt`, NK MUSIC style: `PART n | 𝐔𝐬𝐞 𝐇𝐞𝐚𝐝𝐬𝐞𝐭 🎧🔥 | 𝐒𝐨𝐧𝐠 𝐍𝐚𝐦𝐞: …`
+- Every video gets a TikTok caption (`output/<name>_caption.txt`, plain normal font, no Unicode bold: `PART n | Use Headset 🎧🔥 | Song Name: …`
   + artist + hashtags). `part` goes up by 1 per video (PART 1 = TSELUY FUNK). Paste the caption in the reply.
 - TikTok drafts: Higgsfield connector `tiktok-vanta` (connector_id 212d04ae-2bdf-49cf-8bf6-f540956de837 = @vanta_musicc;
   the other `tiktok` connector is the older LanzoFocus account, never use it for music). Flow: media_upload the

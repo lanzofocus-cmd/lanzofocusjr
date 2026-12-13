@@ -80,8 +80,9 @@ function bold(str) {
 function writeCaption() {
   const song = (cfg.songName || cfg.title || '').toUpperCase();
   const tags = cfg.hashtags || ['#music', '#funk', '#phonk', '#phonk_music', '#brazilianphonk'];
-  const lines = [`PART ${cfg.part || 1} | ${bold('Use Headset')} 🎧🔥 | ${bold('Song Name:')} ${bold(song)}`];
-  if (cfg.artist && cfg.captionArtist !== false) lines.push(`${bold('Artist:')} ${cfg.artist}`);
+  const B = cfg.captionBold ? bold : (x => x);  // plain text by default (user prefers normal font)
+  const lines = [`PART ${cfg.part || 1} | ${B('Use Headset')} 🎧🔥 | ${B('Song Name:')} ${B(song)}`];
+  if (cfg.artist && cfg.captionArtist !== false) lines.push(`${B('Artist:')} ${cfg.artist}`);
   lines.push('', tags.join(' '));
   const file = path.join(outDir, cfg.output.replace(/\.mp4$/, '_caption.txt'));
   fs.writeFileSync(file, lines.join('\n') + '\n');
