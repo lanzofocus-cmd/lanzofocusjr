@@ -24,6 +24,7 @@ foreground light blobs, chrome countdown, branded end card. 1080x1920, 30 fps (s
 | key | meaning |
 |---|---|
 | `maxSizeMB` | also write a `_<N>mb.mp4` HEVC copy of about N MB after rendering (25 for this account; ~8 min extra). `--compress N` does it for an existing render |
+| `part`, `songName`, `hashtags`, `captionArtist` | TikTok caption written to `output/<name>_caption.txt` after each render (`--caption` to redo). Increase `part` by 1 for every new video |
 | `brand`, `handle` | shown on the end card; `brand` initials also make the placeholder logo |
 | `endCard` | seconds of end card at the end of `duration` (default 3.5) |
 | `tint` | final colour grade multiplier, `[0.92,0.93,0.95]` = neutral silver |

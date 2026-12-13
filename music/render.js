@@ -6,6 +6,7 @@
 // Options: --workers N (default 3)
 //   node render.js projects/<name> --audio      redo only the audio of an existing render
 //   node render.js projects/<name> --compress 25 make a ~25 MB HEVC copy of an existing render
+//   node render.js projects/<name> --caption     write the TikTok caption (also done after every full render)
 const http = require('http'), fs = require('fs'), path = require('path'), { spawn, execFileSync } = require('child_process');
 const { chromium } = require('playwright');
 
@@ -65,9 +66,31 @@ function compress(src, mb) {
   for (const f of fs.readdirSync(outDir)) if (f.startsWith(`.x265_${path.basename(proj)}`)) fs.unlinkSync(path.join(outDir, f));
   console.log(`compressed: ${out} (${(fs.statSync(out).size / 1048576).toFixed(1)} MB, video ${videoK} kbps)`);
 }
+
+// TikTok caption in the account's style; Unicode bold serif letters stay bold when pasted into TikTok.
+function bold(str) {
+  return [...str].map(ch => {
+    const c = ch.codePointAt(0);
+    if (c >= 65 && c <= 90) return String.fromCodePoint(0x1D400 + c - 65);
+    if (c >= 97 && c <= 122) return String.fromCodePoint(0x1D41A + c - 97);
+    if (c >= 48 && c <= 57) return String.fromCodePoint(0x1D7CE + c - 48);
+    return ch;
+  }).join('');
+}
+function writeCaption() {
+  const song = (cfg.songName || cfg.title || '').toUpperCase();
+  const tags = cfg.hashtags || ['#music', '#funk', '#phonk', '#phonk_music', '#brazilianphonk'];
+  const lines = [`PART ${cfg.part || 1} | ${bold('Use Headset')} 🎧🔥 | ${bold('Song Name:')} ${bold(song)}`];
+  if (cfg.artist && cfg.captionArtist !== false) lines.push(`${bold('Artist:')} ${cfg.artist}`);
+  lines.push('', tags.join(' '));
+  const file = path.join(outDir, cfg.output.replace(/\.mp4$/, '_caption.txt'));
+  fs.writeFileSync(file, lines.join('\n') + '\n');
+  console.log(`caption: ${file}\n${lines.join('\n')}`);
+}
 const grab = async (page, f) => Buffer.from((await page.evaluate(f => window.renderFrame(f), f)).split(',')[1], 'base64');
 
 (async () => {
+  if (args.includes('--caption')) { writeCaption(); return; }
   if (args.includes('--compress')) { compress(path.join(outDir, cfg.output), +opt('--compress', cfg.maxSizeMB || 25)); return; }
   if (args.includes('--audio')) {
     const out = path.join(outDir, cfg.output), tmpv = out + '.video.mp4';
@@ -117,6 +140,7 @@ const grab = async (page, f) => Buffer.from((await page.evaluate(f => window.ren
     muxAudio(['-f', 'concat', '-safe', '0', '-i', path.join(tmp, 'list.txt')], (cfg.musicStart || 0) + f0 / fps, (f1 - f0) / fps, out);
     fs.rmSync(tmp, { recursive: true, force: true });
     if (cfg.maxSizeMB && !args.includes('--range')) compress(out, cfg.maxSizeMB);
+    if (!args.includes('--range')) writeCaption();
     console.log(`wrote ${out} in ${((Date.now() - tStart) / 1000).toFixed(0)}s`);
   } finally { await browser.close(); server.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
