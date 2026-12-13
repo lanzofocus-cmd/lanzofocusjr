@@ -467,9 +467,10 @@ async function create(canvas, cfg, an, opts = {}) {
         val += sq * 0.12 * (Math.cos(4 * u * Math.PI) + 1) / 2;
         tgt[i] = val;
       }
-      for (let i = 0; i < NC; i++) {
+      const SUB = 4, h = dt / SUB;  // substeps keep the spring identical at any fps
+      for (let st = 0; st < SUB; st++) for (let i = 0; i < NC; i++) {
         const a = omega * omega * (tgt[i] - x[i]) - 2 * zeta * omega * v[i];
-        v[i] += a * dt; x[i] += v[i] * dt; if (x[i] < -0.01) { x[i] = -0.01; v[i] = 0; }
+        v[i] += a * h; x[i] += v[i] * h; if (x[i] < -0.01) { x[i] = -0.01; v[i] = 0; }
       }
       // two passes of spatial smoothing (mirrored at the ends) for a liquid contour
       tmp.set(x);
@@ -609,7 +610,7 @@ async function create(canvas, cfg, an, opts = {}) {
       let n = 0;
       const put = (x0, y0, x1, y1, w, a) => { if (a < 0.004 || n >= MAXP) return; const o = n * 6; pdata[o] = x0 * S; pdata[o + 1] = (1920 - y0) * S; pdata[o + 2] = x1 * S; pdata[o + 3] = (1920 - y1) * S; pdata[o + 4] = w * S; pdata[o + 5] = a; n++; };
       if (!front) {
-        const cd = cumD[f], cdp = cumD[Math.max(0, f - 3)];
+        const cd = cumD[f], cdp = cumD[Math.max(0, f - Math.round(fps * 0.05))];
         for (const d of dust) {
           const y = ((d.y + cd * d.fall * 140) % 2020 + 2020) % 2020 - 50;
           const yp = ((d.y + cdp * d.fall * 140) % 2020 + 2020) % 2020 - 50;
@@ -618,7 +619,7 @@ async function create(canvas, cfg, an, opts = {}) {
           put(x, Math.abs(y - yp) > 200 ? y : yp, x, y, d.w, d.a * tw * (0.6 + 0.6 * energy));
         }
       } else {
-        const cw = cumW[f], cwp = cumW[Math.max(0, f - 4)];
+        const cw = cumW[f], cwp = cumW[Math.max(0, f - Math.round(fps * 0.067))];
         const ecx = L.cx;
         for (const p of warp) {
           const z = 1 - ((p.z0 + cw * p.s * 0.32) % 1);

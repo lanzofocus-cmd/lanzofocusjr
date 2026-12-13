@@ -1,7 +1,7 @@
 # Chrome music visualizer (9:16 music account)
 
 Reusable template: black/silver chrome emblem, liquid spectrum outline, warp particles,
-foreground light blobs, chrome countdown, branded end card. 1080x1920, 60 fps.
+foreground light blobs, chrome countdown, branded end card. 1080x1920, 30 fps (set `fps` in config; 60 doubles render time).
 
 ## Make a new video
 1. `mkdir projects/<name>` and put the song in it (e.g. `song.m4a`, any format ffmpeg reads).
@@ -10,7 +10,7 @@ foreground light blobs, chrome countdown, branded end card. 1080x1920, 60 fps.
    the project, transparent background, white or light artwork), `logo2` (`false` = no swap).
 3. `python3 analyze.py projects/<name>`: spectrum, kicks and drop (prints the drop time).
 4. `node render.js projects/<name> --stills 2,8,20`: check a few frames in `output/stills/`.
-5. `node render.js projects/<name>`: full MP4 in `output/` (~0.6 s per frame with 3 workers).
+5. `node render.js projects/<name>`: full MP4 in `output/` (~12 min for a 40 s video).
    `--range 5 13` renders a short test clip.
 
 ## Rules
