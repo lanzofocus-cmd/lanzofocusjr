@@ -53,6 +53,34 @@ void main(){
   col += mix(vec3(0.95,0.97,1.0), uAccent, 0.6)*rays*fall*(0.02+0.13*uBass+0.14*uKick)*(1.-uEnd*0.6);
   // vertical dust haze
   col += vec3(0.6,0.65,0.7)*0.012*vnoise(vec2(px.x*0.004, px.y*0.0015 - uT*0.05));
+  float sc = uRes.y/1920.;
+  // volumetric stage beams sweeping from the top (middle one gold)
+  for(int i=0;i<3;i++){
+    float fi = float(i);
+    vec2 org = vec2(uRes.x*(0.12+0.38*fi), uRes.y*1.06);
+    float ang = 4.712389 + sin(uT*(0.21+0.06*fi)+fi*2.1)*0.45;
+    vec2 bd = vec2(cos(ang), sin(ang));
+    vec2 d = px-org; float along = dot(d,bd); float perp = abs(dot(d, vec2(-bd.y,bd.x)));
+    float width = 25.*sc + along*0.15;
+    float beam = exp(-perp*perp/(width*width))*smoothstep(0.,300.*sc,along)*exp(-along/(uRes.y*0.85));
+    float dust = 0.55+0.7*fbm(px*0.004/sc + vec2(uT*0.05+fi, -uT*0.12));
+    vec3 bc = i==1 ? uAccent : vec3(0.85,0.9,1.0);
+    col += bc*beam*dust*(0.02+0.06*uSlow+0.06*uKick)*(1.-uEnd*0.5);
+  }
+  // out-of-focus hexagonal bokeh drifting up, gold and silver
+  for(int i=0;i<22;i++){
+    float fi = float(i);
+    float hx = hash12(vec2(fi,1.3)), hy = hash12(vec2(fi,7.1)), hs = hash12(vec2(fi,3.3));
+    vec2 bp = vec2(hx*uRes.x + sin(uT*0.2+fi)*30.*sc, mod(hy*uRes.y*1.2 + uT*(10.+24.*hs)*sc, uRes.y*1.2) - uRes.y*0.1);
+    float rad = (16.+52.*hs)*sc;
+    vec2 aq = abs((px-bp)/rad);
+    float hexd = max(aq.x*0.866+aq.y*0.5, aq.y);
+    float bk = smoothstep(1.0,0.86,hexd);
+    float rimb = smoothstep(0.72,0.96,hexd)*bk;
+    float tw = 0.45+0.55*sin(uT*(0.5+hash12(vec2(fi,9.)))+fi*3.);
+    vec3 bc = hash12(vec2(fi,5.5)) < 0.5 ? uAccent : vec3(0.85,0.9,1.0);
+    col += bc*(bk*0.3+rimb*0.5)*(0.03+0.05*uBass)*tw*(1.0-0.5*hs);
+  }
   o = vec4(col,1.);
 }`;
 
@@ -63,7 +91,7 @@ void main(){ o = texture(uTex, vUv); }`;
 const FS_EMBLEM = `#version 300 es
 precision highp float;
 in vec2 vUv; out vec4 o;
-uniform vec2 uRes, uCenter; uniform float uR, uGain, uT, uLight, uSweep, uFill, uLogoScale, uLogoMix; uniform vec3 uAccent;
+uniform vec2 uRes, uCenter; uniform float uR, uGain, uT, uLight, uSweep, uFill, uLogoScale, uLogoMix, uBezel, uRot; uniform vec3 uAccent;
 uniform sampler2D uRing, uLogo, uLogo2;
 float ringD(float th){ return texture(uRing, vec2(th/6.2831853+0.5, 0.5)).r*uGain; }
 vec3 chromeLogo(sampler2D tex, vec2 luv){
@@ -120,8 +148,25 @@ void main(){
     vec3 l2 = uLogoMix > 0.001 ? chromeLogo(uLogo2, luv) : vec3(0.);
     inside += mix(l1, l2, uLogoMix);
   }
+  float px1 = 1.0/uR;
+  // glass sheen across the disc + thin gold inner rim
+  inside += vec3(0.9,0.93,1.0)*0.045*exp(-pow(dot(p, vec2(0.7071,0.7071))-0.42, 2.)*16.)*smoothstep(1.0,0.55,r);
+  inside += uAccent*smoothstep(1.6*px1, 0., abs(r-0.93))*(0.25+0.45*uLight);
   float rim = smoothstep(2.0,0.,abs(r-1.)*uR);
   col = mix(col, inside, disc) + metal*rim*(0.35+0.5*uLight);
+  // HUD bezel: rotating tick ring, gold major marks, dashed gold arcs, orbiting dots
+  if(uBezel > 0.001 && r > 1.3 && r < 1.9){
+    float ang = th/6.2831853 + 0.5;
+    float tickR = 1.56;
+    float ticks = step(fract(ang*120. + uRot*2.), 0.16)*smoothstep(tickR-0.055-px1, tickR-0.055+px1, r)*smoothstep(tickR+px1, tickR-px1, r);
+    float major = step(fract((ang + uRot*0.0167)*12.), 0.014)*smoothstep(tickR-0.11-px1, tickR-0.11+px1, r)*smoothstep(tickR+0.03+px1, tickR+0.03-px1, r);
+    float ring1 = smoothstep(1.5*px1, 0., abs(r-1.64));
+    float arcA = fract(ang - uRot*0.12);
+    float arcs = step(0.03, fract(arcA*3.))*step(fract(arcA*3.), 0.58)*smoothstep(2.6*px1, 0.5*px1, abs(r-1.76));
+    float dots = 0.;
+    for(int i=0;i<3;i++){ float da = uRot*0.9 + float(i)*2.0944; dots += smoothstep(6.*px1, 2.*px1, length(p - vec2(sin(da), cos(da))*1.76)); }
+    col += (metal*(ticks*0.45 + ring1*0.3) + uAccent*(major*1.0 + arcs*0.5 + dots*1.3))*uBezel;
+  }
   o = vec4(col, disc);
 }`;
 
@@ -196,7 +241,8 @@ in vec2 vUv; out vec4 o;
 uniform sampler2D uScene, uBloom;
 uniform vec2 uRes, uPivot;
 uniform vec4 uCam, uCamPrev;
-uniform float uT, uFrame, uFlash, uFade, uKick, uBloomAmt, uZoomBlur;
+uniform float uT, uFrame, uFlash, uFade, uKick, uBloomAmt, uZoomBlur, uGlitch, uFlareAmt, uLeak;
+uniform sampler2D uFlare; uniform vec4 uWave[3];
 uniform vec3 uTint, uAccent;
 uniform vec4 uBlob[6]; uniform vec4 uBlob2[6];
 ${NOISE}
@@ -218,8 +264,22 @@ float blob(vec2 px, vec4 b, vec4 b2){
 }
 void main(){
   vec2 uv = vUv;
+  // glitch: horizontal slice offsets for a few frames on drops
+  if(uGlitch > 0.02){
+    float sl = floor(uv.y*36.0);
+    if(hash12(vec2(sl, floor(uFrame*0.5))) > 0.7) uv.x += (hash12(vec2(sl, uFrame+3.))-0.5)*0.09*uGlitch;
+  }
+  // shockwave rings: refract the image outward from the emblem
+  vec2 pp = (uv-uPivot)*uRes; float pd = length(pp); vec2 pdir = pp/max(pd,1.);
+  float waveGlow = 0.;
+  for(int i=0;i<3;i++){
+    vec4 w = uWave[i]; if(w.y <= 0.0) continue;
+    float dl = pd - w.x; float g = exp(-dl*dl/(w.z*w.z));
+    uv -= pdir*g*(dl/w.z)*w.y*22.0/uRes;
+    waveGlow += g*w.y;
+  }
   vec2 c = uv-0.5;
-  float ca = 0.0016 + 0.004*uKick;
+  float ca = 0.0016 + 0.004*uKick + 0.012*uGlitch;
   vec3 col = vec3(0.);
   const int N = 7;
   for(int i=0;i<N;i++){
@@ -235,13 +295,25 @@ void main(){
   col /= float(N);
   vec2 bu = camMap(uv, uCam);
   col += texture(uBloom, bu).rgb*uBloomAmt;
+  // anamorphic flare: horizontal smear of the bloom + thin streak through the emblem
+  vec3 fl = vec3(0.);
+  for(int i=-24;i<=24;i++){ float fi = float(i); fl += texture(uFlare, bu + vec2(fi*0.011, 0.)).rgb*exp(-abs(fi)*0.09); }
+  vec3 flareCol = mix(vec3(1.0), uAccent, 0.7);
+  col += max(fl*0.05 - 0.02, 0.)*flareCol*uFlareAmt;
+  float streak = exp(-pow((bu.y-uPivot.y)*uRes.y/2.5, 2.))*exp(-abs(bu.x-uPivot.x)*2.2);
+  float halo = exp(-pow((bu.y-uPivot.y)*uRes.y/18., 2.))*exp(-abs(bu.x-uPivot.x)*3.5);
+  col += flareCol*(streak*0.9 + halo*0.25)*uFlareAmt;
+  col += uAccent*waveGlow*0.10;
+  // gold light leak top-right, cool leak bottom-left
+  col += uAccent*0.03*uLeak*smoothstep(0.75, 0.0, length((vUv-vec2(1.05,1.0))*vec2(1.0,0.6)));
+  col += vec3(0.7,0.8,1.0)*0.018*uLeak*smoothstep(0.7, 0.0, length((vUv-vec2(-0.05,0.0))*vec2(1.0,0.6)));
   // foreground out-of-focus blobs (screen blend)
   vec2 px = uv*uRes; float bl = 0.;
   for(int i=0;i<6;i++) bl += blob(px, uBlob[i], uBlob2[i]);
   col = 1.0 - (1.0-col)*(1.0 - clamp(bl,0.,1.)*vec3(0.82,0.85,0.9));
   // grade: soft filmic shoulder, crushed blacks, silver tint
   col = col*(1.0+col*0.15)/(1.0+col*0.9);
-  col = max(col-0.004, 0.)*1.08;
+  col = max(col-0.012, 0.)*1.1;
   float lum = dot(col, vec3(0.299,0.587,0.114));
   col = mix(vec3(lum), col, 0.9)*uTint;
   col += uFlash*0.30*mix(vec3(1.0), uAccent, 0.45)*(1.0 - smoothstep(0.0,0.9,length(c*vec2(1.,1.7))));
@@ -525,6 +597,8 @@ async function create(canvas, cfg, an, opts = {}) {
   const R = rng(1234);
   const warp = Array.from({ length: 520 }, () => ({ phi: R() * Math.PI * 2, z0: R(), s: 0.6 + R() * 0.9, b: 0.4 + R() * 0.6, j: 0.85 + R() * 0.3, gold: R() < 0.33 }));
   const dust = Array.from({ length: 300 }, (_, i) => ({ x: R() * 1180 - 50, y: R() * 2020 - 50, fall: 0.5 + R() * 1.2, sway: 10 + R() * 40, ph: R() * 6.28, w: i < 24 ? 4 + R() * 5 : 0.8 + R() * 1.6, a: i < 24 ? 0.05 + R() * 0.07 : 0.15 + R() * 0.45, tw: 0.5 + R() * 2.5 }));
+  const embers = impacts.map(i => ({ t: i.t, n: 90, w: 1.2 }));
+  for (const k of an.kicks) { const kv = A('kick', Math.round(k * fps) + 1); if (kv > 0.5 && !impacts.some(i => Math.abs(i.t - k) < 0.1)) embers.push({ t: k, n: 14, w: 0.7 }); }
   // foreground blobs: each crosses the frame on its own cycle
   const blobs = Array.from({ length: 6 }, (_, i) => ({ period: 4.5 + R() * 5, ph: R(), side: R() < 0.5 ? -1 : 1, y0: R(), y1: R(), size: 160 + R() * 330, rot: R() * 6.28, spin: (R() - 0.5) * 1.6, aspect: 1.2 + R() * 1.4, seed: R() * 10, amp: 0.18 + R() * 0.25 }));
 
@@ -535,7 +609,8 @@ async function create(canvas, cfg, an, opts = {}) {
     const bass = A('bass', f), kick = A('kick', f), imp = impactAt(t, 0.35);
     const amp = 0.0025 + 0.006 * bass + 0.012 * kick + 0.02 * imp;
     const zoom = 1.035 + 0.045 * kick + 0.08 * imp + 0.012 * A('slow', f) + t * 0.0012;
-    return [zoom, (noise1(t * 1.7, 9) * 0.006 + noise1(t * 6, 2) * 0.004 * (kick + imp)) * (cfg.shake ?? 1),
+    let roll = 0; impacts.forEach((im, i) => { const a = t - im.t; if (a >= 0 && a < 2) roll += (i % 2 ? 1 : -1) * im.w * 0.045 * Math.exp(-a / 0.35) * Math.cos(a * 7); });
+    return [zoom, (noise1(t * 1.7, 9) * 0.006 + noise1(t * 6, 2) * 0.004 * (kick + imp) + roll) * (cfg.shake ?? 1),
       noise1(t * 2.3, 1) * amp * (cfg.shake ?? 1), noise1(t * 2.1, 5) * amp * (cfg.shake ?? 1)];
   }
 
@@ -580,6 +655,8 @@ async function create(canvas, cfg, an, opts = {}) {
       drawSpaced(ctx, txt, L.cx, L.timerY, '700 96px Orbitron', 96, 6, chromeGradient(ctx, L.timerY, 96), () => ({ a: timerA * flick, dy: 0 }), true);
       ctx.restore();
     }
+    // small handle watermark under the countdown
+    if (cfg.handle && timerA > 0.001) drawSpaced(ctx, cfg.handle, L.cx, L.timerY + 72, '600 24px Rajdhani', 24, 7, hasAccent ? '#c9a25a' : '#9aa0a8', () => ({ a: 0.55 * timerA, dy: 0 }));
     // end card
     if (endP > 0) {
       const e = t - endStart;
@@ -657,6 +734,20 @@ async function create(canvas, cfg, an, opts = {}) {
           const a = smooth(0, 0.3, 1 - z) * smooth(L.R * 1.05, L.R * 1.7, dist) * p.b * (0.25 + 0.75 * energy) * (1 - 0.5 * endP);
           if (a > 0.004) put(ecx + cx * r0, ecy + cy * r0, ecx + cx * r1, ecy + cy * r1, 0.7 + 2.4 * Math.pow(1 - z, 2), p.gold && hasAccent ? a + 10 : a);
         }
+        // ember bursts from the ring on drops and kicks
+        for (const ev of embers) {
+          const age = t - ev.t; if (age < 0 || age > 1.6) continue;
+          const er = rng(Math.floor(ev.t * 1000) + 7);
+          for (let i = 0; i < ev.n; i++) {
+            const phi = er() * Math.PI * 2, v0 = (450 + er() * 1300) * ev.w, life = 0.7 + er() * 0.9, k = 2.4, g = 520;
+            const w = 1.0 + er() * 2.0, gold = er() < 0.7 && hasAccent, br = 0.5 + er() * 0.5;
+            if (age > life) continue;
+            const pos = a => { const m = (1 - Math.exp(-k * a)) / k; return [ecx + Math.cos(phi) * (L.R * 1.05 + v0 * m), ecy + Math.sin(phi) * (L.R * 1.05 + v0 * m) + 0.5 * g * a * a]; };
+            const p1 = pos(age), p0 = pos(Math.max(0, age - 0.045));
+            const a = Math.pow(1 - age / life, 1.5) * br;
+            put(p0[0], p0[1], p1[0], p1[1], w, gold ? a + 10 : a);
+          }
+        }
       }
       return n;
     };
@@ -681,6 +772,7 @@ async function create(canvas, cfg, an, opts = {}) {
     const swapP = hasLogo2 ? (cfg.logoSwap ?? 5.0) : 0;
     let mix = 0; if (swapP > 0) { const ph = (t / swapP) % 2; mix = smooth(0.9, 1.0, ph) * (1 - smooth(1.9, 2.0, ph)); if (endP > 0) mix *= 1 - endP; }
     gl.uniform1f(u.uLogoMix, mix); gl.uniform3f(u.uAccent, ...accent);
+    gl.uniform1f(u.uBezel, reveal * (0.5 + 0.4 * Math.min(light, 1)) * (1 - 0.3 * endP) * (cfg.bezel ?? 1)); gl.uniform1f(u.uRot, t * 0.6 + cumW[f] * 1.5);
     bindTex(0, ringTex); gl.uniform1i(u.uRing, 0); bindTex(1, logoTex); gl.uniform1i(u.uLogo, 1); bindTex(2, logo2Tex); gl.uniform1i(u.uLogo2, 2);
     draw();
 
@@ -691,7 +783,8 @@ async function create(canvas, cfg, an, opts = {}) {
     drawText(t, f);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(P.text.p); u = P.text.u; bindTex(0, textTex); gl.uniform1i(u.uTex, 0);
-    const vel = [(camNow[2] - camPrev[2]) * 6 * H / W, (camNow[3] - camPrev[3]) * 6 + 0.0015 * (kick + imp)];
+    const vel = [(camNow[2] - camPrev[2]) * 4 * H / W, (camNow[3] - camPrev[3]) * 4 + 0.0012 * (kick + imp)];
+    const vl = Math.hypot(vel[0], vel[1]), vmax = 0.0035; if (vl > vmax) { vel[0] *= vmax / vl; vel[1] *= vmax / vl; }
     gl.uniform2f(u.uVel, vel[0], vel[1]); gl.uniform1f(u.uTrail, 0.16 + 0.22 * kick);
     draw();
     gl.disable(gl.BLEND);
@@ -725,6 +818,19 @@ async function create(canvas, cfg, an, opts = {}) {
       b2.set([amp, b.seed, b.aspect, 0], i * 4);
     });
     gl.uniform4fv(u.uBlob, b1); gl.uniform4fv(u.uBlob2, b2);
+    // shockwaves from the latest kicks / impacts
+    const wv = new Float32Array(12); let wi = 0;
+    for (let i = an.kicks.length - 1; i >= 0 && wi < 3; i--) {
+      const age = t - an.kicks[i]; if (age < 0) continue; if (age > 0.75) break;
+      const isImp = impacts.some(m => Math.abs(m.t - an.kicks[i]) < 0.1);
+      const str = (isImp ? 1.0 : 0.45 * A('kick', Math.round(an.kicks[i] * fps) + 1)) * Math.pow(1 - age / 0.75, 2);
+      wv.set([(eR + age * 1500) * S, str, (40 + age * 70) * S, 0], wi * 4); wi++;
+    }
+    gl.uniform4fv(u.uWave, wv);
+    gl.uniform1f(u.uGlitch, impactAt(t, 0.09) * (cfg.glitch ?? 1));
+    gl.uniform1f(u.uFlareAmt, (0.12 * bass + 0.55 * kick + 1.1 * imp) * (1 - 0.5 * endP) * (cfg.flare ?? 1));
+    gl.uniform1f(u.uLeak, 0.4 + 0.6 * slow);
+    bindTex(2, mips[3].tex); gl.uniform1i(u.uFlare, 2);
     draw();
   }
 
