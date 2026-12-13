@@ -286,21 +286,24 @@ function loadImage(src) {
 function placeholderLogo(text, variant) {
   const c = document.createElement('canvas'); c.width = c.height = 1024;
   const x = c.getContext('2d'); x.fillStyle = x.strokeStyle = '#fff';
-  x.lineJoin = 'miter';
+  x.lineJoin = 'miter'; x.textAlign = 'center'; x.textBaseline = 'middle';
   const hex = (r) => { x.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; x.lineTo(512 + r * Math.cos(a), 512 + r * Math.sin(a)); } x.closePath(); };
+  const words = text.trim().split(/\s+/);
+  const fitFont = (str, weight, size, maxW) => { x.font = `${weight} ${size}px Orbitron`; const w = x.measureText(str).width; if (w > maxW) { size *= maxW / w; x.font = `${weight} ${size}px Orbitron`; } return size; };
   if (variant === 0) {
+    // monogram: initials of each word (one word -> first letter) inside a double hexagon
+    const mono = words.length > 1 ? words.map(w => w[0]).join('').slice(0, 3) : words[0][0];
     x.lineWidth = 46; hex(430); x.stroke();
     x.lineWidth = 12; hex(352); x.stroke();
-    x.font = '900 330px Orbitron'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillText(text.split(' ')[0], 512, 540);
-    x.fillRect(300, 712, 424, 16);
+    fitFont(mono, 900, mono.length === 1 ? 420 : 330, 470);
+    x.fillText(mono, 512, 525);
+    x.fillRect(330, 735, 364, 16);
   } else {
-    // second variant: wordmark stacked, used for the timed logo swap
-    const [a, b] = text.split(' ');
-    x.font = '900 250px Orbitron'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillText(a, 512, 420);
-    x.font = '700 132px Orbitron'; x.fillText((b || '').split('').join(' '), 512, 640);
-    x.fillRect(250, 520, 524, 14);
+    // wordmark for the timed logo swap
+    const size = fitFont(words[0], 900, 250, 820);
+    x.fillText(words[0], 512, words[1] ? 420 : 470);
+    x.fillRect(250, words[1] ? 520 : 470 + size * 0.55, 524, 14);
+    if (words[1]) { fitFont(words.slice(1).join(' ').split('').join(' '), 700, 132, 820); x.fillText(words.slice(1).join(' ').split('').join(' '), 512, 640); }
   }
   return c;
 }
@@ -314,6 +317,13 @@ function chromeGradient(ctx, y, size) {
   g.addColorStop(0, '#ffffff'); g.addColorStop(0.42, '#d5dae1'); g.addColorStop(0.5, '#757b85');
   g.addColorStop(0.6, '#eef1f5'); g.addColorStop(1, '#9aa1ab');
   return g;
+}
+// shrink size + spacing together until the spaced text fits maxW
+function fitSpaced(ctx, text, weight, family, size, spacing, maxW) {
+  ctx.font = `${weight} ${size}px ${family}`;
+  const w = spacedWidth(ctx, text, spacing);
+  const k = w > maxW ? maxW / w : 1;
+  return { font: `${weight} ${size * k}px ${family}`, size: size * k, spacing: spacing * k };
 }
 // draws spaced text centred on cx; perChar(i) -> {a, dy} for staggered reveals
 function drawSpaced(ctx, text, cx, y, font, size, spacing, fill, perChar, slashZero) {
@@ -528,13 +538,15 @@ async function create(canvas, cfg, an, opts = {}) {
     // title + artist: staggered reveal, wide tracking
     if (titleA > 0.001 && intro > 0) {
       const tl = (cfg.title || '').toUpperCase();
-      drawSpaced(ctx, tl, L.cx, L.titleY, '900 54px Orbitron', 54, 17, chromeGradient(ctx, L.titleY, 54),
+      const ft = fitSpaced(ctx, tl, 900, 'Orbitron', 54, 17, 900);
+      drawSpaced(ctx, tl, L.cx, L.titleY, ft.font, ft.size, ft.spacing, chromeGradient(ctx, L.titleY, ft.size),
         i => { const p = easeOutCubic((intro - i * 0.045) / 0.5); return { a: p * titleA, dy: (1 - p) * 18 }; });
       const ar = (cfg.artist || '').toUpperCase();
       const ap = easeOutCubic((intro - 0.45) / 0.7) * titleA;
-      ctx.font = '600 30px Rajdhani';
-      const aw = spacedWidth(ctx, ar, 12);
-      drawSpaced(ctx, ar, L.cx, L.artistY, '600 30px Rajdhani', 30, 12, '#a7adb6', () => ({ a: ap, dy: 0 }));
+      const fa = fitSpaced(ctx, ar, 600, 'Rajdhani', 30, 10, 780);
+      ctx.font = fa.font;
+      const aw = spacedWidth(ctx, ar, fa.spacing);
+      drawSpaced(ctx, ar, L.cx, L.artistY, fa.font, fa.size, fa.spacing, '#a7adb6', () => ({ a: ap, dy: 0 }));
       ctx.globalAlpha = ap * 0.7; ctx.fillStyle = '#8d939c';
       const lw = 70 * ap;
       ctx.fillRect(L.cx - aw / 2 - 26 - lw, L.artistY - 11, lw, 2);
@@ -560,8 +572,9 @@ async function create(canvas, cfg, an, opts = {}) {
       const e = t - endStart;
       const p1 = easeOutCubic((e - 0.15) / 0.9);
       const brand = (cfg.brand || '').toUpperCase();
-      const sp = 60 - 42 * p1;
-      drawSpaced(ctx, brand, L.cx, L.brandY, '900 84px Orbitron', 84, sp, chromeGradient(ctx, L.brandY, 84), () => ({ a: p1, dy: 0 }));
+      const fb = fitSpaced(ctx, brand, 900, 'Orbitron', 84, 18, 900);
+      const sp = fb.spacing + 42 * (1 - p1) * fb.size / 84;
+      drawSpaced(ctx, brand, L.cx, L.brandY, fb.font, fb.size, sp, chromeGradient(ctx, L.brandY, fb.size), () => ({ a: p1, dy: 0 }));
       const p2 = easeOutCubic((e - 0.55) / 0.7);
       drawSpaced(ctx, cfg.handle || '', L.cx, L.handleY, '600 40px Rajdhani', 40, 9, '#c3c8d0', () => ({ a: p2, dy: (1 - p2) * 14 }));
       const p3 = easeOutCubic((e - 0.95) / 0.7);
