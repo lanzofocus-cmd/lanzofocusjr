@@ -1,0 +1,40 @@
+{
+  "title": "HAZA",
+  "artist": "UdieNnx",
+  "brand": "VANTA",
+  "handle": "@vanta_musicc",
+  "logo": "logo.png",
+  "music": "song.m4a",
+  "musicStart": 0.3,
+  "duration": 59.5,
+  "endCard": 3.5,
+  "timer": "up",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "tint": [
+    0.92,
+    0.93,
+    0.95
+  ],
+  "output": "p02_haza_vanta_9x16.mp4",
+  "fadeIn": 0.8,
+  "fadeOut": 1.0,
+  "accent": [
+    1.0,
+    0.74,
+    0.34
+  ],
+  "maxSizeMB": 25,
+  "part": 2,
+  "songName": "HAZA (SUPER SLOWED)",
+  "logo2": "auto",
+  "logoScale": 0.8,
+  "hashtags": [
+    "#music",
+    "#phonk",
+    "#slowed",
+    "#superslowed",
+    "#phonk_music"
+  ]
+}

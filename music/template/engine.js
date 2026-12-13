@@ -91,7 +91,8 @@ void main(){ o = texture(uTex, vUv); }`;
 const FS_EMBLEM = `#version 300 es
 precision highp float;
 in vec2 vUv; out vec4 o;
-uniform vec2 uRes, uCenter; uniform float uR, uGain, uT, uLight, uSweep, uFill, uLogoScale, uLogoMix, uBezel, uRot; uniform vec3 uAccent;
+uniform vec2 uRes, uCenter; uniform float uR, uGain, uT, uLight, uSweep, uFill, uLogoScale, uLogoMix, uBezel, uRot, uBars; uniform vec3 uAccent;
+uniform sampler2D uBands;
 uniform sampler2D uRing, uLogo, uLogo2;
 float ringD(float th){ return texture(uRing, vec2(th/6.2831853+0.5, 0.5)).r*uGain; }
 vec3 chromeLogo(sampler2D tex, vec2 luv){
@@ -166,6 +167,28 @@ void main(){
     float dots = 0.;
     for(int i=0;i<3;i++){ float da = uRot*0.9 + float(i)*2.0944; dots += smoothstep(6.*px1, 2.*px1, length(p - vec2(sin(da), cos(da))*1.76)); }
     col += (metal*(ticks*0.45 + ring1*0.3) + uAccent*(major*1.0 + arcs*0.5 + dots*1.3))*uBezel;
+  }
+  if(uBars > 0.001){
+    // gold comets orbiting on the thin bezel ring, tails behind them
+    for(int i=0;i<2;i++){
+      float head = uRot*0.55 + float(i)*3.14159;
+      float dth = mod(head - th + 25.1327, 6.2832);
+      float tail = exp(-dth*1.8)*step(dth, 3.5);
+      float onRing = smoothstep(5.*px1, 0., abs(r-1.64));
+      vec2 hp = vec2(sin(head), cos(head))*1.64;
+      col += uAccent*onRing*tail*1.4*uBars + vec3(1.0,0.95,0.85)*smoothstep(9.*px1, 2.*px1, length(p-hp))*1.5*uBars;
+    }
+    // radial spectrum bars (mirrored, bass at the top)
+    if(r > 1.84 && r < 2.35){
+      float ang = th/6.2831853 + 0.5;
+      float nb = 96.;
+      float fx = fract(ang*nb);
+      float m = abs(floor(ang*nb)/nb*2.-1.);
+      float v = texture(uBands, vec2(mix(0.02, 0.85, 1.0-m), 0.5)).r;
+      float len = 0.03 + 0.42*v;
+      float inBar = smoothstep(0.2,0.3,fx)*smoothstep(0.8,0.7,fx)*smoothstep(1.86-px1,1.86+px1,r)*smoothstep(1.86+len+px1,1.86+len-px1,r);
+      col += mix(metal, uAccent*1.1, smoothstep(1.9,2.2,r))*inBar*0.6*uBars;
+    }
   }
   o = vec4(col, disc);
 }`;
@@ -506,6 +529,11 @@ async function create(canvas, cfg, an, opts = {}) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
+  const bandsTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, bandsTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, 64, 1, 0, gl.RED, gl.FLOAT, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const bandsBuf = new Float32Array(64);
   const textCanvas = document.createElement('canvas'); textCanvas.width = W; textCanvas.height = H;
   const tctx = textCanvas.getContext('2d');
   const textTex = texFrom(textCanvas, false);
@@ -773,6 +801,8 @@ async function create(canvas, cfg, an, opts = {}) {
     let mix = 0; if (swapP > 0) { const ph = (t / swapP) % 2; mix = smooth(0.9, 1.0, ph) * (1 - smooth(1.9, 2.0, ph)); if (endP > 0) mix *= 1 - endP; }
     gl.uniform1f(u.uLogoMix, mix); gl.uniform3f(u.uAccent, ...accent);
     gl.uniform1f(u.uBezel, reveal * (0.5 + 0.4 * Math.min(light, 1)) * (1 - 0.3 * endP) * (cfg.bezel ?? 1)); gl.uniform1f(u.uRot, t * 0.6 + cumW[f] * 1.5);
+    gl.uniform1f(u.uBars, reveal * (1 - endP) * (cfg.bars ?? 1));
+    bandsBuf.set(an.bands[f]); bindTex(3, bandsTex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 64, 1, gl.RED, gl.FLOAT, bandsBuf); gl.uniform1i(u.uBands, 3);
     bindTex(0, ringTex); gl.uniform1i(u.uRing, 0); bindTex(1, logoTex); gl.uniform1i(u.uLogo, 1); bindTex(2, logo2Tex); gl.uniform1i(u.uLogo2, 2);
     draw();
 
