@@ -32,7 +32,7 @@ float fbm(vec2 p){ float s=0., a=.5; mat2 m=mat2(1.6,1.2,-1.2,1.6); for(int i=0;
 const FS_BG = `#version 300 es
 precision highp float;
 in vec2 vUv; out vec4 o;
-uniform vec2 uRes, uCenter; uniform float uR, uT, uBass, uKick, uSlow, uEnd;
+uniform vec2 uRes, uCenter; uniform float uR, uT, uBass, uKick, uSlow, uEnd; uniform vec3 uAccent;
 ${NOISE}
 void main(){
   vec2 px = vUv*uRes; vec2 p = (px-uCenter)/uR; float r = length(p);
@@ -50,7 +50,7 @@ void main(){
   float n2 = vnoise(dir*8.0 + vec2(uT*0.25, uT*0.11));
   float rays = pow(clamp(n*1.3,0.,1.),4.0)*0.9 + pow(n2,7.0)*0.6;
   float fall = smoothstep(0.9,1.3,r)*exp(-(r-1.)*0.5);
-  col += vec3(0.95,0.97,1.0)*rays*fall*(0.02+0.13*uBass+0.14*uKick)*(1.-uEnd*0.6);
+  col += mix(vec3(0.95,0.97,1.0), uAccent, 0.6)*rays*fall*(0.02+0.13*uBass+0.14*uKick)*(1.-uEnd*0.6);
   // vertical dust haze
   col += vec3(0.6,0.65,0.7)*0.012*vnoise(vec2(px.x*0.004, px.y*0.0015 - uT*0.05));
   o = vec4(col,1.);
@@ -63,7 +63,7 @@ void main(){ o = texture(uTex, vUv); }`;
 const FS_EMBLEM = `#version 300 es
 precision highp float;
 in vec2 vUv; out vec4 o;
-uniform vec2 uRes, uCenter; uniform float uR, uGain, uT, uLight, uSweep, uFill, uLogoScale, uLogoMix;
+uniform vec2 uRes, uCenter; uniform float uR, uGain, uT, uLight, uSweep, uFill, uLogoScale, uLogoMix; uniform vec3 uAccent;
 uniform sampler2D uRing, uLogo, uLogo2;
 float ringD(float th){ return texture(uRing, vec2(th/6.2831853+0.5, 0.5)).r*uGain; }
 vec3 chromeLogo(sampler2D tex, vec2 luv){
@@ -81,8 +81,9 @@ vec3 chromeLogo(sampler2D tex, vec2 luv){
   float inner = textureLod(tex, luv, 3.0).a;
   float edge = clamp(a - inner, 0., 1.);
   float bevel = clamp(length(vec2(hx,hy))*3.0,0.,1.);
-  float lum = a*(0.035 + uLight*(env*0.55 + spec + bevel*0.5) + band*1.5*a) + edge*(0.10+uLight*0.9);
-  return vec3(lum)*mix(vec3(0.70,0.74,0.80), vec3(1.0), clamp(lum*0.8,0.,1.));
+  float lum = a*(0.035 + uLight*(env*0.55 + spec + bevel*0.5)) + edge*(0.10+uLight*0.9);
+  vec3 silver = vec3(lum)*mix(vec3(0.70,0.74,0.80), vec3(1.0), clamp(lum*0.8,0.,1.));
+  return silver + uAccent*band*1.6*a*a;  // gold shine sweep
 }
 void main(){
   vec2 px = vUv*uRes; vec2 p = (px-uCenter)/uR; float r = length(p);
@@ -91,7 +92,7 @@ void main(){
   float d = ringD(th);
   float e = 0.006;
   float dd = (ringD(th+e)-ringD(th-e))/(2.*e);
-  float strokes = 0., glow = 0.;
+  float strokes = 0., strokesG = 0., glow = 0.;
   for(int k=0;k<3;k++){
     float g = k==0 ? 1.0 : (k==1 ? 0.80 : 0.60);
     float wd = k==0 ? 3.4 : (k==1 ? 2.3 : 1.6);
@@ -99,7 +100,8 @@ void main(){
     float slope = dd*g/max(r,0.3);
     float dist = abs(r-Rk)/sqrt(1.+slope*slope)*uR;
     float w = wd*(1.0+0.5*min(d*2.,1.0));
-    strokes += smoothstep(w+1.0, w-0.6, dist)*(k==0?1.0:0.7);
+    float sk = smoothstep(w+1.0, w-0.6, dist);
+    if(k==0) strokes += sk; else strokesG += sk*0.8;
     glow += exp(-dist/(5.+9.*d))*(k==0?0.16:0.05);
   }
   float R0 = 1.+d;
@@ -107,7 +109,8 @@ void main(){
   float bandG = inBand*(0.03 + 0.30*pow(clamp((r-1.)/max(d,1e-3),0.,1.),2.))*uFill;
   float sh = 0.70 + 0.30*cos(th*2.0 - 0.9 + uT*0.35);
   vec3 metal = mix(vec3(0.55,0.58,0.63), vec3(1.0), sh);
-  vec3 col = metal*(strokes*1.05 + bandG) + vec3(0.86,0.9,1.0)*glow*(0.35+0.5*uLight);
+  vec3 gold = uAccent*(0.75+0.35*sh);
+  vec3 col = metal*strokes*1.05 + gold*(strokesG*1.1 + bandG*1.2) + mix(vec3(0.86,0.9,1.0), uAccent, 0.35)*glow*(0.35+0.5*uLight);
   // black disc with the chrome logo
   float disc = smoothstep(1.0+aa, 1.0-aa, r);
   vec3 inside = vec3(0.004,0.005,0.007) + vec3(0.05,0.055,0.06)*pow(r,6.)*(0.4+uLight);
@@ -136,14 +139,15 @@ void main(){
 }`;
 const FS_PART = `#version 300 es
 precision highp float;
-in vec2 vL; in float vLen; in float vA; in float vW; out vec4 o;
+in vec2 vL; in float vLen; in float vA; in float vW; out vec4 o; uniform vec3 uAccent;
 void main(){
+  float warm = step(5.0, vA); float A = vA - warm*10.0;
   float dx = max(max(-vL.x, vL.x-vLen), 0.);
   float dist = length(vec2(dx, vL.y));
   float a = smoothstep(vW+1.0, max(vW*0.25-0.5,0.), dist);
   a *= mix(0.35, 1.0, clamp(vL.x/max(vLen,1e-3),0.,1.));
-  a *= vA * min(1.0, 2.0/max(vW,1.0));
-  o = vec4(vec3(a), 0.);
+  a *= A * min(1.0, 2.0/max(vW,1.0));
+  o = vec4(mix(vec3(1.0), uAccent*1.15, warm)*a, 0.);
 }`;
 
 const FS_TEXT = `#version 300 es
@@ -193,7 +197,7 @@ uniform sampler2D uScene, uBloom;
 uniform vec2 uRes, uPivot;
 uniform vec4 uCam, uCamPrev;
 uniform float uT, uFrame, uFlash, uFade, uKick, uBloomAmt, uZoomBlur;
-uniform vec3 uTint;
+uniform vec3 uTint, uAccent;
 uniform vec4 uBlob[6]; uniform vec4 uBlob2[6];
 ${NOISE}
 vec2 camMap(vec2 uv, vec4 cam){
@@ -239,8 +243,8 @@ void main(){
   col = col*(1.0+col*0.15)/(1.0+col*0.9);
   col = max(col-0.004, 0.)*1.08;
   float lum = dot(col, vec3(0.299,0.587,0.114));
-  col = mix(vec3(lum), col, 0.35)*uTint;
-  col += uFlash*0.30*(1.0 - smoothstep(0.0,0.9,length(c*vec2(1.,1.7))));
+  col = mix(vec3(lum), col, 0.9)*uTint;
+  col += uFlash*0.30*mix(vec3(1.0), uAccent, 0.45)*(1.0 - smoothstep(0.0,0.9,length(c*vec2(1.,1.7))));
   float vig = smoothstep(1.05, 0.25, length(c*vec2(1.15,0.95)));
   col *= mix(0.35, 1.0, vig);
   float gr = hash12(px + fract(uFrame*0.6180339)*917.) - 0.5;
@@ -312,6 +316,12 @@ function placeholderLogo(text, variant) {
 function spacedWidth(ctx, text, spacing) {
   let w = 0; for (const ch of text) w += ctx.measureText(ch).width + spacing; return w - spacing;
 }
+function goldGradient(ctx, y, size) {
+  const g = ctx.createLinearGradient(0, y - size * 0.85, 0, y + size * 0.1);
+  g.addColorStop(0, '#fff4d8'); g.addColorStop(0.42, '#e9c47c'); g.addColorStop(0.5, '#7b5a22');
+  g.addColorStop(0.6, '#f7dda2'); g.addColorStop(1, '#b98a3e');
+  return g;
+}
 function chromeGradient(ctx, y, size) {
   const g = ctx.createLinearGradient(0, y - size * 0.85, 0, y + size * 0.1);
   g.addColorStop(0, '#ffffff'); g.addColorStop(0.42, '#d5dae1'); g.addColorStop(0.5, '#757b85');
@@ -359,6 +369,9 @@ async function create(canvas, cfg, an, opts = {}) {
   await Promise.all(['500 10px Orbitron', '700 10px Orbitron', '900 10px Orbitron', '500 10px Rajdhani', '600 10px Rajdhani'].map(f => document.fonts.load(f)));
 
   const fps = an.fps, frames = an.frames;
+  // accent colour (gold by default); "accent": null in config = pure silver
+  const hasAccent = cfg.accent !== null;
+  const accent = hasAccent ? (cfg.accent || [1.0, 0.74, 0.34]) : [0.9, 0.92, 0.95];
   const A = (key, f) => an[key][clamp(f, 0, frames - 1)];
   const dur = cfg.duration, endStart = dur - (cfg.endCard || 3.5);
 
@@ -510,7 +523,7 @@ async function create(canvas, cfg, an, opts = {}) {
 
   // particle seeds
   const R = rng(1234);
-  const warp = Array.from({ length: 520 }, () => ({ phi: R() * Math.PI * 2, z0: R(), s: 0.6 + R() * 0.9, b: 0.4 + R() * 0.6, j: 0.85 + R() * 0.3 }));
+  const warp = Array.from({ length: 520 }, () => ({ phi: R() * Math.PI * 2, z0: R(), s: 0.6 + R() * 0.9, b: 0.4 + R() * 0.6, j: 0.85 + R() * 0.3, gold: R() < 0.33 }));
   const dust = Array.from({ length: 300 }, (_, i) => ({ x: R() * 1180 - 50, y: R() * 2020 - 50, fall: 0.5 + R() * 1.2, sway: 10 + R() * 40, ph: R() * 6.28, w: i < 24 ? 4 + R() * 5 : 0.8 + R() * 1.6, a: i < 24 ? 0.05 + R() * 0.07 : 0.15 + R() * 0.45, tw: 0.5 + R() * 2.5 }));
   // foreground blobs: each crosses the frame on its own cycle
   const blobs = Array.from({ length: 6 }, (_, i) => ({ period: 4.5 + R() * 5, ph: R(), side: R() < 0.5 ? -1 : 1, y0: R(), y1: R(), size: 160 + R() * 330, rot: R() * 6.28, spin: (R() - 0.5) * 1.6, aspect: 1.2 + R() * 1.4, seed: R() * 10, amp: 0.18 + R() * 0.25 }));
@@ -547,7 +560,7 @@ async function create(canvas, cfg, an, opts = {}) {
       ctx.font = fa.font;
       const aw = spacedWidth(ctx, ar, fa.spacing);
       drawSpaced(ctx, ar, L.cx, L.artistY, fa.font, fa.size, fa.spacing, '#a7adb6', () => ({ a: ap, dy: 0 }));
-      ctx.globalAlpha = ap * 0.7; ctx.fillStyle = '#8d939c';
+      ctx.globalAlpha = ap * 0.8; ctx.fillStyle = hasAccent ? '#c9a25a' : '#8d939c';
       const lw = 70 * ap;
       ctx.fillRect(L.cx - aw / 2 - 26 - lw, L.artistY - 11, lw, 2);
       ctx.fillRect(L.cx + aw / 2 + 26, L.artistY - 11, lw, 2);
@@ -574,14 +587,14 @@ async function create(canvas, cfg, an, opts = {}) {
       const brand = (cfg.brand || '').toUpperCase();
       const fb = fitSpaced(ctx, brand, 900, 'Orbitron', 84, 18, 900);
       const sp = fb.spacing + 42 * (1 - p1) * fb.size / 84;
-      drawSpaced(ctx, brand, L.cx, L.brandY, fb.font, fb.size, sp, chromeGradient(ctx, L.brandY, fb.size), () => ({ a: p1, dy: 0 }));
+      drawSpaced(ctx, brand, L.cx, L.brandY, fb.font, fb.size, sp, (hasAccent ? goldGradient : chromeGradient)(ctx, L.brandY, fb.size), () => ({ a: p1, dy: 0 }));
       const p2 = easeOutCubic((e - 0.55) / 0.7);
       drawSpaced(ctx, cfg.handle || '', L.cx, L.handleY, '600 40px Rajdhani', 40, 9, '#c3c8d0', () => ({ a: p2, dy: (1 - p2) * 14 }));
       const p3 = easeOutCubic((e - 0.95) / 0.7);
       const fl = 'FOLLOW FOR MORE';
       ctx.font = '500 24px Orbitron'; const fw = spacedWidth(ctx, fl, 14);
       drawSpaced(ctx, fl, L.cx, L.followY, '500 24px Orbitron', 24, 14, '#e6e9ee', () => ({ a: p3, dy: 0 }));
-      ctx.globalAlpha = p3 * 0.8; ctx.fillStyle = '#9aa0a8';
+      ctx.globalAlpha = p3 * 0.85; ctx.fillStyle = hasAccent ? '#c9a25a' : '#9aa0a8';
       ctx.fillRect(L.cx - fw / 2 - 30 - 80 * p3, L.followY - 9, 80 * p3, 2);
       ctx.fillRect(L.cx + fw / 2 + 30, L.followY - 9, 80 * p3, 2);
       ctx.globalAlpha = 1;
@@ -613,7 +626,7 @@ async function create(canvas, cfg, an, opts = {}) {
     target(bgT); gl.useProgram(P.bg.p); gl.bindVertexArray(quad); gl.disable(gl.BLEND);
     let u = P.bg.u;
     gl.uniform2f(u.uRes, W, H); gl.uniform2f(u.uCenter, center[0], center[1]); gl.uniform1f(u.uR, eR * S);
-    gl.uniform1f(u.uT, t); gl.uniform1f(u.uBass, bass); gl.uniform1f(u.uKick, Math.max(kick, imp)); gl.uniform1f(u.uSlow, slow); gl.uniform1f(u.uEnd, endP);
+    gl.uniform1f(u.uT, t); gl.uniform1f(u.uBass, bass); gl.uniform1f(u.uKick, Math.max(kick, imp)); gl.uniform1f(u.uSlow, slow); gl.uniform1f(u.uEnd, endP); gl.uniform3f(u.uAccent, ...accent);
     draw();
     target(scene); gl.useProgram(P.copy.p); bindTex(0, bgT.tex); gl.uniform1i(P.copy.u.uTex, 0); draw();
 
@@ -642,7 +655,7 @@ async function create(canvas, cfg, an, opts = {}) {
           const cx = Math.cos(p.phi), cy = Math.sin(p.phi) * 1.15;
           const dist = r1;
           const a = smooth(0, 0.3, 1 - z) * smooth(L.R * 1.05, L.R * 1.7, dist) * p.b * (0.25 + 0.75 * energy) * (1 - 0.5 * endP);
-          put(ecx + cx * r0, ecy + cy * r0, ecx + cx * r1, ecy + cy * r1, 0.7 + 2.4 * Math.pow(1 - z, 2), a);
+          if (a > 0.004) put(ecx + cx * r0, ecy + cy * r0, ecx + cx * r1, ecy + cy * r1, 0.7 + 2.4 * Math.pow(1 - z, 2), p.gold && hasAccent ? a + 10 : a);
         }
       }
       return n;
@@ -650,7 +663,7 @@ async function create(canvas, cfg, an, opts = {}) {
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
     const drawParticles = (front) => {
       const n = fillParticles(front); if (!n) return;
-      gl.useProgram(P.part.p); gl.uniform2f(P.part.u.uRes, W, H);
+      gl.useProgram(P.part.p); gl.uniform2f(P.part.u.uRes, W, H); gl.uniform3f(P.part.u.uAccent, ...accent);
       gl.bindVertexArray(pvao); gl.bindBuffer(gl.ARRAY_BUFFER, ib); gl.bufferSubData(gl.ARRAY_BUFFER, 0, pdata, 0, n * 6);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
       gl.bindVertexArray(quad);
@@ -667,7 +680,7 @@ async function create(canvas, cfg, an, opts = {}) {
     gl.uniform1f(u.uFill, cfg.fill ?? 0.3); gl.uniform1f(u.uLogoScale, cfg.logoScale || 0.74);
     const swapP = hasLogo2 ? (cfg.logoSwap ?? 5.0) : 0;
     let mix = 0; if (swapP > 0) { const ph = (t / swapP) % 2; mix = smooth(0.9, 1.0, ph) * (1 - smooth(1.9, 2.0, ph)); if (endP > 0) mix *= 1 - endP; }
-    gl.uniform1f(u.uLogoMix, mix);
+    gl.uniform1f(u.uLogoMix, mix); gl.uniform3f(u.uAccent, ...accent);
     bindTex(0, ringTex); gl.uniform1i(u.uRing, 0); bindTex(1, logoTex); gl.uniform1i(u.uLogo, 1); bindTex(2, logo2Tex); gl.uniform1i(u.uLogo2, 2);
     draw();
 
@@ -700,7 +713,7 @@ async function create(canvas, cfg, an, opts = {}) {
     const fade = smooth(0.0, 0.5, t) * (1 - smooth(dur - 0.6, dur - 0.05, t));
     gl.uniform1f(u.uFade, fade); gl.uniform1f(u.uKick, Math.max(kick, imp));
     gl.uniform1f(u.uBloomAmt, 0.32 + 0.18 * bass + 0.35 * imp); gl.uniform1f(u.uZoomBlur, 0.006 * kick + 0.03 * imp);
-    const tint = cfg.tint || [0.86, 0.9, 0.96]; gl.uniform3f(u.uTint, tint[0], tint[1], tint[2]);
+    const tint = cfg.tint || [0.92, 0.93, 0.95]; gl.uniform3f(u.uAccent, ...accent); gl.uniform3f(u.uTint, tint[0], tint[1], tint[2]);
     const b1 = new Float32Array(24), b2 = new Float32Array(24);
     blobs.forEach((b, i) => {
       const ph = ((t / b.period + b.ph) % 1);

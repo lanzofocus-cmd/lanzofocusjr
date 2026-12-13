@@ -23,7 +23,8 @@ foreground light blobs, chrome countdown, branded end card. 1080x1920, 30 fps (s
 |---|---|
 | `brand`, `handle` | shown on the end card; `brand` initials also make the placeholder logo |
 | `endCard` | seconds of end card at the end of `duration` (default 3.5) |
-| `tint` | final colour grade multiplier, `[0.86,0.9,0.96]` = cool silver |
+| `tint` | final colour grade multiplier, `[0.92,0.93,0.95]` = neutral silver |
+| `accent` | accent colour, default gold `[1.0,0.74,0.34]` (inner outline strokes, logo shine, 1/3 of streaks, rays, end-card brand); `null` = pure silver |
 | `fill` | glowing band inside the outline (0..1, default 0.3) |
 | `squareness` | 0 = round resting shape, ~1 = squarish |
 | `ringGain`, `shake`, `logoScale`, `logoSwap` | outline size, camera shake, logo size in disc, swap period (s) |
