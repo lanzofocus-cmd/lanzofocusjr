@@ -468,7 +468,9 @@ async function create(canvas, cfg, an, opts = {}) {
   const hasAccent = cfg.accent !== null;
   const accent = hasAccent ? (cfg.accent || [1.0, 0.74, 0.34]) : [0.9, 0.92, 0.95];
   const A = (key, f) => an[key][clamp(f, 0, frames - 1)];
-  const dur = cfg.duration, endStart = dur - (cfg.endCard || 3.5);
+  const dur = cfg.duration, endStart = cfg.loop ? dur + 99 : dur - (cfg.endCard || 3.5);
+  // loop mode: no end card; the last second rewinds into the opening state so the replay feels seamless
+  const outro = t => cfg.loop ? 1 - smooth(dur - 1.2, dur - 0.1, t) : 1;
 
   // ---- programs & geometry ----
   const P = {
@@ -721,7 +723,7 @@ async function create(canvas, cfg, an, opts = {}) {
     const ctx = tctx; ctx.setTransform(S, 0, 0, S, 0, 0); ctx.clearRect(0, 0, 1080, 1920);
     const intro = t - 1.1;
     const endP = clamp((t - endStart) / 0.8);
-    const titleA = 1 - endP;
+    const titleA = (1 - endP) * outro(t);
     // title + artist: staggered reveal, wide tracking
     if (titleA > 0.001 && intro > 0) {
       const tl = (cfg.title || '').toUpperCase();
@@ -741,7 +743,7 @@ async function create(canvas, cfg, an, opts = {}) {
       ctx.globalAlpha = 1;
     }
     // countdown timer (or elapsed)
-    const timerA = smooth(1.3, 2.0, t) * (1 - endP);
+    const timerA = smooth(1.3, 2.0, t) * (1 - endP) * outro(t);
     if (timerA > 0.001) {
       const remain = cfg.timer !== 'down' ? Math.floor(t) : Math.max(0, Math.ceil(endStart - t));
       const tick = cfg.timer !== 'down' ? t - Math.floor(t) : (Math.ceil(endStart - t) - (endStart - t));
@@ -792,7 +794,7 @@ async function create(canvas, cfg, an, opts = {}) {
     const bass = A('bass', f), kick = A('kick', f), slow = A('slow', f), energy = A('energy', f);
     const imp = impactAt(t, 0.18);
     const endP = easeInOut((t - endStart) / 1.0);
-    const reveal = easeOutBack((t - 0.25) / 1.1);
+    const reveal = Math.min(easeOutBack((t - 0.25) / 1.1), cfg.loop ? easeInOut((dur - 0.05 - t) / 1.1) : 9);
     // emblem placement (GL coords: y up)
     const ecy = L.cy - 70 * endP;
     const eR = L.R * (0.35 + 0.65 * reveal) * (1 + 0.035 * kick + 0.015 * bass + 0.06 * imp) * (1 + 0.12 * endP);

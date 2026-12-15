@@ -6,7 +6,7 @@
   "logo": "logo.png",
   "music": "song.m4a",
   "musicStart": 0.2,
-  "duration": 35.2,
+  "duration": 34.9,
   "endCard": 3.5,
   "timer": "up",
   "fps": 30,
@@ -36,5 +36,6 @@
     "#jumpstyle",
     "#montagem",
     "#phonk_music"
-  ]
+  ],
+  "loop": true
 }
