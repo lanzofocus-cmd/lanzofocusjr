@@ -646,6 +646,77 @@ async function create(canvas, cfg, an, opts = {}) {
   const L = { cx: 540, cy: 860, R: 215, titleY: 352, artistY: 412, timerY: 1430,
     brandY: 1250, handleY: 1322, followY: 1420 };
 
+  // "RATE THIS BEAT 1-10" comment prompt: a meter that fills 1..10 and lands on 10 right before the drop
+  const pr = Object.assign({ text: 'RATE THIS BEAT', sub: 'COMMENT 1-10', dur: 5.2, y: 1200 }, cfg.prompt || {});
+  if (pr.at == null) pr.at = an.drop ? Math.max(4, an.drop - 6.2) : endStart * 0.45;
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+  function drawPrompt(ctx, t) {
+    const e = t - pr.at; if (e < 0 || e > pr.dur) return;
+    const inP = easeOutCubic(e / 0.45), outP = 1 - smooth(pr.dur - 0.5, pr.dur, e);
+    const a = inP * outP; if (a < 0.002) return;
+    const gold = hasAccent ? '#e9c47c' : '#dfe3e9', goldDim = hasAccent ? 'rgba(201,162,90,' : 'rgba(170,176,186,';
+    const y0 = pr.y - 26 * (1 - outP);
+    ctx.save();
+    // panel
+    const pw = 860, ph = 210, px = L.cx - pw / 2 * (0.6 + 0.4 * inP), pwi = pw * (0.6 + 0.4 * inP);
+    ctx.globalAlpha = a * 0.9; ctx.fillStyle = 'rgba(5,6,8,0.92)'; roundRect(ctx, px, y0 - 66, pwi, ph - 8, 26); ctx.fill();
+    ctx.globalAlpha = a; ctx.lineWidth = 2;
+    const bg = ctx.createLinearGradient(px, 0, px + pwi, 0);
+    const sh = (e * 0.45) % 1.4 - 0.2;
+    bg.addColorStop(0, goldDim + '0.25)'); bg.addColorStop(clamp(sh), goldDim + '1)'); bg.addColorStop(1, goldDim + '0.25)');
+    ctx.strokeStyle = bg; roundRect(ctx, px, y0 - 66, pwi, ph - 8, 26); ctx.stroke();
+    // sub label with speech bubble
+    const sp = easeOutCubic((e - 0.2) / 0.5);
+    ctx.font = '600 26px Rajdhani'; const sw = spacedWidth(ctx, pr.sub, 9);
+    const bx = L.cx - sw / 2 - 30, by = y0 - 38;
+    ctx.globalAlpha = a * sp; ctx.strokeStyle = gold; ctx.lineWidth = 2.5;
+    roundRect(ctx, bx - 16, by - 12, 30, 22, 6); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(bx - 8, by + 10); ctx.lineTo(bx - 12, by + 18); ctx.lineTo(bx - 1, by + 10); ctx.stroke();
+    drawSpaced(ctx, pr.sub, L.cx + 14, y0 - 29, '600 26px Rajdhani', 26, 9, gold, () => ({ a: a * sp, dy: 0 }));
+    // main headline, letters slam in
+    const ft = fitSpaced(ctx, pr.text, 900, 'Orbitron', 52, 12, 760);
+    ctx.shadowColor = 'rgba(255,255,255,0.35)'; ctx.shadowBlur = 18;
+    drawSpaced(ctx, pr.text, L.cx, y0 + 30, ft.font, ft.size, ft.spacing, chromeGradient(ctx, y0 + 30, ft.size),
+      i => { const p = easeOutCubic((e - 0.1 - i * 0.03) / 0.3); return { a: a * p, dy: (1 - p) * -22 }; });
+    ctx.shadowBlur = 0;
+    // 1..10 meter: cells light up one by one, 10 lands with a gold pop
+    const fillT = 1.1, fillD = 2.6, n = Math.min(10, Math.floor(clamp((e - fillT) / fillD) * 10 + (e >= fillT ? 1 : 0)));
+    const cw = 64, gap = 10, cx0 = L.cx - (10 * cw + 9 * gap) / 2, cy = y0 + 62;
+    for (let i = 0; i < 10; i++) {
+      const ci = easeOutCubic((e - 0.35 - i * 0.04) / 0.35); if (ci <= 0) continue;
+      const lit = i < n, litT = fillT + (i / 10) * fillD, pop = lit ? Math.exp(-Math.max(0, e - litT) / 0.18) : 0;
+      const ten = i === 9 && lit, s = 1 + 0.22 * pop + (ten ? 0.08 * (0.5 + 0.5 * Math.sin(e * 12)) : 0);
+      const x = cx0 + i * (cw + gap) + cw / 2, h = 58;
+      ctx.save(); ctx.translate(x, cy + h / 2); ctx.scale(s, s); ctx.globalAlpha = a * ci;
+      if (lit) {
+        ctx.shadowColor = ten ? (hasAccent ? 'rgba(255,190,90,0.95)' : 'rgba(255,255,255,0.9)') : goldDim + '0.6)';
+        ctx.shadowBlur = ten ? 34 : 14;
+        const g = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
+        if (ten || i >= 7) { g.addColorStop(0, '#fff4d8'); g.addColorStop(0.5, hasAccent ? '#d9a752' : '#c9ced6'); g.addColorStop(1, hasAccent ? '#8a6428' : '#7d838c'); }
+        else { g.addColorStop(0, '#f3f5f8'); g.addColorStop(0.5, '#a9afb8'); g.addColorStop(1, '#5d636c'); }
+        ctx.fillStyle = g; roundRect(ctx, -cw / 2, -h / 2, cw, h, 12); ctx.fill(); ctx.shadowBlur = 0;
+        ctx.fillStyle = '#0a0b0d';
+      } else {
+        ctx.strokeStyle = 'rgba(200,205,212,0.45)'; ctx.lineWidth = 2; roundRect(ctx, -cw / 2, -h / 2, cw, h, 12); ctx.stroke();
+        ctx.fillStyle = 'rgba(210,214,220,0.6)';
+      }
+      ctx.font = '800 26px Orbitron'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(String(i + 1), 0, 2); ctx.restore();
+    }
+    // "10/10" flash when the meter is full
+    if (n >= 10) {
+      const fe = e - (fillT + fillD);
+      const fp = easeOutCubic(fe / 0.25), ring = clamp(fe / 0.6);
+      ctx.globalAlpha = a * (1 - ring) * 0.9; ctx.strokeStyle = gold; ctx.lineWidth = 3;
+      const x10 = cx0 + 9 * (cw + gap) + cw / 2; ctx.beginPath(); ctx.arc(x10, cy + 29, 30 + 70 * ring, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = a * fp; ctx.shadowColor = hasAccent ? 'rgba(255,190,90,0.8)' : 'rgba(255,255,255,0.7)'; ctx.shadowBlur = 20;
+    }
+    ctx.restore(); ctx.globalAlpha = 1; ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
+  }
+
   function drawText(t, f, camVel) {
     const ctx = tctx; ctx.setTransform(S, 0, 0, S, 0, 0); ctx.clearRect(0, 0, 1080, 1920);
     const intro = t - 1.1;
@@ -685,6 +756,7 @@ async function create(canvas, cfg, an, opts = {}) {
     }
     // small handle watermark under the countdown
     if (cfg.handle && timerA > 0.001) drawSpaced(ctx, cfg.handle, L.cx, L.timerY + 72, '600 24px Rajdhani', 24, 7, hasAccent ? '#c9a25a' : '#9aa0a8', () => ({ a: 0.55 * timerA, dy: 0 }));
+    if (cfg.prompt !== false) drawPrompt(ctx, t);
     // end card
     if (endP > 0) {
       const e = t - endStart;
