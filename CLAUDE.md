@@ -305,3 +305,15 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
 - `[t]` timestamp rows must be `[m:ss.xx]` (e.g. `[0:01.60]`); `[1.60]` is printed as text.
 - Repeated sections of a song repeat at a fixed offset: measure it from the strong vocal onsets and lock the second round to the first (E213: +8.55 s).
 - Re-generate HOLDS from the final pins with `mkholds.py` (the old per-pin holds go stale when pins move).
+
+## SONANCE + WAVORY lyric edits (separate rulebook, saved from the user's handoff)
+- Full rules: `INSTRUCTIONS_SONANCE_WAVORY.md` (copy of the user's handoff). The renderer, assets and tools live on branch
+  `claude/jolly-bohr-91yvq3` under `lyrics/` (`INSTRUCTIONS.md`, `render_lyric.py`, `assets/sonance_logo.png`, `assets/wavory_logo.png`,
+  `tools/auto_spec.py kicks.py outro_cut.py whisper_diff.py make_skull_mask.py`). Read that branch's `lyrics/INSTRUCTIONS.md` first
+  (`git show origin/claude/jolly-bohr-91yvq3:lyrics/INSTRUCTIONS.md`).
+- Every edit is made for 4 accounts: sonancee_ (black #111117 + beige #F4EDE4), wavory_ (purple #5A189A + yellow #FFD60A),
+  lanzowavvvv_ and ASTRE (logo/handle/colours: ask the user if they are not in that branch). Names `Song_Name_16x9.mp4` (Sonance),
+  `_Wavory_`, `_Lanzowav_`, `_Astre_`. 60 fps, 5-8 MB, >= 17 s. Send ONE BY ONE after checking each. The user's lyrics always win (spelling too).
+- Timing: audio only: demucs vocals + Whisper + wav2vec2 forced alignment + onsets, word at the START of its sound.
+- Beat drop: from the drop, colours swap on EVERY kick (`tools/kicks.py`). Held notes build letter by letter (max 3-4 extra).
+- Do not paste full song lyrics into chat messages (the API blocked such output); keep lyrics inside files only.
