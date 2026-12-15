@@ -73,7 +73,7 @@ const FS_BG = `#version 300 es
 precision highp float;
 in vec2 vUv; out vec4 o;
 uniform vec2 uRes, uCenter; uniform float uR, uT, uBass, uKick, uSlow, uEnd; uniform vec3 uAccent;
-uniform float uTun, uArc, uArcSeed, uBH;
+uniform float uTun, uArc, uArcSeed, uBH, uBHRad; uniform vec2 uBHC;
 ${NOISE}
 ${BH}
 void main(){
@@ -95,7 +95,6 @@ void main(){
     }
   }
   // black hole (back half + lensed arc + photon ring); the front of the disk is drawn in the final pass
-  if(uBH > 0.001) col += blackHole(p, uT, uBass, uAccent, 0.0)*uBH;
   // lightning arcs off the ring on hard kicks
   if(uArc > 0.01){
     for(int i=0;i<4;i++){
@@ -154,6 +153,13 @@ void main(){
     float tw = 0.45+0.55*sin(uT*(0.5+hash12(vec2(fi,9.)))+fi*3.);
     vec3 bc = hash12(vec2(fi,5.5)) < 0.5 ? uAccent : vec3(0.85,0.9,1.0);
     col += bc*(bk*0.3+rimb*0.5)*(0.03+0.05*uBass)*tw*(1.0-0.5*hs);
+  }
+  // background black hole (off-centre, behind everything): own shadow, far disk, lensed arc, near disk
+  if(uBH > 0.001){
+    vec2 bq = (px-uBHC)/uBHRad;
+    float br = length(bq);
+    col *= mix(1.0, smoothstep(0.97,1.03,br), uBH);
+    col += (blackHole(bq, uT, uBass, uAccent, 0.0) + blackHole(bq, uT, uBass, uAccent, 1.0))*uBH;
   }
   o = vec4(col,1.);
 }`;
@@ -914,7 +920,7 @@ async function create(canvas, cfg, an, opts = {}) {
     let u = P.bg.u;
     gl.uniform2f(u.uRes, W, H); gl.uniform2f(u.uCenter, center[0], center[1]); gl.uniform1f(u.uR, eR * S);
     gl.uniform1f(u.uT, t); gl.uniform1f(u.uBass, bass); gl.uniform1f(u.uKick, Math.max(kick, imp)); gl.uniform1f(u.uSlow, slow); gl.uniform1f(u.uEnd, endP); gl.uniform3f(u.uAccent, ...accent);
-    gl.uniform1f(u.uTun, cumW[f] * 0.09 * (cfg.tunnel ?? 1)); gl.uniform1f(u.uBH, (cfg.blackhole ?? 1) * reveal * (1 - 0.5 * endP));
+    gl.uniform1f(u.uTun, cumW[f] * 0.09 * (cfg.tunnel ?? 1)); gl.uniform1f(u.uBH, (cfg.blackhole ?? 1) * 0.75 * smooth(0, 1.2, t) * (1 - 0.4 * endP)); { const bp = cfg.bhPos || [205, 545]; const dx = noise1(t * 0.05, 3) * 25, dy = noise1(t * 0.05, 8) * 18; gl.uniform2f(u.uBHC, (bp[0] + dx) * S, (1920 - bp[1] - dy) * S); gl.uniform1f(u.uBHRad, (cfg.bhR || 100) * S * (1 + 0.02 * bass)); }
     { let ar = 0, seed = 0; for (const k of an.kicks) { const a = t - k; if (a < 0) break; if (a < 0.22) { const kv = A('kick', Math.round(k * fps) + 1); const isI = impacts.some(m => Math.abs(m.t - k) < 0.1); const w = isI ? 1.3 : (kv > 0.4 ? 0.5 + kv : 0); if (w > 0) { const v = w * Math.exp(-a / 0.08) * (0.65 + 0.35 * Math.cos(a * 90)); if (v > ar) { ar = v; seed = k * 13.37 % 97; } } } }
       for (const im of impacts) { const a = t - im.t; if (a >= 0 && a < 0.4) { const v = 1.4 * im.w * Math.exp(-a / 0.12); if (v > ar) { ar = v; seed = im.t * 3.1 % 97; } } }
       gl.uniform1f(u.uArc, ar * (cfg.arcs ?? 1) * (1 - endP)); gl.uniform1f(u.uArcSeed, seed); }
@@ -1046,7 +1052,7 @@ async function create(canvas, cfg, an, opts = {}) {
     gl.uniform1f(u.uGlitch, impactAt(t, 0.09) * (cfg.glitch ?? 1));
     gl.uniform1f(u.uFlareAmt, (0.12 * bass + 0.55 * kick + 1.1 * imp) * (1 - 0.5 * endP) * (cfg.flare ?? 1));
     gl.uniform1f(u.uLeak, 0.4 + 0.6 * slow);
-    gl.uniform1f(u.uBHF, (cfg.blackhole ?? 1) * reveal * (1 - 0.5 * endP)); gl.uniform1f(u.uBHR, eR * S); gl.uniform1f(u.uBHBass, bass);
+    gl.uniform1f(u.uBHF, 0.0); gl.uniform1f(u.uBHR, eR * S); gl.uniform1f(u.uBHBass, bass);
     bindTex(2, mips[3].tex); gl.uniform1i(u.uFlare, 2);
     draw();
   }

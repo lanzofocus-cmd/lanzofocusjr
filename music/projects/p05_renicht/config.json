@@ -42,7 +42,5 @@
     "at": 7.6
   },
   "bars": 0.6,
-  "tunnel": 0.5,
-  "fill": 0.0,
-  "ringGain": 0.75
+  "tunnel": 0.5
 }
