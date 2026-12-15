@@ -1,0 +1,44 @@
+{
+  "title": "CHASING CARS X LET DOWN",
+  "artist": "Snow Patrol, Radiohead",
+  "brand": "VANTA",
+  "handle": "@vanta_musicc",
+  "logo": "logo.png",
+  "music": "song.m4a",
+  "musicStart": 0.0,
+  "duration": 52.63,
+  "endCard": 3.5,
+  "timer": "up",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "tint": [
+    0.92,
+    0.93,
+    0.95
+  ],
+  "output": "p12_chasingcars_vanta_9x16.mp4",
+  "fadeIn": 0.8,
+  "fadeOut": 0.9,
+  "accent": [
+    1.0,
+    0.74,
+    0.34
+  ],
+  "maxSizeMB": 25,
+  "part": 12,
+  "songName": "CHASING CARS X LET DOWN",
+  "logo2": "auto",
+  "logoScale": 0.8,
+  "hashtags": [
+    "#music",
+    "#mashup",
+    "#snowpatrol",
+    "#radiohead",
+    "#slowed"
+  ],
+  "loop": true,
+  "hook": {
+    "wait": true
+  }
+}
