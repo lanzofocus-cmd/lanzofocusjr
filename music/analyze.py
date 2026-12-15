@@ -67,19 +67,50 @@ def main(proj):
     bands = smooth_ar(bands, fps, 0.025, 0.18)
     tobin = lambda x: norm(20 * np.log10(x + 1e-6)[:, None], 4, 99.5)[:, 0]
     bassn = tobin(bass) ** 1.4; midn = tobin(mid); highn = tobin(high); en = tobin(rms)
-    # kicks: positive bass flux peaks
+    # kicks: locked to a beat grid. Fine low-band onsets (5.8 ms hop) -> tempo + phase -> grid beats
+    # snapped to the real hit within +-45 ms; only beats with a real hit become kicks.
     raw = bassn
-    flux = np.maximum(0, np.diff(raw, prepend=raw[0]))
-    kick = np.zeros(n); last = -1e9; kicks = []
-    w = int(fps * 1.0)
-    for f in range(2, n - 1):
-        lo, hi = max(0, f - w), min(n, f + w)
-        thr = flux[lo:hi].mean() + 1.6 * flux[lo:hi].std()
-        if flux[f] > thr and flux[f] >= flux[f - 1] and flux[f] >= flux[f + 1] and raw[f] > 0.35 and f - last > fps * 0.22:
-            kicks.append(f); last = f
-    for k in kicks:
+    hop, W = 256, 1024
+    lo_y = y[2048:2048 + int(dur * SR)]
+    nf = max(1, (len(lo_y) - W) // hop)
+    fq = np.fft.rfftfreq(W, 1 / SR); lm = (fq >= 30) & (fq < 160)
+    hw = np.hanning(W)
+    le = np.array([np.abs(np.fft.rfft(lo_y[i * hop:i * hop + W] * hw))[lm].sum() for i in range(nf)])
+    le = np.log1p(le / (le.max() + 1e-9) * 1000)
+    on = np.maximum(0, np.diff(le, prepend=le[0]))
+    fr = SR / hop
+    oc = on - on.mean()
+    ac = np.correlate(oc, oc, 'full')[len(oc) - 1:]
+    lags = np.arange(int(fr * 60 / 190), int(fr * 60 / 55))
+    wgt = np.exp(-0.5 * (np.log2((60 * fr / lags) / 120) / 0.9) ** 2)
+    L0 = lags[np.argmax(ac[lags] * wgt)]
+    if 1 <= L0 < len(ac) - 1:
+        a_, b_, c_ = ac[L0 - 1], ac[L0], ac[L0 + 1]; den = a_ - 2 * b_ + c_
+        P = L0 + (0.5 * (a_ - c_) / den if den != 0 else 0)
+    else:
+        P = float(L0)
+    if cfg.get('bpm'): P = fr * 60 / float(cfg['bpm'])
+    sm = np.convolve(on, np.ones(3), 'same')
+    best = max(range(int(P)), key=lambda ph: sm[np.arange(ph, len(sm), P).astype(int)].sum())
+    beats = []; x = float(best); tol = int(0.045 * fr)
+    while x < len(on):
+        i = int(round(x)); lo_, hi_ = max(0, i - tol), min(len(on), i + tol + 1)
+        j = lo_ + int(np.argmax(on[lo_:hi_])) if hi_ > lo_ else i
+        strong = on[j] > np.percentile(on, 90) * 0.5
+        t_beat = j if strong else i
+        beats.append((t_beat / fr + W / 2 / SR, on[j]))
+        x = (0.7 * t_beat + 0.3 * x) + P if strong else x + P
+    ref = np.percentile([v for _, v in beats], 75) if beats else 1
+    beat_times = [bt for bt, _ in beats]
+    kick_ev = [(bt, min(1.0, v / (ref + 1e-9))) for bt, v in beats if v > ref * 0.45]
+    kicks = [int(round(bt * fps)) for bt, _ in kick_ev]
+    bpm = 60 * fr / P
+    kick = np.zeros(n)
+    for (bt, v) in kick_ev:
+        k = int(round(bt * fps))
+        if k >= n: continue
         t = np.arange(n - k)
-        kick[k:] = np.maximum(kick[k:], np.exp(-t / (fps * 0.14)) * min(1, raw[k] * 1.2))
+        kick[k:] = np.maximum(kick[k:], np.exp(-t / (fps * 0.14)) * min(1, max(raw[min(k + 1, n - 1)], v) * 1.2))
     bass_s = smooth_ar(bassn, fps, 0.02, 0.16)
     slow = np.convolve(en, np.ones(fps) / fps, mode='same')
     slow = (slow - slow.min()) / (slow.max() - slow.min() + 1e-9)
@@ -89,13 +120,16 @@ def main(proj):
         k = 2 * fps
         score = [slow[f:f + k].mean() - slow[max(0, f - k):f].mean() if f > k else -1 for f in range(n - k)]
         drop = int(np.argmax(score)) / fps
-    out = dict(fps=fps, frames=n, drop=round(drop, 3), kicks=[round(k / fps, 3) for k in kicks],
+        if kick_ev:
+            near = [bt for bt, v in kick_ev if abs(bt - drop) < 0.6]
+            if near: drop = min(near, key=lambda bt: abs(bt - drop))
+    out = dict(fps=fps, frames=n, drop=round(drop, 3), kicks=[round(bt, 3) for bt, _ in kick_ev], beats=[round(b, 3) for b in beat_times], bpm=round(bpm, 2),
                bands=np.round(bands, 3).tolist(), bass=np.round(bass_s, 3).tolist(),
                mid=np.round(smooth_ar(midn, fps, .03, .2), 3).tolist(), high=np.round(smooth_ar(highn, fps, .02, .12), 3).tolist(),
                energy=np.round(smooth_ar(en, fps, .03, .25), 3).tolist(), slow=np.round(slow, 3).tolist(),
                kick=np.round(kick, 3).tolist())
     json.dump(out, open(os.path.join(proj, 'analysis.json'), 'w'), separators=(',', ':'))
-    print(f'{n} frames @ {fps} fps, drop at {drop:.2f}s, {len(kicks)} kicks')
+    print(f'{n} frames @ {fps} fps, drop at {drop:.2f}s, {len(kicks)} kicks, {bpm:.1f} BPM')
     for s in range(0, n, fps):
         print(f'{s / fps:5.1f}s slow={slow[s]:.2f} bass={bass_s[s:s + fps].mean():.2f} kicks={sum(1 for k in kicks if s <= k < s + fps)}')
 

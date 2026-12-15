@@ -33,7 +33,7 @@ const FS_BG = `#version 300 es
 precision highp float;
 in vec2 vUv; out vec4 o;
 uniform vec2 uRes, uCenter; uniform float uR, uT, uBass, uKick, uSlow, uEnd; uniform vec3 uAccent;
-uniform float uTun, uArc, uArcSeed;
+uniform float uTun, uArc, uArcSeed, uBH;
 ${NOISE}
 void main(){
   vec2 px = vUv*uRes; vec2 p = (px-uCenter)/uR; float r = length(p);
@@ -52,6 +52,30 @@ void main(){
       vec3 tc = (i%2==0) ? uAccent : vec3(0.85,0.9,1.0);
       col += tc*g*a*(0.035+0.12*uBass+0.12*uKick)*(1.-uEnd*0.7)*smoothstep(1.0,1.2,r);
     }
+  }
+  // black hole: tilted accretion disk around the emblem (the emblem is the event horizon),
+  // doppler-bright on the approaching side, plus the lensed photon halo hugging the horizon
+  if(uBH > 0.001){
+    float tl = -0.21; mat2 tr = mat2(cos(tl),-sin(tl),sin(tl),cos(tl));
+    vec2 q = tr*p;
+    float inc = 0.17;
+    vec2 dk = vec2(q.x, q.y/inc); float rd = length(dk);
+    float th = atan(dk.y, dk.x);
+    float spin = uT*0.55 + uTun*2.0;
+    float sw = th + spin*1.6/max(rd,0.6) ;
+    float tex = fbm(vec2(rd*5.0, sw*2.0)) * 0.65 + fbm(vec2(rd*13.0, sw*5.0+3.0))*0.45;
+    float band = smoothstep(1.3,1.7,rd)*(1.-smoothstep(2.6,4.2,rd));
+    float heat = exp(-(rd-1.7)*0.9);
+    float dop = 1.0 + 0.4*(-dk.x/max(rd,1e-3));
+    vec3 hot = mix(uAccent, vec3(1.0,0.97,0.92), clamp(heat*0.9,0.,1.));
+    float back = q.y > 0.0 ? 0.75 : 1.0;   // far side slightly dimmer
+    col += hot*band*heat*tex*dop*back*(0.55+0.75*uBass+0.5*uKick)*uBH*smoothstep(0.98,1.05,r);
+    // lensed image of the far disk bent over/under the hole + thin photon ring
+    float lr = length(q*vec2(1.0,0.92));
+    float halo = exp(-pow((lr-2.05)/0.05,2.))*(0.35+0.65*abs(q.y)/max(lr,1e-3)) + 0.15*exp(-pow((lr-2.05)/0.2,2.));
+    float lensTex = fbm(vec2(atan(q.y,q.x)*3.0 + spin, lr*6.0));
+    col += hot*halo*(0.4+0.7*lensTex)*(0.6+0.8*uBass+0.5*uKick)*uBH;
+    col += vec3(1.0,0.95,0.88)*exp(-pow((r-1.04)/0.018,2.))*0.35*uBH*(0.6+0.6*uKick);
   }
   // lightning arcs off the ring on hard kicks
   if(uArc > 0.01){
@@ -299,7 +323,6 @@ uniform float uT, uFrame, uFlash, uFade, uKick, uBloomAmt, uZoomBlur, uGlitch, u
 uniform sampler2D uFlare; uniform vec4 uWave[3];
 uniform vec3 uTint, uAccent;
 uniform vec4 uBlob[6]; uniform vec4 uBlob2[6];
-uniform vec3 uShat;
 ${NOISE}
 vec2 camMap(vec2 uv, vec4 cam){
   vec2 p = (uv-uPivot)*uRes;
@@ -319,28 +342,6 @@ float blob(vec2 px, vec4 b, vec4 b2){
 }
 void main(){
   vec2 uv = vUv;
-  // glass shatter on the drop: voronoi shards push out from the emblem, crack lines flash
-  float crack = 0.; float shardLit = 0.;
-  if(uShat.x > 0.002 || uShat.y > 0.002){
-    vec2 pq = (uv-uPivot)*uRes; float pr = length(pq)/(uRes.y*0.06);
-    vec2 sp = vec2(log(max(pr,0.05))*2.4, atan(pq.y,pq.x)*2.6);
-    vec2 cell = floor(sp), fr = fract(sp);
-    float d1 = 9., d2 = 9.; vec2 cid = vec2(0.);
-    for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){
-      vec2 g = vec2(i,j); vec2 cc = cell+g; cc.y = mod(cc.y, 16.);
-      vec2 o2 = vec2(hash12(cc+uShat.z), hash12(cc+uShat.z+17.));
-      vec2 rp = g+o2-fr; float dd = dot(rp,rp);
-      if(dd<d1){ d2=d1; d1=dd; cid=cc; } else if(dd<d2) d2=dd;
-    }
-    float edge = sqrt(d2)-sqrt(d1);
-    vec2 dir = pq/max(length(pq),1.); float rr = hash12(cid+3.1);
-    float near = smoothstep(1.5,3.5,pr);
-    uv -= dir*uShat.x*(0.012+0.035*rr)*near/vec2(1.,uRes.y/uRes.x);
-    uv += (vec2(hash12(cid+5.),hash12(cid+8.))-0.5)*uShat.x*0.018*near;
-    float keep = step(0.3, hash12(cid+11.));
-    crack = (1.-smoothstep(0.0,0.035*(1.+0.25*pr*0.2),edge))*uShat.y*near*keep*exp(-pr*0.05);
-    shardLit = (rr>0.75 ? 1. : 0.)*uShat.y*0.25*near;
-  }
   // glitch: horizontal slice offsets for a few frames on drops
   if(uGlitch > 0.02){
     float sl = floor(uv.y*36.0);
@@ -398,7 +399,6 @@ void main(){
   col *= mix(0.35, 1.0, vig);
   float gr = hash12(px + fract(uFrame*0.6180339)*917.) - 0.5;
   col += gr*0.022;
-  col += mix(vec3(1.), uAccent, 0.3)*(crack*0.75 + shardLit*0.12);
   col *= uFade;
   col += (hash12(px*1.7+uFrame) - 0.5)/255.;
   o = vec4(clamp(col,0.,1.), 1.);
@@ -888,7 +888,7 @@ async function create(canvas, cfg, an, opts = {}) {
     let u = P.bg.u;
     gl.uniform2f(u.uRes, W, H); gl.uniform2f(u.uCenter, center[0], center[1]); gl.uniform1f(u.uR, eR * S);
     gl.uniform1f(u.uT, t); gl.uniform1f(u.uBass, bass); gl.uniform1f(u.uKick, Math.max(kick, imp)); gl.uniform1f(u.uSlow, slow); gl.uniform1f(u.uEnd, endP); gl.uniform3f(u.uAccent, ...accent);
-    gl.uniform1f(u.uTun, cumW[f] * 0.09 * (cfg.tunnel ?? 1)); 
+    gl.uniform1f(u.uTun, cumW[f] * 0.09 * (cfg.tunnel ?? 1)); gl.uniform1f(u.uBH, (cfg.blackhole ?? 1) * reveal * (1 - 0.5 * endP));
     { let ar = 0, seed = 0; for (const k of an.kicks) { const a = t - k; if (a < 0) break; if (a < 0.22) { const kv = A('kick', Math.round(k * fps) + 1); const isI = impacts.some(m => Math.abs(m.t - k) < 0.1); const w = isI ? 1.3 : (kv > 0.4 ? 0.5 + kv : 0); if (w > 0) { const v = w * Math.exp(-a / 0.08) * (0.65 + 0.35 * Math.cos(a * 90)); if (v > ar) { ar = v; seed = k * 13.37 % 97; } } } }
       for (const im of impacts) { const a = t - im.t; if (a >= 0 && a < 0.4) { const v = 1.4 * im.w * Math.exp(-a / 0.12); if (v > ar) { ar = v; seed = im.t * 3.1 % 97; } } }
       gl.uniform1f(u.uArc, ar * (cfg.arcs ?? 1) * (1 - endP)); gl.uniform1f(u.uArcSeed, seed); }
@@ -1018,8 +1018,6 @@ async function create(canvas, cfg, an, opts = {}) {
     }
     gl.uniform4fv(u.uWave, wv);
     gl.uniform1f(u.uGlitch, impactAt(t, 0.09) * (cfg.glitch ?? 1));
-    { let sx = 0, sy = 0, sz = 0; for (const im of impacts) { const a = t - im.t; if (a < 0 || a > 1.2 || im.w < 0.75) continue; const k = a / 0.13; sx = Math.max(sx, im.w * k * Math.exp(1 - k)); sy = Math.max(sy, im.w * Math.exp(-a / 0.3)); sz = im.t * 7.1 % 50; }
-      gl.uniform3f(u.uShat, sx * (cfg.shatter ?? 1), sy * (cfg.shatter ?? 1), sz); }
     gl.uniform1f(u.uFlareAmt, (0.12 * bass + 0.55 * kick + 1.1 * imp) * (1 - 0.5 * endP) * (cfg.flare ?? 1));
     gl.uniform1f(u.uLeak, 0.4 + 0.6 * slow);
     bindTex(2, mips[3].tex); gl.uniform1i(u.uFlare, 2);

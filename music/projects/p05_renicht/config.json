@@ -6,7 +6,7 @@
   "logo": "logo.png",
   "music": "song.m4a",
   "musicStart": 0.0,
-  "duration": 33.4,
+  "duration": 15.6,
   "endCard": 3.5,
   "timer": "up",
   "fps": 30,
@@ -39,6 +39,6 @@
   ],
   "loop": true,
   "prompt": {
-    "at": 15.0
+    "at": 8.6
   }
 }
