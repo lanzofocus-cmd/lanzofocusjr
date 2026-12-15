@@ -68,6 +68,9 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
 - Separate 9:16 template (black + silver chrome with a gold accent; account VANTA @vanta_musicc; timer counts UP), 1080x1920 at 30 fps (user found 60 too slow to render). See `music/README.md`.
 - Audio must ALWAYS fade in from silence and fade out to silence (0.5–1 s each; config `fadeIn`/`fadeOut`,
   applied in `render.js`). Start the song in a calm part, never mid-loud section.
+  Never include the TikTok outro (logo + "boing" sound at the end of screen recordings): cut the audio before it.
+  Never loop/reuse parts of the song to make it longer; the video is as long as the real audio sent.
+  Effects are locked to the beat grid (analyze.py: BPM + snapped kicks). Black hole (`blackhole`) is on by default; no glass cracks.
 - Audio loudness -9 LUFS (user found -14 too quiet), limited so peaks stay below -1 dBTP. `--audio` re-mixes only the audio.
 - Deliver a ~25 MB copy too (`maxSizeMB: 25`, two-pass HEVC, same 1080x1920 30 fps): user wants files around 25 MB.
 - Every video gets a TikTok caption (`output/<name>_caption.txt`, plain normal font, no Unicode bold: `PART n | Use Headset 🎧🔥 | Song Name: …`
