@@ -29,12 +29,53 @@ float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); vec2 u=f*f*(3.-2.*f);
 float fbm(vec2 p){ float s=0., a=.5; mat2 m=mat2(1.6,1.2,-1.2,1.6); for(int i=0;i<5;i++){ s+=a*vnoise(p); p=m*p; a*=.5;} return s; }
 `;
 
+
+const BH = `
+// Gargantua-style black hole around the emblem. p in emblem radii (shadow radius = 1), y up.
+// part 0: far disk + lensed arc + photon ring; part 1: near disk (crosses in front of the shadow)
+vec3 blackHole(vec2 p, float t, float bass, vec3 acc, float part){
+  float tl = -0.12; vec2 q = mat2(cos(tl),-sin(tl),sin(tl),cos(tl))*p;
+  float r = length(q);
+  float inc = 0.11;
+  vec2 dk = vec2(q.x, q.y/inc); float rd = length(dk);
+  float om = 0.9*pow(max(rd,1.2), -1.5);
+  float a = atan(dk.y, dk.x) - t*om*2.2;
+  float n = fbm(vec2(rd*6.0, 0.0) + vec2(cos(a), sin(a))*1.4) ;
+  float n2 = fbm(vec2(rd*17.0, 3.0) + vec2(cos(a), sin(a))*2.6);
+  float streak = 0.35 + 0.9*n*n + 0.5*n2;
+  float temp = clamp(pow(1.55/max(rd,1.0), 1.7), 0., 1.6);
+  vec3 hot = mix(acc*vec3(1.0,0.82,0.6), vec3(1.0,0.96,0.9), clamp(temp*0.75,0.,1.));
+  float dop = 1.0 + 0.6*(-dk.x/max(rd,1e-3));
+  float band = smoothstep(1.2,1.5,rd)*(1.-smoothstep(3.5,8.0,rd));
+  float lum = band*temp*streak*dop*(1.5+1.0*bass);
+  vec3 col = vec3(0.);
+  if(part > 0.5){
+    if(q.y < 0.0) col += hot*lum;
+    return col;
+  }
+  if(q.y >= 0.0 && r > 1.0) col += hot*lum*0.85;
+  // lensed image of the far disk wrapped around the shadow (tall on top, thin below)
+  float phi = atan(q.y, q.x);
+  float up = q.y/max(r,1e-3);
+  float hgt = mix(0.18, 1.0, smoothstep(-0.6, 0.9, up));
+  float x = (r-1.04)/hgt;
+  float arc = smoothstep(0.0,0.05,x)*(1.-smoothstep(0.45,1.0,x))*(0.55+0.45*exp(-x*2.0))*step(1.0,r);
+  float la = phi - t*0.55;
+  float ln = fbm(vec2((r-1.0)*7.0, 7.0) + vec2(cos(la), sin(la))*1.6);
+  float ldop = 1.0 + 0.45*(-q.x/max(r,1e-3));
+  col += hot*arc*(0.45+0.9*ln*ln)*ldop*(1.0+0.6*bass)*1.6;
+  // razor-thin photon ring + faint second ring
+  col += vec3(1.0,0.97,0.92)*(exp(-pow((r-1.015)/0.008,2.))*0.9 + exp(-pow((r-1.05)/0.004,2.))*0.3);
+  return col;
+}`;
+
 const FS_BG = `#version 300 es
 precision highp float;
 in vec2 vUv; out vec4 o;
 uniform vec2 uRes, uCenter; uniform float uR, uT, uBass, uKick, uSlow, uEnd; uniform vec3 uAccent;
 uniform float uTun, uArc, uArcSeed, uBH;
 ${NOISE}
+${BH}
 void main(){
   vec2 px = vUv*uRes; vec2 p = (px-uCenter)/uR; float r = length(p);
   vec3 col = vec3(0.010,0.011,0.014);
@@ -53,30 +94,8 @@ void main(){
       col += tc*g*a*(0.035+0.12*uBass+0.12*uKick)*(1.-uEnd*0.7)*smoothstep(1.0,1.2,r);
     }
   }
-  // black hole: tilted accretion disk around the emblem (the emblem is the event horizon),
-  // doppler-bright on the approaching side, plus the lensed photon halo hugging the horizon
-  if(uBH > 0.001){
-    float tl = -0.21; mat2 tr = mat2(cos(tl),-sin(tl),sin(tl),cos(tl));
-    vec2 q = tr*p;
-    float inc = 0.17;
-    vec2 dk = vec2(q.x, q.y/inc); float rd = length(dk);
-    float th = atan(dk.y, dk.x);
-    float spin = uT*0.55 + uTun*2.0;
-    float sw = th + spin*1.6/max(rd,0.6) ;
-    float tex = fbm(vec2(rd*5.0, sw*2.0)) * 0.65 + fbm(vec2(rd*13.0, sw*5.0+3.0))*0.45;
-    float band = smoothstep(1.3,1.7,rd)*(1.-smoothstep(2.6,4.2,rd));
-    float heat = exp(-(rd-1.7)*0.9);
-    float dop = 1.0 + 0.4*(-dk.x/max(rd,1e-3));
-    vec3 hot = mix(uAccent, vec3(1.0,0.97,0.92), clamp(heat*0.9,0.,1.));
-    float back = q.y > 0.0 ? 0.75 : 1.0;   // far side slightly dimmer
-    col += hot*band*heat*tex*dop*back*(0.55+0.75*uBass+0.5*uKick)*uBH*smoothstep(0.98,1.05,r);
-    // lensed image of the far disk bent over/under the hole + thin photon ring
-    float lr = length(q*vec2(1.0,0.92));
-    float halo = exp(-pow((lr-2.05)/0.05,2.))*(0.35+0.65*abs(q.y)/max(lr,1e-3)) + 0.15*exp(-pow((lr-2.05)/0.2,2.));
-    float lensTex = fbm(vec2(atan(q.y,q.x)*3.0 + spin, lr*6.0));
-    col += hot*halo*(0.4+0.7*lensTex)*(0.6+0.8*uBass+0.5*uKick)*uBH;
-    col += vec3(1.0,0.95,0.88)*exp(-pow((r-1.04)/0.018,2.))*0.35*uBH*(0.6+0.6*uKick);
-  }
+  // black hole (back half + lensed arc + photon ring); the front of the disk is drawn in the final pass
+  if(uBH > 0.001) col += blackHole(p, uT, uBass, uAccent, 0.0)*uBH;
   // lightning arcs off the ring on hard kicks
   if(uArc > 0.01){
     for(int i=0;i<4;i++){
@@ -322,8 +341,10 @@ uniform vec4 uCam, uCamPrev;
 uniform float uT, uFrame, uFlash, uFade, uKick, uBloomAmt, uZoomBlur, uGlitch, uFlareAmt, uLeak;
 uniform sampler2D uFlare; uniform vec4 uWave[3];
 uniform vec3 uTint, uAccent;
+uniform float uBHF, uBHR, uBHBass;
 uniform vec4 uBlob[6]; uniform vec4 uBlob2[6];
 ${NOISE}
+${BH}
 vec2 camMap(vec2 uv, vec4 cam){
   vec2 p = (uv-uPivot)*uRes;
   float c = cos(cam.y), s = sin(cam.y);
@@ -373,6 +394,11 @@ void main(){
   col /= float(N);
   vec2 bu = camMap(uv, uCam);
   col += texture(uBloom, bu).rgb*uBloomAmt;
+  if(uBHF > 0.001){
+    vec2 bp = (bu-uPivot)*uRes/uBHR;
+    vec3 fd = blackHole(bp, uT, uBHBass, uAccent, 1.0)*uBHF;
+    col = col*(1.0 - clamp(dot(fd,vec3(0.33))*0.5,0.,0.5)) + fd*1.6;
+  }
   // anamorphic flare: horizontal smear of the bloom + thin streak through the emblem
   vec3 fl = vec3(0.);
   for(int i=-24;i<=24;i++){ float fi = float(i); fl += texture(uFlare, bu + vec2(fi*0.011, 0.)).rgb*exp(-abs(fi)*0.09); }
@@ -1020,6 +1046,7 @@ async function create(canvas, cfg, an, opts = {}) {
     gl.uniform1f(u.uGlitch, impactAt(t, 0.09) * (cfg.glitch ?? 1));
     gl.uniform1f(u.uFlareAmt, (0.12 * bass + 0.55 * kick + 1.1 * imp) * (1 - 0.5 * endP) * (cfg.flare ?? 1));
     gl.uniform1f(u.uLeak, 0.4 + 0.6 * slow);
+    gl.uniform1f(u.uBHF, (cfg.blackhole ?? 1) * reveal * (1 - 0.5 * endP)); gl.uniform1f(u.uBHR, eR * S); gl.uniform1f(u.uBHBass, bass);
     bindTex(2, mips[3].tex); gl.uniform1i(u.uFlare, 2);
     draw();
   }

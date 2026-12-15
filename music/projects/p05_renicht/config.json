@@ -6,7 +6,7 @@
   "logo": "logo.png",
   "music": "song.m4a",
   "musicStart": 0.0,
-  "duration": 15.6,
+  "duration": 14.05,
   "endCard": 3.5,
   "timer": "up",
   "fps": 30,
@@ -19,7 +19,7 @@
   ],
   "output": "p05_renicht_vanta_9x16.mp4",
   "fadeIn": 0.8,
-  "fadeOut": 1.0,
+  "fadeOut": 0.8,
   "accent": [
     1.0,
     0.74,
@@ -39,6 +39,10 @@
   ],
   "loop": true,
   "prompt": {
-    "at": 8.6
-  }
+    "at": 7.6
+  },
+  "bars": 0.6,
+  "tunnel": 0.5,
+  "fill": 0.0,
+  "ringGain": 0.75
 }
