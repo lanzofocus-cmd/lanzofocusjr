@@ -793,11 +793,13 @@ async function create(canvas, cfg, an, opts = {}) {
   // hook: open zoomed into the black hole, then pull back fast to the full layout
   function introCam(c, t, center) {
     if (!introD || t >= introD) return c;
+    // geometric zoom + the black hole travels on one straight diagonal line from screen centre to its spot
     const k = easeInOut(clamp(t / introD));
-    const zoom = 3.4 * (1 - k) + c[0] * k;
-    const bp = bhPos(t), F = [bp[0] * (1 - k) + 540 * k, bp[1] * (1 - k) + 960 * k];
-    const Fp = [F[0] * S, (1920 - F[1]) * S];
-    const ox = ((Fp[0] - center[0]) - (W / 2 - center[0]) / zoom) / H, oy = ((Fp[1] - center[1]) - (H / 2 - center[1]) / zoom) / H;
+    const z0 = 3.4, z1 = c[0], zoom = Math.exp(Math.log(z0) * (1 - k) + Math.log(z1) * k);
+    const bp = bhPos(t), B = [bp[0] * S, (1920 - bp[1]) * S];
+    const end = [center[0] + (B[0] - center[0]) * z1, center[1] + (B[1] - center[1]) * z1];
+    const Sb = [W / 2 * (1 - k) + end[0] * k, H / 2 * (1 - k) + end[1] * k];
+    const ox = ((B[0] - center[0]) - (Sb[0] - center[0]) / zoom) / H, oy = ((B[1] - center[1]) - (Sb[1] - center[1]) / zoom) / H;
     return [zoom, c[1] * k, c[2] * k + ox, c[3] * k + oy];
   }
   function camera(t) {
