@@ -46,6 +46,7 @@ vec3 blackHole(vec2 p, float t, float bass, vec3 acc, float part){
   float temp = clamp(pow(1.55/max(rd,1.0), 1.7), 0., 1.6);
   vec3 hot = mix(acc*vec3(1.0,0.82,0.6), vec3(1.0,0.96,0.9), clamp(temp*0.75,0.,1.));
   float dop = 1.0 + 0.6*(-dk.x/max(rd,1e-3));
+  hot *= mix(vec3(1.05,0.62,0.32), vec3(0.92,0.97,1.08), clamp(dop*0.5+0.1,0.,1.));
   float band = smoothstep(1.2,1.5,rd)*(1.-smoothstep(3.5,8.0,rd));
   float lum = band*temp*streak*dop*(1.5+1.0*bass);
   vec3 col = vec3(0.);
@@ -73,12 +74,32 @@ const FS_BG = `#version 300 es
 precision highp float;
 in vec2 vUv; out vec4 o;
 uniform vec2 uRes, uCenter; uniform float uR, uT, uBass, uKick, uSlow, uEnd; uniform vec3 uAccent;
-uniform float uTun, uArc, uArcSeed, uBH, uBHRad; uniform vec2 uBHC;
+uniform float uTun, uArc, uArcSeed, uBH, uBHRad, uJet; uniform vec2 uBHC; uniform vec3 uPl;
 ${NOISE}
 ${BH}
 void main(){
   vec2 px = vUv*uRes; vec2 p = (px-uCenter)/uR; float r = length(p);
   vec3 col = vec3(0.010,0.011,0.014);
+  // starfield, gravitationally lensed by the background black hole (Einstein ring, stretched stars)
+  {
+    float sc0 = uRes.y/1920.;
+    vec2 d = px-uBHC; float rr = max(length(d),1.0); float RE = uBHRad*1.75*step(0.001,uBH);
+    vec2 src = uBHC + d*(1.0 - RE*RE/(rr*rr));
+    float mag = 1.0 + 0.8*RE*RE/(rr*rr+RE*RE*0.15);
+    for(int l=0;l<2;l++){
+      float cs = (l==0 ? 30. : 95.)*sc0;
+      vec2 cell = floor(src/cs); float h = hash12(cell+float(l)*31.);
+      if(h > (l==0 ? 0.80 : 0.86)){
+        vec2 sp2 = (cell + 0.2 + 0.6*vec2(hash12(cell+7.), hash12(cell+13.)))*cs;
+        float dd = length(src-sp2)/sc0;
+        float sz = l==0 ? 1.1 : 1.8;
+        float tw = 0.6+0.4*sin(uT*(1.5+3.*hash12(cell+3.))+h*40.);
+        float b = pow(hash12(cell+5.),2.5)*(l==0 ? 0.55 : 1.1)*tw;
+        vec3 sc = mix(vec3(0.75,0.85,1.0), vec3(1.0,0.85,0.6), hash12(cell+9.));
+        col += sc*b*exp(-dd*dd/(sz*sz))*mag*(0.75+0.5*uBass);
+      }
+    }
+  }
   // chrome tunnel: rounded squares flying out from the emblem, pushed by the bass
   {
     float ang = uT*0.07; mat2 rm = mat2(cos(ang),-sin(ang),sin(ang),cos(ang));
@@ -154,12 +175,44 @@ void main(){
     vec3 bc = hash12(vec2(fi,5.5)) < 0.5 ? uAccent : vec3(0.85,0.9,1.0);
     col += bc*(bk*0.3+rimb*0.5)*(0.03+0.05*uBass)*tw*(1.0-0.5*hs);
   }
-  // background black hole (off-centre, behind everything): own shadow, far disk, lensed arc, near disk
+  // ringed planet (lit by the black hole's disk)
+  if(uPl.z > 0.5){
+    vec2 d = (px - uPl.xy)/uPl.z; float rr = dot(d,d);
+    float rt = 0.38; vec2 rq = mat2(cos(rt),-sin(rt),sin(rt),cos(rt))*d;
+    float e = length(vec2(rq.x, rq.y/0.26));
+    float ringT = smoothstep(1.35,1.42,e)*(1.-smoothstep(2.25,2.35,e))*(0.55+0.3*sin(e*46.)+0.15*sin(e*113.))*(1.-0.85*smoothstep(1.86,1.9,e)*(1.-smoothstep(1.94,1.98,e)));
+    vec2 Ld = normalize(uBHC - uPl.xy);
+    float ringLit = 0.35 + 0.65*clamp(0.5+0.5*dot(normalize(d+1e-4), Ld),0.,1.);
+    vec3 ringC = vec3(0.86,0.78,0.64)*ringT*ringLit*0.55;
+    if(rq.y > 0.0 && rr > 1.0) col = col*(1.-ringT*0.5) + ringC;   // far side of the rings
+    if(rr < 1.0){
+      vec3 n = vec3(d, sqrt(1.-rr)); vec3 L3 = normalize(vec3(Ld, 0.45));
+      float dif = max(dot(n, L3), 0.);
+      float bandT = 0.7 + 0.3*sin(rq.y*16. + fbm(rq*vec2(2.,9.)+uT*0.02)*3.);
+      vec3 pc = mix(vec3(0.55,0.43,0.30), vec3(0.98,0.9,0.76), bandT);
+      float rim = pow(1.-n.z, 3.)*0.6;
+      vec3 planet = pc*(dif*1.05 + 0.03) + uAccent*rim*dif*0.6;
+      // ring shadow band across the planet
+      planet *= 1.0 - 0.45*smoothstep(0.04,0.0,abs(rq.y+0.08))*step(abs(rq.x),1.);
+      float edge = smoothstep(1.0,0.97,sqrt(rr));
+      col = mix(col, planet, edge);
+    }
+    if(rq.y <= 0.0) col = col*(1.-ringT*0.5) + ringC;                // near side, in front
+    col += uAccent*0.05*exp(-pow((sqrt(rr)-1.0)/0.08,2.));            // thin atmosphere halo
+  }
+  // background black hole (off-centre, behind everything): own shadow, far disk, lensed arc, near disk, jets
   if(uBH > 0.001){
     vec2 bq = (px-uBHC)/uBHRad;
     float br = length(bq);
     col *= mix(1.0, smoothstep(0.97,1.03,br), uBH);
-    col += (blackHole(bq, uT, uBass, uAccent, 0.0) + blackHole(bq, uT, uBass, uAccent, 1.0))*uBH;
+    col += blackHole(bq, uT, uBass, uAccent, 0.0)*uBH;
+    float tl = -0.12; vec2 jq = mat2(cos(tl),-sin(tl),sin(tl),cos(tl))*bq;
+    float ay = abs(jq.y);
+    float jw = 0.05 + 0.07*ay;
+    float jn = 0.6 + 0.6*fbm(vec2(jq.x*6., ay*2.5 - uT*3.0));
+    float jet = exp(-pow(jq.x/jw,2.))*smoothstep(1.0,1.6,ay)*exp(-(ay-1.0)*0.35)*jn;
+    col += mix(vec3(0.8,0.88,1.0), uAccent, 0.3)*jet*uJet*uBH*0.6;
+    col += blackHole(bq, uT, uBass, uAccent, 1.0)*uBH;
   }
   o = vec4(col,1.);
 }`;
@@ -721,6 +774,18 @@ async function create(canvas, cfg, an, opts = {}) {
 
   // ---- camera ----
   const noise1 = (t, s) => Math.sin(t * 1.31 + s) * 0.5 + Math.sin(t * 2.71 + s * 2.1) * 0.3 + Math.sin(t * 5.13 + s * 3.7) * 0.2;
+  function bhPos(t) { const bp = cfg.bhPos || [215, 505]; return [bp[0] + noise1(t * 0.05, 3) * 25, bp[1] + noise1(t * 0.05, 8) * 18]; }
+  // hook: open zoomed into the black hole, then pull back fast to the full layout
+  const introD = cfg.intro ?? 1.5;
+  function introCam(c, t, center) {
+    if (!introD || t >= introD) return c;
+    const k = easeInOut(clamp(t / introD));
+    const zoom = 3.4 * (1 - k) + c[0] * k;
+    const bp = bhPos(t), F = [bp[0] * (1 - k) + 540 * k, bp[1] * (1 - k) + 960 * k];
+    const Fp = [F[0] * S, (1920 - F[1]) * S];
+    const ox = ((Fp[0] - center[0]) - (W / 2 - center[0]) / zoom) / H, oy = ((Fp[1] - center[1]) - (H / 2 - center[1]) / zoom) / H;
+    return [zoom, c[1] * k, c[2] * k + ox, c[3] * k + oy];
+  }
   function camera(t) {
     const f = Math.round(t * fps);
     const bass = A('bass', f), kick = A('kick', f), imp = impactAt(t, 0.35);
@@ -908,7 +973,7 @@ async function create(canvas, cfg, an, opts = {}) {
     const bass = A('bass', f), kick = A('kick', f), slow = A('slow', f), energy = A('energy', f);
     const imp = impactAt(t, 0.18);
     const endP = easeInOut((t - endStart) / 1.0);
-    const reveal = Math.min(easeOutBack((t - 0.25) / 1.1), cfg.loop ? easeInOut((dur - 0.05 - t) / 1.1) : 9);
+    const reveal = Math.min(easeOutBack((t - 0.25 - (introD || 0) * 0.45) / 1.1), cfg.loop ? easeInOut((dur - 0.05 - t) / 1.1) : 9);
     // emblem placement (GL coords: y up)
     const ecy = L.cy - 70 * endP;
     const eR = L.R * (0.35 + 0.65 * reveal) * (1 + 0.035 * kick + 0.015 * bass + 0.06 * imp) * (1 + 0.12 * endP);
@@ -920,7 +985,9 @@ async function create(canvas, cfg, an, opts = {}) {
     let u = P.bg.u;
     gl.uniform2f(u.uRes, W, H); gl.uniform2f(u.uCenter, center[0], center[1]); gl.uniform1f(u.uR, eR * S);
     gl.uniform1f(u.uT, t); gl.uniform1f(u.uBass, bass); gl.uniform1f(u.uKick, Math.max(kick, imp)); gl.uniform1f(u.uSlow, slow); gl.uniform1f(u.uEnd, endP); gl.uniform3f(u.uAccent, ...accent);
-    gl.uniform1f(u.uTun, cumW[f] * 0.09 * (cfg.tunnel ?? 1)); gl.uniform1f(u.uBH, (cfg.blackhole ?? 1) * 0.75 * smooth(0, 1.2, t) * (1 - 0.4 * endP)); { const bp = cfg.bhPos || [205, 545]; const dx = noise1(t * 0.05, 3) * 25, dy = noise1(t * 0.05, 8) * 18; gl.uniform2f(u.uBHC, (bp[0] + dx) * S, (1920 - bp[1] - dy) * S); gl.uniform1f(u.uBHRad, (cfg.bhR || 100) * S * (1 + 0.02 * bass)); }
+    gl.uniform1f(u.uTun, cumW[f] * 0.09 * (cfg.tunnel ?? 1)); gl.uniform1f(u.uBH, (cfg.blackhole ?? 1) * 0.9 * (1 - 0.4 * endP) * (introD && t < introD ? 1 + 1.6 * (1 - easeInOut(t / introD)) : 1)); { const bp = bhPos(t); gl.uniform2f(u.uBHC, bp[0] * S, (1920 - bp[1]) * S); gl.uniform1f(u.uBHRad, (cfg.bhR || 105) * S * (1 + 0.02 * bass)); }
+    gl.uniform1f(u.uJet, 0.2 + 0.9 * kick + 1.3 * imp);
+    { const pp = cfg.planetPos || [880, 600]; const on = cfg.planet ?? 1; gl.uniform3f(u.uPl, (pp[0] + noise1(t * 0.04, 11) * 12) * S, (1920 - pp[1] - noise1(t * 0.04, 4) * 8) * S, on ? (cfg.planetR || 66) * S : 0); }
     { let ar = 0, seed = 0; for (const k of an.kicks) { const a = t - k; if (a < 0) break; if (a < 0.22) { const kv = A('kick', Math.round(k * fps) + 1); const isI = impacts.some(m => Math.abs(m.t - k) < 0.1); const w = isI ? 1.3 : (kv > 0.4 ? 0.5 + kv : 0); if (w > 0) { const v = w * Math.exp(-a / 0.08) * (0.65 + 0.35 * Math.cos(a * 90)); if (v > ar) { ar = v; seed = k * 13.37 % 97; } } } }
       for (const im of impacts) { const a = t - im.t; if (a >= 0 && a < 0.4) { const v = 1.4 * im.w * Math.exp(-a / 0.12); if (v > ar) { ar = v; seed = im.t * 3.1 % 97; } } }
       gl.uniform1f(u.uArc, ar * (cfg.arcs ?? 1) * (1 - endP)); gl.uniform1f(u.uArcSeed, seed); }
@@ -928,7 +995,7 @@ async function create(canvas, cfg, an, opts = {}) {
     target(scene); gl.useProgram(P.copy.p); bindTex(0, bgT.tex); gl.uniform1i(P.copy.u.uTex, 0); draw();
 
     // 2) dust (behind emblem) + 4) warp streaks (in front)
-    const camNow = camera(t), camPrev = camera(t - 1 / fps);
+    const camNow = introCam(camera(t), t, center), camPrev = introCam(camera(t - 1 / fps), t - 1 / fps, center);
     const fillParticles = (front) => {
       let n = 0;
       const put = (x0, y0, x1, y1, w, a) => { if (a < 0.004 || n >= MAXP) return; const o = n * 6; pdata[o] = x0 * S; pdata[o + 1] = (1920 - y0) * S; pdata[o + 2] = x1 * S; pdata[o + 3] = (1920 - y1) * S; pdata[o + 4] = w * S; pdata[o + 5] = a; n++; };
@@ -1025,9 +1092,9 @@ async function create(canvas, cfg, an, opts = {}) {
     gl.uniform2f(u.uRes, W, H); gl.uniform2f(u.uPivot, center[0] / W, center[1] / H);
     gl.uniform4f(u.uCam, ...camNow); gl.uniform4f(u.uCamPrev, ...camPrev);
     gl.uniform1f(u.uT, t); gl.uniform1f(u.uFrame, f); gl.uniform1f(u.uFlash, imp * 0.9);
-    const fade = smooth(0.0, 0.5, t) * (1 - smooth(dur - 0.6, dur - 0.05, t));
+    const fade = smooth(0.0, introD ? 0.12 : 0.5, t) * (1 - smooth(dur - 0.6, dur - 0.05, t));
     gl.uniform1f(u.uFade, fade); gl.uniform1f(u.uKick, Math.max(kick, imp));
-    gl.uniform1f(u.uBloomAmt, 0.32 + 0.18 * bass + 0.35 * imp); gl.uniform1f(u.uZoomBlur, 0.006 * kick + 0.03 * imp);
+    gl.uniform1f(u.uBloomAmt, 0.32 + 0.18 * bass + 0.35 * imp); gl.uniform1f(u.uZoomBlur, 0.006 * kick + 0.03 * imp + (introD && t < introD ? 0.06 * Math.sin(Math.PI * clamp(t / introD)) : 0));
     const tint = cfg.tint || [0.92, 0.93, 0.95]; gl.uniform3f(u.uAccent, ...accent); gl.uniform3f(u.uTint, tint[0], tint[1], tint[2]);
     const b1 = new Float32Array(24), b2 = new Float32Array(24);
     blobs.forEach((b, i) => {

@@ -1,0 +1,50 @@
+{
+  "title": "TICKING",
+  "artist": "TIN",
+  "brand": "VANTA",
+  "handle": "@vanta_musicc",
+  "logo": "logo.png",
+  "music": "song.m4a",
+  "musicStart": 0.0,
+  "duration": 37.45,
+  "endCard": 3.5,
+  "timer": "up",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "tint": [
+    0.92,
+    0.93,
+    0.95
+  ],
+  "output": "p06_ticking_vanta_9x16.mp4",
+  "fadeIn": 0.8,
+  "fadeOut": 0.9,
+  "accent": [
+    1.0,
+    0.74,
+    0.34
+  ],
+  "maxSizeMB": 25,
+  "part": 6,
+  "songName": "TICKING (SPED UP + BASS BOOSTED)",
+  "logo2": "auto",
+  "logoScale": 0.8,
+  "hashtags": [
+    "#music",
+    "#phonk",
+    "#spedup",
+    "#bassboosted",
+    "#phonk_music"
+  ],
+  "loop": true,
+  "hook": {
+    "text": "USE HEADPHONES",
+    "sub": "TURN IT UP",
+    "from": 1.25,
+    "to": 3.9
+  },
+  "prompt": {
+    "at": 14.0
+  }
+}
