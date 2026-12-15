@@ -679,6 +679,8 @@ async function create(canvas, cfg, an, opts = {}) {
   const textCanvas = document.createElement('canvas'); textCanvas.width = W; textCanvas.height = H;
   const tctx = textCanvas.getContext('2d');
   const textTex = texFrom(textCanvas, false);
+  const hudCanvas = document.createElement('canvas'); hudCanvas.width = W; hudCanvas.height = H;
+  const hctx = hudCanvas.getContext('2d'); const hudTex = texFrom(hudCanvas, false);
 
   // ---- precomputed timelines (deterministic) ----
   // impacts: kicks where the energy jumps up (drops, re-drops) -> flash + camera punch
@@ -690,6 +692,19 @@ async function create(canvas, cfg, an, opts = {}) {
     if (jump > 0.25) impacts.push({ t: k, w: clamp(jump * 1.6, 0.4, 1) });
   }
   if (!impacts.some(i => Math.abs(i.t - an.drop) < 0.4)) impacts.push({ t: an.drop, w: 1 });
+  // intro zoom-out lands exactly on a kick (with a hit), so the hook snaps to the beat
+  let introD = cfg.intro ?? 1.5;
+  if (introD && cfg.intro == null) { const ks = an.kicks.filter(k => k >= 1.1 && k <= 2.0); if (ks.length) introD = ks.reduce((a, b) => Math.abs(b - 1.5) < Math.abs(a - 1.5) ? b : a); }
+  if (introD && !impacts.some(i => Math.abs(i.t - introD) < 0.3)) impacts.push({ t: introD, w: 0.8 });
+  impacts.sort((a, b) => a.t - b.t);
+  // "WAIT FOR 0:XX": the hardest-hitting moment after 5 s (drop, else biggest energy jump)
+  let waitT = cfg.waitFor;
+  if (waitT == null) {
+    if (an.drop >= 5 && an.drop < dur - 4) waitT = an.drop;
+    else { let best = -1; waitT = Math.min(8, dur * 0.4); for (let f = Math.round(5 * fps); f < an.frames - 4 * fps; f++) { const j = A('slow', f + fps) - A('slow', Math.max(0, f - fps)); if (j > best) { best = j; waitT = f / fps; } } }
+  }
+  { const near = an.kicks.filter(k => Math.abs(k - waitT) < 0.5); if (near.length) waitT = near.reduce((a, b) => Math.abs(b - waitT) < Math.abs(a - waitT) ? b : a); }
+  if (!impacts.some(i => Math.abs(i.t - waitT) < 0.3)) { impacts.push({ t: waitT, w: 1 }); impacts.sort((a, b) => a.t - b.t); }
   const impactAt = (t, tau) => { let v = 0; for (const i of impacts) if (t >= i.t) v = Math.max(v, i.w * Math.exp(-(t - i.t) / tau)); return v; };
 
   // shine sweeps across the logo: periodic + on every impact
@@ -776,7 +791,6 @@ async function create(canvas, cfg, an, opts = {}) {
   const noise1 = (t, s) => Math.sin(t * 1.31 + s) * 0.5 + Math.sin(t * 2.71 + s * 2.1) * 0.3 + Math.sin(t * 5.13 + s * 3.7) * 0.2;
   function bhPos(t) { const bp = cfg.bhPos || [215, 505]; return [bp[0] + noise1(t * 0.05, 3) * 25, bp[1] + noise1(t * 0.05, 8) * 18]; }
   // hook: open zoomed into the black hole, then pull back fast to the full layout
-  const introD = cfg.intro ?? 1.5;
   function introCam(c, t, center) {
     if (!introD || t >= introD) return c;
     const k = easeInOut(clamp(t / introD));
@@ -897,6 +911,48 @@ async function create(canvas, cfg, an, opts = {}) {
     ctx.restore(); ctx.globalAlpha = 1;
   }
 
+  // screen-locked hook (not moved by the intro camera): readable from frame 0, so it doubles as the thumbnail
+  const hookEnd = (cfg.hook && cfg.hook.to) || 3.4;
+  function drawHud(t, f) {
+    const ctx = hctx; ctx.setTransform(S, 0, 0, S, 0, 0); ctx.clearRect(0, 0, 1080, 1920);
+    if (!(cfg.hook && cfg.hook.wait) || t > hookEnd) return false;
+    const kick = A('kick', f), out = smooth(hookEnd - 0.45, hookEnd, t), a = 1 - out;
+    const gold = hasAccent ? '#e9c47c' : '#dfe3e9';
+    const y = (cfg.hook.y || 1240) - 60 * easeInOut(out);
+    const wt = Math.floor(waitT), big = (cfg.hook.text || 'WAIT FOR') + ' ' + Math.floor(wt / 60) + ':' + String(wt % 60).padStart(2, '0');
+    ctx.save(); ctx.translate(L.cx, y); const sc = 1 + 0.07 * kick + 0.12 * impactAt(t, 0.12); ctx.scale(sc, sc);
+    const ft = fitSpaced(ctx, big, 900, 'Orbitron', 88, 8, 900);
+    ctx.font = ft.font; const tw = spacedWidth(ctx, big, ft.spacing);
+    const bw = tw + 90, bh = 138;
+    ctx.globalAlpha = a * 0.92; ctx.fillStyle = 'rgba(4,5,7,0.9)'; roundRect(ctx, -bw / 2, -bh / 2 - 22, bw, bh, 20); ctx.fill();
+    ctx.globalAlpha = a; ctx.lineWidth = 4; ctx.strokeStyle = gold;
+    ctx.shadowColor = hasAccent ? 'rgba(255,185,80,0.95)' : 'rgba(255,255,255,0.8)'; ctx.shadowBlur = 26 + 30 * kick;
+    roundRect(ctx, -bw / 2, -bh / 2 - 22, bw, bh, 20); ctx.stroke(); ctx.shadowBlur = 0;
+    // RGB split ghosts on kicks
+    const g = 5 + 16 * kick;
+    if (kick > 0.05) {
+      ctx.globalCompositeOperation = 'lighter';
+      drawSpaced(ctx, big, -g, 4, ft.font, ft.size, ft.spacing, 'rgba(255,60,60,0.35)', () => ({ a: a * kick, dy: 0 }), true);
+      drawSpaced(ctx, big, g, 4, ft.font, ft.size, ft.spacing, 'rgba(60,200,255,0.35)', () => ({ a: a * kick, dy: 0 }), true);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    ctx.shadowColor = 'rgba(255,255,255,0.45)'; ctx.shadowBlur = 16;
+    const tf = t > 0.05 ? chromeGradient(ctx, 4, ft.size) : chromeGradient(ctx, 4, ft.size);
+    drawSpaced(ctx, big, 0, 4, ft.font, ft.size, ft.spacing, tf, () => ({ a, dy: 0 }), true);
+    ctx.shadowBlur = 0;
+    // sub line: headphones icon + text
+    const sub = cfg.hook.sub || 'USE HEADPHONES';
+    ctx.font = '700 34px Rajdhani'; const sw = spacedWidth(ctx, sub, 10);
+    const ix = -sw / 2 - 34, iy = 96;
+    ctx.globalAlpha = a * 0.85; ctx.fillStyle = 'rgba(4,5,7,0.9)'; roundRect(ctx, ix - 34, iy - 34, sw + 96, 52, 26); ctx.fill(); ctx.globalAlpha = a;
+    ctx.strokeStyle = gold; ctx.fillStyle = gold; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(ix, iy - 8, 15, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
+    roundRect(ctx, ix - 18, iy - 10, 8, 15, 3); ctx.fill(); roundRect(ctx, ix + 10, iy - 10, 8, 15, 3); ctx.fill();
+    drawSpaced(ctx, sub, 20, iy + 4, '700 34px Rajdhani', 34, 10, gold, () => ({ a: a * (0.8 + 0.2 * Math.sin(t * 12)), dy: 0 }));
+    ctx.restore(); ctx.globalAlpha = 1;
+    return true;
+  }
+
   function drawText(t, f, camVel) {
     const ctx = tctx; ctx.setTransform(S, 0, 0, S, 0, 0); ctx.clearRect(0, 0, 1080, 1920);
     const intro = t - 1.1;
@@ -931,13 +987,16 @@ async function create(canvas, cfg, an, opts = {}) {
       const sz = 96 * (1 + 0.05 * Math.exp(-(1 - pop) / 0.1));
       ctx.save();
       ctx.translate(L.cx, L.timerY); ctx.scale(sz / 96, sz / 96); ctx.translate(-L.cx, -L.timerY);
-      drawSpaced(ctx, txt, L.cx, L.timerY, '700 96px Orbitron', 96, 6, chromeGradient(ctx, L.timerY, 96), () => ({ a: timerA * flick, dy: 0 }), true);
+      const hotT = t - waitT, hot = hotT >= 0 && hotT < 2.2 && hasAccent;
+      if (hot) { ctx.shadowColor = 'rgba(255,190,90,0.9)'; ctx.shadowBlur = 30 * Math.exp(-hotT / 0.6) + 8; }
+      drawSpaced(ctx, txt, L.cx, L.timerY, '700 96px Orbitron', 96, 6, (hot ? goldGradient : chromeGradient)(ctx, L.timerY, 96), () => ({ a: timerA * flick, dy: 0 }), true);
+      ctx.shadowBlur = 0;
       ctx.restore();
     }
     // small handle watermark under the countdown
     if (cfg.handle && timerA > 0.001) drawSpaced(ctx, cfg.handle, L.cx, L.timerY + 72, '600 24px Rajdhani', 24, 7, hasAccent ? '#c9a25a' : '#9aa0a8', () => ({ a: 0.55 * timerA, dy: 0 }));
     if (cfg.prompt !== false) drawPrompt(ctx, t);
-    if (cfg.hook !== false) drawHook(ctx, t);
+    if (cfg.hook !== false && !(cfg.hook && cfg.hook.wait)) drawHook(ctx, t);
     // end card
     if (endP > 0) {
       const e = t - endStart;
@@ -985,7 +1044,7 @@ async function create(canvas, cfg, an, opts = {}) {
     let u = P.bg.u;
     gl.uniform2f(u.uRes, W, H); gl.uniform2f(u.uCenter, center[0], center[1]); gl.uniform1f(u.uR, eR * S);
     gl.uniform1f(u.uT, t); gl.uniform1f(u.uBass, bass); gl.uniform1f(u.uKick, Math.max(kick, imp)); gl.uniform1f(u.uSlow, slow); gl.uniform1f(u.uEnd, endP); gl.uniform3f(u.uAccent, ...accent);
-    gl.uniform1f(u.uTun, cumW[f] * 0.09 * (cfg.tunnel ?? 1)); gl.uniform1f(u.uBH, (cfg.blackhole ?? 1) * 0.9 * (1 - 0.4 * endP) * (introD && t < introD ? 1 + 1.6 * (1 - easeInOut(t / introD)) : 1)); { const bp = bhPos(t); gl.uniform2f(u.uBHC, bp[0] * S, (1920 - bp[1]) * S); gl.uniform1f(u.uBHRad, (cfg.bhR || 105) * S * (1 + 0.02 * bass)); }
+    gl.uniform1f(u.uTun, cumW[f] * 0.09 * (cfg.tunnel ?? 1)); gl.uniform1f(u.uBH, (cfg.blackhole ?? 1) * 0.9 * (1 - 0.4 * endP) * (introD && t < introD ? 1 + 0.9 * (1 - easeInOut(t / introD)) : 1)); { const bp = bhPos(t); gl.uniform2f(u.uBHC, bp[0] * S, (1920 - bp[1]) * S); gl.uniform1f(u.uBHRad, (cfg.bhR || 105) * S * (1 + 0.02 * bass)); }
     gl.uniform1f(u.uJet, 0.2 + 0.9 * kick + 1.3 * imp);
     { const pp = cfg.planetPos || [880, 600]; const on = cfg.planet ?? 1; gl.uniform3f(u.uPl, (pp[0] + noise1(t * 0.04, 11) * 12) * S, (1920 - pp[1] - noise1(t * 0.04, 4) * 8) * S, on ? (cfg.planetR || 66) * S : 0); }
     { let ar = 0, seed = 0; for (const k of an.kicks) { const a = t - k; if (a < 0) break; if (a < 0.22) { const kv = A('kick', Math.round(k * fps) + 1); const isI = impacts.some(m => Math.abs(m.t - k) < 0.1); const w = isI ? 1.3 : (kv > 0.4 ? 0.5 + kv : 0); if (w > 0) { const v = w * Math.exp(-a / 0.08) * (0.65 + 0.35 * Math.cos(a * 90)); if (v > ar) { ar = v; seed = k * 13.37 % 97; } } } }
@@ -1092,7 +1151,7 @@ async function create(canvas, cfg, an, opts = {}) {
     gl.uniform2f(u.uRes, W, H); gl.uniform2f(u.uPivot, center[0] / W, center[1] / H);
     gl.uniform4f(u.uCam, ...camNow); gl.uniform4f(u.uCamPrev, ...camPrev);
     gl.uniform1f(u.uT, t); gl.uniform1f(u.uFrame, f); gl.uniform1f(u.uFlash, imp * 0.9);
-    const fade = smooth(0.0, introD ? 0.12 : 0.5, t) * (1 - smooth(dur - 0.6, dur - 0.05, t));
+    const fade = (introD ? 1 : smooth(0.0, 0.5, t)) * (1 - smooth(dur - 0.6, dur - 0.05, t));
     gl.uniform1f(u.uFade, fade); gl.uniform1f(u.uKick, Math.max(kick, imp));
     gl.uniform1f(u.uBloomAmt, 0.32 + 0.18 * bass + 0.35 * imp); gl.uniform1f(u.uZoomBlur, 0.006 * kick + 0.03 * imp + (introD && t < introD ? 0.06 * Math.sin(Math.PI * clamp(t / introD)) : 0));
     const tint = cfg.tint || [0.92, 0.93, 0.95]; gl.uniform3f(u.uAccent, ...accent); gl.uniform3f(u.uTint, tint[0], tint[1], tint[2]);
@@ -1122,6 +1181,16 @@ async function create(canvas, cfg, an, opts = {}) {
     gl.uniform1f(u.uBHF, 0.0); gl.uniform1f(u.uBHR, eR * S); gl.uniform1f(u.uBHBass, bass);
     bindTex(2, mips[3].tex); gl.uniform1i(u.uFlare, 2);
     draw();
+    // 8) screen-locked hook overlay
+    if (drawHud(t, f)) {
+      gl.bindTexture(gl.TEXTURE_2D, hudTex);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, hudCanvas);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.useProgram(P.copy.p); bindTex(0, hudTex); gl.uniform1i(P.copy.u.uTex, 0); draw();
+      gl.disable(gl.BLEND);
+    }
   }
 
   return { render, frames, fps, W, H };

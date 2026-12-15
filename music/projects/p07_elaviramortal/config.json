@@ -1,0 +1,44 @@
+{
+  "title": "ELA VIRA MORTAL",
+  "artist": "DJ Vil\u00e3o DS, MC Zudo Bolad\u00e3o, DJ Magrin Da DZ7",
+  "brand": "VANTA",
+  "handle": "@vanta_musicc",
+  "logo": "logo.png",
+  "music": "song.m4a",
+  "musicStart": 0.0,
+  "duration": 35.2,
+  "endCard": 3.5,
+  "timer": "up",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "tint": [
+    0.92,
+    0.93,
+    0.95
+  ],
+  "output": "p07_elaviramortal_vanta_9x16.mp4",
+  "fadeIn": 0.8,
+  "fadeOut": 0.9,
+  "accent": [
+    1.0,
+    0.74,
+    0.34
+  ],
+  "maxSizeMB": 25,
+  "part": 7,
+  "songName": "ELA VIRA MORTAL (SLOWED)",
+  "logo2": "auto",
+  "logoScale": 0.8,
+  "hashtags": [
+    "#music",
+    "#phonk",
+    "#slowed",
+    "#funk",
+    "#phonk_music"
+  ],
+  "loop": true,
+  "hook": {
+    "wait": true
+  }
+}
