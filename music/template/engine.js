@@ -33,10 +33,41 @@ const FS_BG = `#version 300 es
 precision highp float;
 in vec2 vUv; out vec4 o;
 uniform vec2 uRes, uCenter; uniform float uR, uT, uBass, uKick, uSlow, uEnd; uniform vec3 uAccent;
+uniform float uTun, uArc, uArcSeed;
 ${NOISE}
 void main(){
   vec2 px = vUv*uRes; vec2 p = (px-uCenter)/uR; float r = length(p);
   vec3 col = vec3(0.010,0.011,0.014);
+  // chrome tunnel: rounded squares flying out from the emblem, pushed by the bass
+  {
+    float ang = uT*0.07; mat2 rm = mat2(cos(ang),-sin(ang),sin(ang),cos(ang));
+    vec2 q = rm*p; vec2 aq = abs(q);
+    float d = pow(pow(aq.x,4.)+pow(aq.y,4.), 0.25);
+    for(int i=0;i<7;i++){
+      float ph = fract(float(i)/7. + uTun);
+      float rk = 1.05*exp(ph*2.6);
+      float wd = 0.012*rk + 0.004;
+      float g = exp(-pow((d-rk)/wd,2.)) + 0.25*exp(-pow((d-rk)/(wd*6.),2.));
+      float a = smoothstep(0.0,0.15,ph)*(1.-smoothstep(0.7,1.0,ph));
+      vec3 tc = (i%2==0) ? uAccent : vec3(0.85,0.9,1.0);
+      col += tc*g*a*(0.035+0.12*uBass+0.12*uKick)*(1.-uEnd*0.7)*smoothstep(1.0,1.2,r);
+    }
+  }
+  // lightning arcs off the ring on hard kicks
+  if(uArc > 0.01){
+    for(int i=0;i<4;i++){
+      float fi = float(i);
+      float th0 = hash12(vec2(uArcSeed, fi))*6.2832;
+      float th = atan(p.y,p.x);
+      float dth = mod(th - th0 + 3.14159, 6.28318) - 3.14159;
+      float len = 1.2 + 0.9*hash12(vec2(uArcSeed, fi+9.));
+      float jag = (fbm(vec2(r*4.0, uArcSeed*7.+fi*3.))-0.5)*0.55 + (vnoise(vec2(r*18., uArcSeed+fi))-0.5)*0.12;
+      float dd = abs(dth - jag/max(r,0.6))*r*uR;
+      float on = smoothstep(1.0,1.08,r)*(1.-smoothstep(len-0.3,len,r));
+      float core = exp(-dd*dd/9.)*on, glow = exp(-dd*dd/400.)*on;
+      col += mix(vec3(0.9,0.95,1.0), uAccent, 0.35)*(core*1.4 + glow*0.25)*uArc;
+    }
+  }
   col += vec3(0.85,0.9,1.0)*exp(-r*r*0.22)*(0.02+0.04*uBass);
   // drifting smoke
   vec2 q = px/uRes.y*2.4;
@@ -268,6 +299,7 @@ uniform float uT, uFrame, uFlash, uFade, uKick, uBloomAmt, uZoomBlur, uGlitch, u
 uniform sampler2D uFlare; uniform vec4 uWave[3];
 uniform vec3 uTint, uAccent;
 uniform vec4 uBlob[6]; uniform vec4 uBlob2[6];
+uniform vec3 uShat;
 ${NOISE}
 vec2 camMap(vec2 uv, vec4 cam){
   vec2 p = (uv-uPivot)*uRes;
@@ -287,6 +319,28 @@ float blob(vec2 px, vec4 b, vec4 b2){
 }
 void main(){
   vec2 uv = vUv;
+  // glass shatter on the drop: voronoi shards push out from the emblem, crack lines flash
+  float crack = 0.; float shardLit = 0.;
+  if(uShat.x > 0.002 || uShat.y > 0.002){
+    vec2 pq = (uv-uPivot)*uRes; float pr = length(pq)/(uRes.y*0.06);
+    vec2 sp = vec2(log(max(pr,0.05))*2.4, atan(pq.y,pq.x)*2.6);
+    vec2 cell = floor(sp), fr = fract(sp);
+    float d1 = 9., d2 = 9.; vec2 cid = vec2(0.);
+    for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){
+      vec2 g = vec2(i,j); vec2 cc = cell+g; cc.y = mod(cc.y, 16.);
+      vec2 o2 = vec2(hash12(cc+uShat.z), hash12(cc+uShat.z+17.));
+      vec2 rp = g+o2-fr; float dd = dot(rp,rp);
+      if(dd<d1){ d2=d1; d1=dd; cid=cc; } else if(dd<d2) d2=dd;
+    }
+    float edge = sqrt(d2)-sqrt(d1);
+    vec2 dir = pq/max(length(pq),1.); float rr = hash12(cid+3.1);
+    float near = smoothstep(1.5,3.5,pr);
+    uv -= dir*uShat.x*(0.012+0.035*rr)*near/vec2(1.,uRes.y/uRes.x);
+    uv += (vec2(hash12(cid+5.),hash12(cid+8.))-0.5)*uShat.x*0.018*near;
+    float keep = step(0.3, hash12(cid+11.));
+    crack = (1.-smoothstep(0.0,0.035*(1.+0.25*pr*0.2),edge))*uShat.y*near*keep*exp(-pr*0.05);
+    shardLit = (rr>0.75 ? 1. : 0.)*uShat.y*0.25*near;
+  }
   // glitch: horizontal slice offsets for a few frames on drops
   if(uGlitch > 0.02){
     float sl = floor(uv.y*36.0);
@@ -344,6 +398,7 @@ void main(){
   col *= mix(0.35, 1.0, vig);
   float gr = hash12(px + fract(uFrame*0.6180339)*917.) - 0.5;
   col += gr*0.022;
+  col += mix(vec3(1.), uAccent, 0.3)*(crack*0.75 + shardLit*0.12);
   col *= uFade;
   col += (hash12(px*1.7+uFrame) - 0.5)/255.;
   o = vec4(clamp(col,0.,1.), 1.);
@@ -719,6 +774,32 @@ async function create(canvas, cfg, an, opts = {}) {
     ctx.restore(); ctx.globalAlpha = 1; ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
   }
 
+  // hook (0-2.6 s): boxed "USE HEADPHONES" slam with a drawn headphone icon
+  const hk = Object.assign({ text: 'USE HEADPHONES', sub: 'WAIT FOR THE DROP', from: 0.15, to: 2.7, y: 1225 }, cfg.hook || {});
+  function drawHook(ctx, t) {
+    const e = t - hk.from, D = hk.to - hk.from; if (e < 0 || e > D) return;
+    const slam = easeOutBack(e / 0.28), outP = 1 - smooth(D - 0.35, D, e), a = clamp(e / 0.08) * outP;
+    const gold = hasAccent ? '#e9c47c' : '#dfe3e9';
+    ctx.save(); ctx.translate(L.cx, hk.y); const sc = 1.6 - 0.6 * slam; ctx.scale(sc, sc);
+    const ft = fitSpaced(ctx, hk.text, 900, 'Orbitron', 50, 10, 640);
+    ctx.font = ft.font; const tw = spacedWidth(ctx, hk.text, ft.spacing);
+    const bw = tw + 160, bh = 96;
+    ctx.globalAlpha = a * 0.9; ctx.fillStyle = 'rgba(5,6,8,0.92)'; roundRect(ctx, -bw / 2, -bh / 2 - 8, bw, bh, 18); ctx.fill();
+    ctx.globalAlpha = a; ctx.lineWidth = 3; ctx.strokeStyle = gold; ctx.shadowColor = hasAccent ? 'rgba(255,190,90,0.8)' : 'rgba(255,255,255,0.7)'; ctx.shadowBlur = 22 + 20 * Math.exp(-e / 0.2);
+    roundRect(ctx, -bw / 2, -bh / 2 - 8, bw, bh, 18); ctx.stroke(); ctx.shadowBlur = 0;
+    // headphones icon
+    const ix = -bw / 2 + 52, iy = -6; ctx.strokeStyle = gold; ctx.lineWidth = 4.5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(ix, iy + 4, 20, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
+    ctx.fillStyle = gold; roundRect(ctx, ix - 24, iy + 2, 10, 20, 4); ctx.fill(); roundRect(ctx, ix + 14, iy + 2, 10, 20, 4); ctx.fill();
+    ctx.shadowColor = 'rgba(255,255,255,0.4)'; ctx.shadowBlur = 14;
+    drawSpaced(ctx, hk.text, 40, 12, ft.font, ft.size, ft.spacing, chromeGradient(ctx, 12, ft.size),
+      i => { const p = easeOutCubic((e - 0.05 - i * 0.025) / 0.22); return { a: a * p, dy: (1 - p) * -16 }; });
+    ctx.shadowBlur = 0;
+    const sp = easeOutCubic((e - 0.5) / 0.4);
+    drawSpaced(ctx, hk.sub, 0, 78, '600 28px Rajdhani', 28, 10, gold, () => ({ a: a * sp * (0.75 + 0.25 * Math.sin(e * 14)), dy: 0 }));
+    ctx.restore(); ctx.globalAlpha = 1;
+  }
+
   function drawText(t, f, camVel) {
     const ctx = tctx; ctx.setTransform(S, 0, 0, S, 0, 0); ctx.clearRect(0, 0, 1080, 1920);
     const intro = t - 1.1;
@@ -759,6 +840,7 @@ async function create(canvas, cfg, an, opts = {}) {
     // small handle watermark under the countdown
     if (cfg.handle && timerA > 0.001) drawSpaced(ctx, cfg.handle, L.cx, L.timerY + 72, '600 24px Rajdhani', 24, 7, hasAccent ? '#c9a25a' : '#9aa0a8', () => ({ a: 0.55 * timerA, dy: 0 }));
     if (cfg.prompt !== false) drawPrompt(ctx, t);
+    if (cfg.hook !== false) drawHook(ctx, t);
     // end card
     if (endP > 0) {
       const e = t - endStart;
@@ -806,6 +888,10 @@ async function create(canvas, cfg, an, opts = {}) {
     let u = P.bg.u;
     gl.uniform2f(u.uRes, W, H); gl.uniform2f(u.uCenter, center[0], center[1]); gl.uniform1f(u.uR, eR * S);
     gl.uniform1f(u.uT, t); gl.uniform1f(u.uBass, bass); gl.uniform1f(u.uKick, Math.max(kick, imp)); gl.uniform1f(u.uSlow, slow); gl.uniform1f(u.uEnd, endP); gl.uniform3f(u.uAccent, ...accent);
+    gl.uniform1f(u.uTun, cumW[f] * 0.09 * (cfg.tunnel ?? 1)); 
+    { let ar = 0, seed = 0; for (const k of an.kicks) { const a = t - k; if (a < 0) break; if (a < 0.22) { const kv = A('kick', Math.round(k * fps) + 1); const isI = impacts.some(m => Math.abs(m.t - k) < 0.1); const w = isI ? 1.3 : (kv > 0.4 ? 0.5 + kv : 0); if (w > 0) { const v = w * Math.exp(-a / 0.08) * (0.65 + 0.35 * Math.cos(a * 90)); if (v > ar) { ar = v; seed = k * 13.37 % 97; } } } }
+      for (const im of impacts) { const a = t - im.t; if (a >= 0 && a < 0.4) { const v = 1.4 * im.w * Math.exp(-a / 0.12); if (v > ar) { ar = v; seed = im.t * 3.1 % 97; } } }
+      gl.uniform1f(u.uArc, ar * (cfg.arcs ?? 1) * (1 - endP)); gl.uniform1f(u.uArcSeed, seed); }
     draw();
     target(scene); gl.useProgram(P.copy.p); bindTex(0, bgT.tex); gl.uniform1i(P.copy.u.uTex, 0); draw();
 
@@ -932,6 +1018,8 @@ async function create(canvas, cfg, an, opts = {}) {
     }
     gl.uniform4fv(u.uWave, wv);
     gl.uniform1f(u.uGlitch, impactAt(t, 0.09) * (cfg.glitch ?? 1));
+    { let sx = 0, sy = 0, sz = 0; for (const im of impacts) { const a = t - im.t; if (a < 0 || a > 1.2 || im.w < 0.75) continue; const k = a / 0.13; sx = Math.max(sx, im.w * k * Math.exp(1 - k)); sy = Math.max(sy, im.w * Math.exp(-a / 0.3)); sz = im.t * 7.1 % 50; }
+      gl.uniform3f(u.uShat, sx * (cfg.shatter ?? 1), sy * (cfg.shatter ?? 1), sz); }
     gl.uniform1f(u.uFlareAmt, (0.12 * bass + 0.55 * kick + 1.1 * imp) * (1 - 0.5 * endP) * (cfg.flare ?? 1));
     gl.uniform1f(u.uLeak, 0.4 + 0.6 * slow);
     bindTex(2, mips[3].tex); gl.uniform1i(u.uFlare, 2);
