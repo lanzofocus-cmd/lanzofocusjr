@@ -921,7 +921,7 @@ async function create(canvas, cfg, an, opts = {}) {
     const kick = A('kick', f), out = smooth(hookEnd - 0.45, hookEnd, t), a = 1 - out;
     const gold = hasAccent ? '#e9c47c' : '#dfe3e9';
     const y = (cfg.hook.y || 1240) - 60 * easeInOut(out);
-    const wt = Math.floor(waitT), big = (cfg.hook.text || 'WAIT FOR') + ' ' + Math.floor(wt / 60) + ':' + String(wt % 60).padStart(2, '0');
+    const wt = Math.floor(waitT), big = cfg.hook.big || ((cfg.hook.text || 'WAIT FOR') + ' ' + Math.floor(wt / 60) + ':' + String(wt % 60).padStart(2, '0'));
     ctx.save(); ctx.translate(L.cx, y); const sc = 1 + 0.07 * kick + 0.12 * impactAt(t, 0.12); ctx.scale(sc, sc);
     const ft = fitSpaced(ctx, big, 900, 'Orbitron', 88, 8, 900);
     ctx.font = ft.font; const tw = spacedWidth(ctx, big, ft.spacing);
