@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Free local voiceover with Kokoro (open source, runs offline, no credits).
 
-Usage: python3 tts/speak.py projects/<name> [voice] [speed]
+Usage: python3 tts/speak.py projects/<name> [voice] [speed] [natural]
+  natural = phrase-by-phrase delivery (tts/perform.py) + narrator mastering (tts/master.py). The house voice is
+  "af_alloy:0.65,af_heart:0.35" (blends are written name:weight,name:weight) at speed ~1.25-1.4 for Shorts.
 Voices each entry of LINES in <project>/scenes.py separately, joins them with pauses, and writes
 <project>/voiceover.mp3 and <project>/timings.json (exact line timings, so make_timings.py is not needed).
 
@@ -14,12 +16,15 @@ import importlib.util, json, os, subprocess, sys
 import numpy as np
 import soundfile as sf
 from kokoro_onnx import Kokoro
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import perform, master
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 proj = sys.argv[1]
 voice = sys.argv[2] if len(sys.argv) > 2 else "af_heart"
 speed = float(sys.argv[3]) if len(sys.argv) > 3 else 0.92
+NATURAL = len(sys.argv) > 4 and sys.argv[4] == "natural"
 INTRO = 3.0  # overridden by INTRO in scenes.py (vertical Shorts start the voice at 0)
 
 spec = importlib.util.spec_from_file_location("scenes", os.path.join(proj, "scenes.py"))
@@ -41,7 +46,10 @@ for i, line in enumerate(lines):
         audio.append(s)
         t += len(s) / sr
         continue
-    s, sr = k.create(line, voice=voice, speed=speed, lang=lang)
+    if NATURAL:
+        s, sr = perform.perform(k, line, voice, speed, lang)
+    else:
+        s, sr = k.create(line, voice=voice, speed=speed, lang=lang)
     # trim leading/trailing near-silence
     idx = np.where(np.abs(s) > 0.01)[0]
     if len(idx):
@@ -57,7 +65,10 @@ for i, line in enumerate(lines):
         t += gap
 wav = os.path.join(proj, "voiceover.wav")
 sf.write(wav, np.concatenate(audio), sr)
-subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", wav, "-b:a", "160k", os.path.join(proj, "voiceover.mp3")], check=True)
+if NATURAL:
+    master.master(wav, os.path.join(proj, "voiceover.mp3"))
+else:
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", wav, "-b:a", "160k", os.path.join(proj, "voiceover.mp3")], check=True)
 os.remove(wav)
 json.dump({"intro": INTRO, "segments": segs, "end": round(INTRO + t + 2.8, 2)},
           open(os.path.join(proj, "timings.json"), "w"), indent=1)

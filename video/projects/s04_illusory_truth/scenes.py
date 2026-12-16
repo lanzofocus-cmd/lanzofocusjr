@@ -16,7 +16,7 @@ FORMAT = "9:16"
 TITLE = ("YOUR BRAIN DOESN'T", "ALWAYS KNOW WHAT'S TRUE")
 OUTPUT = "334_Your_Brain_Doesnt_Always_Know_Whats_True_9x16.mp4"
 MUSIC = "twofaced"
-INTRO = 0.0            # the voice starts on frame 0 (it IS the hook)
+INTRO = 2.6            # cold open: 2.6 s of pure mystery (the statue, the sky) BEFORE any narration
 SILENT_SECONDS = 1.8   # the end card
 DROP_LINE = 16         # "Ask what actually proves it."
 SILENCE = (11, 11)     # the mirror cracks: sudden silence
@@ -69,11 +69,13 @@ def statue(d, x, gy, hpx, a, glow_a=0.0):
 
 
 def cam(k):
-    return lerp(1.7, 11.0, k), lerp(640, 330, k)
+    return lerp(1.7, 11.0, k), lerp(790, 430, k)
 
 
-def city(d, t, dur, k, n_vis, a=1.0, speaking=True, char=True, shake=0.0, t_char=0.0):
+def city(d, t, dur, k, n_vis, a=1.0, speaking=True, char=True, shake=0.0, t_char=0.0, low=None):
     h, hz = cam(k)
+    if low is not None:  # low, heroic camera for the cold open
+        h = low
     # sky: clearly blue
     for i in range(30):
         y = i * (hz / 30)
@@ -135,27 +137,40 @@ def bubble_gold(d, x, y, text, a):
     d.text((x, y), text, font=f, fill=col(GOLD, a), anchor="mm")
 
 
-def sc_city(d, t, dur):
-    k = ease((t - 2.2) / max(0.5, dur - 2.4)) ** 1.3
-    frac = clamp((t - 1.6) / max(0.5, dur - 1.6 - 0.3))
-    n = int(len(STAT) * frac ** 2.2)
-    x, gy, hpx = city(d, t, dur, k, n, t_char=t)
-    # the statue speaks (and repeats)
-    if 0.7 < t < dur - 1.7:
-        ay = ramp(t, 0.7, 0.2) * (1 - ramp(t, dur - 2.2, 0.4))
-        rep = 1.0 + 0.04 * math.sin(t * 14) if t > 1.6 else 1.0
-        bubble_gold(d, x, gy - hpx - 80, "THE SKY IS GREEN.", ay * min(1, rep))
-        if t > 1.6:
+def city_scene(d, T, total, hook=False):
+    """One continuous shot: T runs from 0 (cold open) through scene 0; `total` is the length of the whole shot."""
+    k = 0.0 if hook else ease((T - 3.2) / max(0.5, total - 3.2 - 0.4)) ** 1.3
+    frac = clamp((T - 1.6) / max(0.5, total - 1.6 - 0.3))
+    n = int(len(STAT) * frac ** 1.8)
+    low = lerp(0.8, 1.7, ease(T / 2.6)) if hook else None
+    x, gy, hpx = city(d, T, total, k, n, t_char=T, low=low)
+    if 0.9 < T < total - 1.7:  # the statue speaks (and repeats)
+        ay = ramp(T, 0.9, 0.2) * (1 - ramp(T, total - 2.2, 0.4))
+        rep_ = 1.0 + 0.04 * math.sin(T * 14) if T > 1.7 else 1.0
+        bubble_gold(d, x, gy - hpx - 80, "THE SKY IS GREEN.", ay * min(1, rep_))
+        if T > 1.7:
             for i in range(3):
-                q = ((t - 1.6) * 0.9 + i / 3) % 1
+                q = ((T - 1.7) * 0.9 + i / 3) % 1
                 r = 80 + 300 * q
                 d.ellipse([x - r, gy - hpx * 0.5 - r * 0.6, x + r, gy - hpx * 0.5 + r * 0.6], outline=col(GOLD, 0.35 * (1 - q)), width=3)
-    # on-screen question at the end
-    q = ramp(t, dur - 1.7, 0.3)
-    if q > 0:
-        w = 430
-        d.rounded_rectangle([CX - w, 262, CX + w, 372], 30, fill=(0, 0, 0, int(220 * q)), outline=col(WHITE, q), width=4)
-        tx(d, CX, 317, "WOULD YOU BELIEVE IT?", 56, q)
+    if not hook:
+        q = ramp(T, total - 1.7, 0.3)
+        if q > 0:
+            w = 430
+            d.rounded_rectangle([CX - w, 262, CX + w, 372], 30, fill=(0, 0, 0, int(220 * q)), outline=col(WHITE, q), width=4)
+            tx(d, CX, 317, "WOULD YOU BELIEVE IT?", 56, q)
+    return x, gy, hpx
+
+
+def s_cold_open(d, T, dur):
+    city_scene(d, T, 5.0, hook=True)
+    f = clamp(1 - T / 0.18)  # the first frame hits like a door slamming
+    if f > 0:
+        d.rectangle([0, 0, W, H], fill=col(WHITE, 0.7 * f))
+
+
+def sc_city(d, t, dur):
+    city_scene(d, t + INTRO, dur + INTRO)
 
 
 def sc_freeze(d, t, dur):  # "And the strange part?" — everything freezes
@@ -637,3 +652,5 @@ SPEC = [
 
 LINES = [s[0] for s in SPEC]
 SCENES = [fn if fn is sc_follow else with_caption(fn, text, acc) for text, fn, acc in SPEC]
+
+HOOK = s_cold_open
