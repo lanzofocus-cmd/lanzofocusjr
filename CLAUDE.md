@@ -60,6 +60,25 @@ Updated by the user; supplied scripts are still used word for word.
   claim accurate and supported; explanation understandable; personal lesson justified, not exaggerated; visuals original
   and meaningful; pacing holds; memorable ending; nothing removable. Revise if any important check fails.
 
+## Third style reference: the "stone skipping" video (user's example for the new curiosity-gap format)
+Seen from frames and on-screen captions only (audio not analysed). 9:16, 720x1280, ~70 s.
+- **Hook = unexplained physical scene, not the lesson:** a photoreal 3D man skips a stone across a sunset sea, slow
+  motion, word-by-word captions ("When you skip a stone across sea... it sinks because...") that set up a puzzle
+  ("But who slows you down? You do. Stay with me...").
+- **Switch to the explanation:** hard cut to black, flat white stick figure on a cliff edge with a thin sea line; red as
+  the single accent colour (key words, rings, gauge arcs, X marks). The metaphor is mapped literally: each thrown stone is
+  a labelled habit (STUDY, GYM, FOOD) that skips, loses speed, sinks.
+- **Visual explanations of the mechanism:** a speed gauge that drops with each bounce, a habit-strength curve that
+  barely dips after one missed day with the study cited on screen, tick/cross marks for "one skip, the skip after the
+  skip", comment bubbles and a phone for the social angle, small cards (SCROLL / SEMESTER, GAMES / WEEKEND).
+- **Caption style:** big bold headline words (some red, some outlined), small lowercase connective captions, short
+  lines revealed word by word, lots of pattern interrupts (spotlight, rings, camera lurches).
+- **Ending:** a concrete, small action ("1 hour of studying. 1 workout. That's all it takes to pick up speed again"),
+  then the opening metaphor resolved (a stone with speed bounces again).
+- The sample has another account's watermark; we never copy it (ours is @lanzofocusjr). Format is vertical; ours
+  stays 16:9 unless the user asks for 9:16.
+- Any study or physics claim used in our own version must be looked up and cited accurately first.
+
 ## Pipeline (`video/`)
 Each video lives in `video/projects/<name>/` with `scenes.py`, `voiceover.mp3` and `timings.json`.
 Batch videos are named `projects/b<batch>_<nn>_<slug>/` and output `<nn>_<Title>_16x9.mp4`.
