@@ -37,6 +37,29 @@
   tag, cross, count), `battery`, `beam` (lbl, tags). Use them in hooks and in body scenes.
 - Sample: `projects/demo_new_hook` (video 151 re-cut with the new hook + two faced).
 
+## Scriptwriting rules (when LanzoFocus asks me to write the script, not when they supply it)
+Updated by the user; supplied scripts are still used word for word.
+- **Concept:** a real curiosity gap, surprising explanation, psychological phenomenon, counterintuitive truth, unusual
+  story or evidence-based insight. One central idea per script. No generic motivation without a genuinely fresh angle.
+- **Facts:** research every factual claim before writing (WebSearch via ToolSearch). Never invent studies, statistics,
+  experiments or science. Keep established research separate from personal interpretation and motivational advice; don't
+  force a motivational lesson onto scientific information.
+- **Hook (first 1-3 s):** provocative statement, unusual question, surprising claim, contradiction or unexplained event.
+  The opening visual need not show the lesson (impossible situation, mysterious event, unexpected object); reveal the
+  link to the subject gradually. No generic introduction, don't explain the whole topic at once.
+- **Narration:** simple, conversational, every sentence adds information, curiosity, story or payoff. Concrete examples,
+  not vague motivation. No repetition, filler, fake-deep quotes or needless drama. Build to one clear realization.
+- **Animation direction:** design visuals around the narration. Opening visually distinct from the explanation; every
+  scene adds information or curiosity; use visual demonstrations for complicated ideas. Avoid repetitive running
+  figures, generic staircases, random floating text. Give precise, followable directions.
+- **Retention:** curiosity before explanation, new information throughout, pattern interrupts and reveals, cut anything
+  that doesn't serve the story, never stretch to a duration.
+- **Ending:** one strong takeaway that the explanation earned (not a repeat of the hook), then a natural CTA that also
+  invites following LanzoFocus.
+- **Before delivering, check:** compelling hook; first visual makes someone curious; opening connects naturally; every
+  claim accurate and supported; explanation understandable; personal lesson justified, not exaggerated; visuals original
+  and meaningful; pacing holds; memorable ending; nothing removable. Revise if any important check fails.
+
 ## Pipeline (`video/`)
 Each video lives in `video/projects/<name>/` with `scenes.py`, `voiceover.mp3` and `timings.json`.
 Batch videos are named `projects/b<batch>_<nn>_<slug>/` and output `<nn>_<Title>_16x9.mp4`.
