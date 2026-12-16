@@ -9,6 +9,8 @@ OUTNAME=$(python3 -c "import ast,sys;t=ast.parse(open('$PROJ/scenes.py').read())
 # optional MUSIC = "twofaced" | "vyzee" in scenes.py: a beat-cut track (tools_track.py) whose drop lands on the
 # line marked drop=True in SPEC (or on frame 0 when no line is marked); scene cuts and pulses follow its beats.
 MUSIC=$(python3 -c "import ast;t=ast.parse(open('$PROJ/scenes.py').read());print(([n.value.value for n in t.body if isinstance(n,ast.Assign) and isinstance(n.targets[0],ast.Name) and n.targets[0].id=='MUSIC']+[''])[0])")
+FORMAT=$(python3 -c "import ast;t=ast.parse(open('$PROJ/scenes.py').read());print(([n.value.value for n in t.body if isinstance(n,ast.Assign) and isinstance(n.targets[0],ast.Name) and n.targets[0].id=='FORMAT']+[''])[0])")
+if [ "$FORMAT" = "9:16" ]; then export LF_VERTICAL=1; fi
 mkdir -p output
 TMP=$(mktemp -d)
 if [ -n "$MUSIC" ]; then

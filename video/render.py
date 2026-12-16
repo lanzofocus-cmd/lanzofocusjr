@@ -10,7 +10,9 @@ timings.json: {"intro": seconds, "segments": [[start, end], ...]} (17 segments, 
 import json, math, subprocess, sys
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageChops
 
-W, H, FPS = 1920, 1080, 30
+import os
+VERTICAL = bool(os.environ.get("LF_VERTICAL"))  # set by build.sh when scenes.py has FORMAT = "9:16"
+W, H, FPS = (1080, 1920, 30) if VERTICAL else (1920, 1080, 30)
 WHITE = (255, 255, 255, 255)
 GREY = (120, 120, 120, 255)
 DIM = (70, 70, 70, 255)
@@ -173,7 +175,7 @@ def caption(d, lines, t, dur, y=170, size=64, accent=None, start=0.0, speak=0.6)
 
 
 # ---------------------------------------------------------------- scenes
-CY = 600  # icon centre line
+CY = 960 if VERTICAL else 600  # icon centre line
 
 
 TITLE = ("THE VERSION", "YOU'RE BECOMING")
@@ -493,6 +495,17 @@ def s_chosen(d, t, dur):
 
 
 def s_follow(d, t, dur):
+    if VERTICAL:
+        a = ramp(t, 0.1, 0.6)
+        d.text((W / 2, 700), "FOLLOW", font=font(64), fill=col((200, 200, 200, 255), a), anchor="mm")
+        d.text((W / 2, 800), "LANZOFOCUS", font=font(118), fill=col(WHITE, ramp(t, 0.4, 0.6)), anchor="mm")
+        caption(d, list(FOLLOW_SUB), t, dur, y=940, size=40, start=0.9, speak=min(0.7, 2.0 / max(dur, 0.1)))
+        k = ramp(t, dur * 0.55, 0.5)
+        bx, by = W / 2, 1080
+        d.rounded_rectangle([bx - 190, by - 46, bx + 190, by + 46], 46, fill=col(WHITE, k))
+        d.text((bx, by), "+ FOLLOW", font=font(40), fill=(0, 0, 0, int(255 * k)), anchor="mm")
+        polyline(d, [(W / 2 - 80, 1200), (W / 2 + 80, 1200)], ramp(t, 1.2, 1.2), WHITE, 4)
+        return
     a = ramp(t, 0.1, 0.6)
     d.text((W / 2, 330), "FOLLOW", font=font(70), fill=col((200, 200, 200, 255), a), anchor="mm")
     d.text((W / 2, 440), "LANZOFOCUS", font=font(150), fill=col(WHITE, ramp(t, 0.4, 0.6)), anchor="mm")
@@ -518,7 +531,8 @@ def make_background():
     bg = Image.new("RGB", (W, H), (0, 0, 0))
     glow = Image.new("L", (W, H), 0)
     gd = ImageDraw.Draw(glow)
-    gd.ellipse([W / 2 - 700, H / 2 - 480, W / 2 + 700, H / 2 + 480], fill=28)
+    gx, gy = (520, 760) if VERTICAL else (700, 480)
+    gd.ellipse([W / 2 - gx, H / 2 - gy, W / 2 + gx, H / 2 + gy], fill=28)
     glow = glow.filter(ImageFilter.GaussianBlur(220))
     return Image.merge("RGB", (glow, glow, glow))
 
@@ -567,7 +581,10 @@ def main():
         json.dump(starts, open(sys.argv[5], "w"))
     bg = make_background()
     wm_layer = Image.new("RGBA", (W, H))
-    ImageDraw.Draw(wm_layer).text((W - 60, H - 50), "@lanzofocusjr", font=font(26, False), fill=(255, 255, 255, 150), anchor="rm")
+    if VERTICAL:  # Shorts/Reels UI covers the bottom and right edges: watermark sits top-left
+        ImageDraw.Draw(wm_layer).text((56, 176), "@lanzofocusjr", font=font(30, False), fill=(255, 255, 255, 150), anchor="lm")
+    else:
+        ImageDraw.Draw(wm_layer).text((W - 60, H - 50), "@lanzofocusjr", font=font(26, False), fill=(255, 255, 255, 150), anchor="rm")
     nframes = int(math.ceil(end * FPS))
     proc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS),
                              "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE)

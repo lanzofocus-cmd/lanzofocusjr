@@ -22,8 +22,19 @@
   silence + soft heartbeat for lines i..j), `PAUSES = {i: seconds}` (longer pause after line i, read by tts/speak.py).
 - If the user sends a new audio file, find its drop and BPM (onset/energy analysis), add it to `SONGS`, and use it.
 
+## Aspect ratio: ALWAYS 9:16 from now on (user's rule; older videos 1-333 are 16:9)
+- 1080x1920, 30 fps, Shorts/Reels/TikTok. Set `FORMAT = "9:16"` in `scenes.py`; `build.sh` then exports `LF_VERTICAL=1`
+  (render.py switches W,H, background glow, watermark -> top-left, vertical follow card). For previews/TTS run with
+  `LF_VERTICAL=1` too. Compose every scene for vertical, never crop a horizontal scene.
+- Safe areas: nothing important in the top ~200 px, the bottom ~380 px or the right ~130 px (lower half). Stage graphics
+  in y 240-1100, captions at y ~1160-1540 (size 54-84, wrapped to ~920 px).
+- Shorts target 50-60 s; the voice starts on frame 0 (`INTRO = 0.0` in scenes.py; the hook line is the hook), tight gaps
+  (`PAUSES`), `SILENT_SECONDS` for the end card, TTS speed ~1.1. See `projects/s04_illusory_truth` (video 334).
+- `kit.py` (scene kit) is NOT vertical-ready yet; kit batches must be ported (or written as bespoke films) before use.
+- Output name: `<nn>_<Title>_9x16.mp4`.
+
 ## Style and format
-- 16:9, 1920x1080, 30 fps. Black background with a soft centre glow, glowing white line icons and figures,
+- (16:9 notes below apply to the older videos.) 16:9, 1920x1080, 30 fps. Black background with a soft centre glow, glowing white line icons and figures,
   bold uppercase captions revealed word by word, `@lanzofocusjr` watermark at bottom right. No TikTok logo.
 - Background music sits under the voice, ducked, fading in and out.
 
