@@ -473,24 +473,24 @@ def sc_blend(d, t, dur):  # "Over time, those details blend together until you'r
 def sc_lab(d, t, dur):  # "Psychologists have demonstrated that memories can be influenced..."
     d.rounded_rectangle([50, 235, 1030, 1100], 30, outline=col(WHITE, 0.12), width=2)
     pill(d, CX, 285, "THE MISINFORMATION EFFECT", ramp(t, 0.2, 0.3), 28, inverted=False)
-    diorama(d, CX + 70, 480, 560, t, ramp(t, 0.3, 0.4), faces=(0, 0, 0, 0), c=WHITE, extras=None)
-    pill(d, 230, 800, "ORIGINAL EVENT", ramp(t, 0.5, 0.3), 28)
+    diorama(d, CX + 70, 440, 440, t, ramp(t, 0.3, 0.4), faces=(0, 0, 0, 0), c=WHITE, extras=None)
+    pill(d, CX + 70, 628, "ORIGINAL EVENT", ramp(t, 0.5, 0.3), 28)
     p = ease((t - 1.4) / 1.4)
-    diorama(d, CX + 70, 880, 560, t, ramp(t, 0.5, 0.4), faces=(0, 4, 0, 5) if p > 0.6 else (0, 0, 0, 0), c=WHITE,
+    diorama(d, CX + 70, 815, 440, t, ramp(t, 0.5, 0.4), faces=(0, 4, 0, 5) if p > 0.6 else (0, 0, 0, 0), c=WHITE,
             extras={"dog": (clamp(p * 2), 0.8), "gift": (clamp(p * 2 - 0.3), 0.8), "hats": (clamp(p * 2 - 0.6), 0.8)})
-    pill(d, 230, 1090, "AFTER NEW INFORMATION", ramp(t, 0.5, 0.3), 26)
+    pill(d, CX + 70, 1000, "AFTER NEW INFORMATION", ramp(t, 0.5, 0.3), 26)
     # the new information drifts in
-    d.rounded_rectangle([880, 700 + 120 * p, 990, 790 + 120 * p], 12, outline=col(GOLD, ramp(t, 1.2, 0.3)), width=4)
-    tx(d, 935, 745 + 120 * p, "NEW", 28, ramp(t, 1.2, 0.3), GOLD)
+    d.rounded_rectangle([850, 640 + 60 * p, 940, 720 + 60 * p], 12, outline=col(GOLD, ramp(t, 1.2, 0.3)), width=4)
+    tx(d, 895, 680 + 60 * p, "NEW", 28, ramp(t, 1.2, 0.3), GOLD)
     # the researcher compares
     person(d, 120, 690, 0.95, 1.0, WHITE)
-    dashed(d, [(150, 600), (CX - 240, 480)], col(WHITE, 0.6), 3, 10, 8)
-    dashed(d, [(150, 600), (CX - 240, 880)], col(WHITE, 0.6), 3, 10, 8)
+    dashed(d, [(150, 600), (CX - 150, 440)], col(WHITE, 0.6), 3, 10, 8)
+    dashed(d, [(150, 600), (CX - 150, 815)], col(WHITE, 0.6), 3, 10, 8)
     d.rectangle([140, 640, 180, 690], outline=col(WHITE, 1.0), width=4)  # clipboard
     q = ramp(t, dur - 1.8, 0.3)
     if q > 0:
-        d.rounded_rectangle([CX - 470, 970, CX + 470, 1055], 26, fill=(0, 0, 0, int(235 * q)), outline=col(GOLD, q), width=4)
-        tx(d, CX, 1012, "MEMORIES CAN BE ALTERED.", 44, q, GOLD)
+        d.rounded_rectangle([CX - 470, 1040, CX + 470, 1110], 26, fill=(0, 0, 0, int(235 * q)), outline=col(GOLD, q), width=4)
+        tx(d, CX, 1075, "MEMORIES CAN BE ALTERED.", 44, q, GOLD)
 
 
 def sc_think(d, t, dur):  # "So think about that."
