@@ -39,6 +39,28 @@ def _shift(s, pct):
     return np.interp(np.linspace(0, n - 1, m), np.arange(n), s).astype(s.dtype)
 
 
+STRESS = {"not", "never", "no", "nothing", "always", "every", "everyone", "everything", "only", "entire", "isn't",
+          "can't", "don't", "doesn't", "won't", "aren't", "wasn't", "automatically", "actually", "real", "lie", "true"}
+
+
+def glide(s, sr, factor, ms=420):
+    """Bend the pitch over the last `ms` of a phrase (factor<1 settles down, >1 lifts, like a question)."""
+    L = min(len(s) - 1, int(sr * ms / 1000))
+    rate = np.ones(len(s) * 2, dtype=np.float64)
+    pos, i, n = 0.0, 0, len(s)
+    out_len = 0
+    # rate falls/rises linearly to `factor` across the last L source samples
+    positions = []
+    while pos < n - 1 and i < len(rate):
+        positions.append(pos)
+        tail = pos - (n - L)
+        r = 1.0 if tail <= 0 else 1.0 + (factor - 1.0) * min(1.0, tail / L)
+        pos += r
+        i += 1
+    positions = np.array(positions)
+    return np.interp(positions, np.arange(n), s).astype(s.dtype)
+
+
 def split_phrases(sentence):
     parts = re.split(r"(?<=[,;:—])\s+|(?<=—)", sentence)
     return [p.strip() for p in parts if p.strip()]
@@ -63,9 +85,20 @@ def perform(k, text, voice="af_alloy", speed=1.0, lang="en-us", jitter=0.03):
             if len(sent.split()) <= 4:
                 sp *= 0.95
             sp *= 1 + jitter * (seed * 2 - 1)
+            words = {w.strip(".,;:?!…—\"'").lower() for w in ph.split()} | {w.lower().strip(".,;:?!…—\"") for w in ph.split()}
+            stressed = bool(words & STRESS)
+            if stressed:
+                sp *= 0.95
             s, sr = k.create(ph, voice=v, speed=sp, lang=lang)
             s = _trim(s, sr)
-            s = _shift(s, 0.018 * (seed * 2 - 1))
+            s = _shift(s, 0.018 * (seed * 2 - 1) + (0.012 if stressed else 0.0))
+            if pi == n - 1:  # how the sentence lands
+                if sent.rstrip().endswith("?"):
+                    s = glide(s, sr, 1.045)
+                elif not sent.rstrip().endswith(("…", "...")):
+                    s = glide(s, sr, 0.955)
+            if stressed:
+                s = (s * 1.18).clip(-0.99, 0.99).astype(s.dtype)
             out.append(s)
             if pi < n - 1:
                 last = ph.rstrip()[-1]
