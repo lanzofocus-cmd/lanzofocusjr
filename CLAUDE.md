@@ -1,5 +1,10 @@
 # LanzoFocus video projects
 
+## Delivery
+- Cloud sessions can't reach the user's Mac. When a video is rendered, send the finished mp4 to the user in chat
+  (SendUserFile, display "attach") so they can download it into the "claude laptop" folder on their Desktop.
+  Rendered outputs are not committed, so send them before the session ends.
+
 ## Voiceover
 - Use the **free local Kokoro voice `af_heart`** (female, American) for every video. No Higgsfield credits.
   - `python3 tts/speak.py projects/<name> af_heart 0.92` writes `voiceover.mp3` and exact `timings.json`.
