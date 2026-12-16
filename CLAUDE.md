@@ -73,6 +73,7 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   Effects are locked to the beat grid (analyze.py: BPM + snapped kicks). Black hole (`blackhole`) is on by default; no glass cracks.
 - Audio loudness -9 LUFS (user found -14 too quiet), limited so peaks stay below -1 dBTP. `--audio` re-mixes only the audio.
 - Deliver a ~25 MB copy too (`maxSizeMB: 25`, two-pass HEVC, same 1080x1920 30 fps): user wants files around 25 MB.
+- Only phonk or funk songs (montagem, brazilian funk, phonk). Skip any other genre the user sends (pop, rap, rock, mashups, dubstep, jersey club...).
 - Every video gets a TikTok caption (`output/<name>_caption.txt`, plain normal font, no Unicode bold: `PART n | Use Headset 🎧🔥 | Song Name: …`
   + artist + hashtags). `part` goes up by 1 per video (PART 1 = TSELUY FUNK). Paste the caption in the reply.
 - TikTok drafts: Higgsfield connector `tiktok-vanta` (connector_id 212d04ae-2bdf-49cf-8bf6-f540956de837 = @vanta_musicc;
