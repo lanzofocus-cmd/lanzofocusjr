@@ -18,3 +18,13 @@ Order in each batch: Sonance, Wavory, Lanzowav, Astre. Files: `Song_Name[_Wavory
 | 6 | PM | Conflicted | I_Wanna_Be_Yours | Beggin | My_Chest_Is_Hurting |  |
 | 7 | AM | Dom_Perignon | Ice_On_My_Wrist | Daydreams | Recipe |  |
 | 7 | PM | Blank_Space | Beggin | Not_Fun_Enough | I_Wanna_Be_Yours |  |
+
+## Batch 2 (new songs, 1 post per account per day, after Day 7)
+
+| Day | Slot | Sonance | Wavory | Lanzowav | Astre | Status |
+|---|---|---|---|---|---|---|
+| 8 | AM | Highs_And_Lows | Taste_This_Gold | Freak | Rain_And_Thunder |  |
+| 9 | AM | Panoramic_View | Freak | Rain_And_Thunder | Highs_And_Lows |  |
+| 10 | AM | Taste_This_Gold | Rain_And_Thunder | Highs_And_Lows | Panoramic_View |  |
+| 11 | AM | Freak | Highs_And_Lows | Panoramic_View | Taste_This_Gold |  |
+| 12 | AM | Rain_And_Thunder | Panoramic_View | Taste_This_Gold | Freak |  |
