@@ -158,7 +158,7 @@ def make_tonearm():
     return out
 
 
-def text_img(text, font, fill=(255, 255, 255), glow=None, maxw=None, spacing=10):
+def text_img(text, font, fill=(255, 255, 255), glow=None, maxw=None, spacing=10, center=False):
     """Wrapped text block as RGBA (left aligned), with optional soft glow."""
     words, lines, cur = text.split(), [], ''
     for w in words:
@@ -175,7 +175,8 @@ def text_img(text, font, fill=(255, 255, 255), glow=None, maxw=None, spacing=10)
     im = Image.new('RGBA', (wd, ht), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     for i, l in enumerate(lines):
-        d.text((30, 30 + i * lh), l, font=font, fill=fill + (255,))
+        x = 30 + ((wd - 60 - font.getlength(l)) / 2 if center else 0)
+        d.text((x, 30 + i * lh), l, font=font, fill=fill + (255,))
     if glow:
         g = im.filter(ImageFilter.GaussianBlur(14))
         ga = np.asarray(g).copy(); ga[..., :3] = glow; ga[..., 3] = (ga[..., 3] * 0.9).astype(np.uint8)
@@ -226,10 +227,17 @@ def init(proj):
     # fonts / text
     t_font = FONT('Inter-ExtraBold.otf', 60)
     title = cfg['title']
-    while t_font.getlength(title) > 760 and t_font.size > 34:
+    while t_font.getlength(title) > 800 and t_font.size > 44:
         t_font = FONT('Inter-ExtraBold.otf', t_font.size - 2)
-    G['title'] = text_img(title, t_font, glow=accent)
-    G['artist'] = text_img(cfg.get('artist', ''), FONT('Inter-Medium.otf', 34), fill=(205, 208, 215))
+    G['title'] = text_img(title, t_font, glow=accent, maxw=820, center=True)   # wraps to 2 lines if still too long
+    two = G['title'].height - 60 > t_font.size * 1.6
+    a_font = FONT('Inter-Medium.otf', 30 if two else 34)
+    while a_font.getlength(cfg.get('artist', '')) > 820 and a_font.size > 22:
+        a_font = FONT('Inter-Medium.otf', a_font.size - 2)
+    G['artist'] = text_img(cfg.get('artist', ''), a_font, fill=(205, 208, 215))
+    G['ty'] = 760 if two else 790
+    G['by'] = 16 if two else 0
+    G['ay'] = G['ty'] + G['title'].height - 60 - 12
     G['small'] = FONT('Inter-SemiBold.otf', 24)
     G['handle'] = text_img(cfg.get('handle', ''), FONT('Inter-SemiBold.otf', 26), fill=(230, 230, 235))
     # lyrics
@@ -302,8 +310,8 @@ def frame(f):
     img.alpha_composite(fade(G['arm'], vis))
     # title / artist
     ti, ar = G['title'], G['artist']
-    img.alpha_composite(fade(ti, vis), (DX - ti.width // 2, 790))
-    img.alpha_composite(fade(ar, vis), (DX - ar.width // 2, 862))
+    img.alpha_composite(fade(ti, vis), (DX - ti.width // 2, G['ty']))
+    img.alpha_composite(fade(ar, vis), (DX - ar.width // 2, G['ay']))
     # progress bar
     ov = Image.new('RGBA', (W, 120), (0, 0, 0, 0))
     d = ImageDraw.Draw(ov)
@@ -316,7 +324,7 @@ def frame(f):
     mm = lambda s: f'{int(s // 60)}:{int(s % 60):02d}'
     d.text((bx0, by + 18), mm(t), font=G['small'], fill=(220, 220, 228, int(200 * vis)))
     d.text((bx1, by + 18), mm(dur), font=G['small'], fill=(220, 220, 228, int(200 * vis)), anchor='ra')
-    img.alpha_composite(ov, (0, 918))
+    img.alpha_composite(ov, (0, 918 + G['by']))
     # left column
     if G['lyrics']:
         draw_lyrics(img, t, vis, kick)

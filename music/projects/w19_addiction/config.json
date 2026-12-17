@@ -1,0 +1,14 @@
+{
+  "title": "ADDICTION (ULTRA SLOWED)",
+  "artist": "LONOWN, Aseessia",
+  "music": "song.m4a",
+  "cover": "cover.png",
+  "musicStart": 0.0,
+  "duration": 14.6,
+  "fps": 30,
+  "fadeIn": 0.6,
+  "fadeOut": 0.8,
+  "handle": "@vanta_musicc",
+  "output": "w19_addiction_16x9.mp4",
+  "maxSizeMB": 25
+}

@@ -1,0 +1,14 @@
+{
+  "title": "HAZA (SUPER SLOWED)",
+  "artist": "UdieNnx",
+  "music": "song.m4a",
+  "cover": "cover.png",
+  "musicStart": 0.3,
+  "duration": 59.5,
+  "fps": 30,
+  "fadeIn": 0.8,
+  "fadeOut": 1.0,
+  "handle": "@vanta_musicc",
+  "output": "w13_haza_16x9.mp4",
+  "maxSizeMB": 25
+}

@@ -1,0 +1,14 @@
+{
+  "title": "MONTAGEM MEXILO ESTRAHNO (JUMPSTYLE VERSION)",
+  "artist": "DJ Zynx, RSFI, JXM",
+  "music": "song.m4a",
+  "cover": "cover.png",
+  "musicStart": 0.2,
+  "duration": 34.9,
+  "fps": 30,
+  "fadeIn": 0.8,
+  "fadeOut": 1.0,
+  "handle": "@vanta_musicc",
+  "output": "w15_montagem_16x9.mp4",
+  "maxSizeMB": 25
+}

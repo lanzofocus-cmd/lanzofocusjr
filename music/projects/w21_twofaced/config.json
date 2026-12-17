@@ -1,0 +1,14 @@
+{
+  "title": "two faced",
+  "artist": "purc",
+  "music": "song.m4a",
+  "cover": "cover.png",
+  "musicStart": 0.0,
+  "duration": 59.83,
+  "fps": 30,
+  "fadeIn": 0.8,
+  "fadeOut": 1.0,
+  "handle": "@vanta_musicc",
+  "output": "w21_twofaced_16x9.mp4",
+  "maxSizeMB": 25
+}

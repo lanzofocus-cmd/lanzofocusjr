@@ -1,0 +1,14 @@
+{
+  "title": "TSELUY FUNK",
+  "artist": "Yunmaho, MC MN, Mc Elodie, Storys Funk",
+  "music": "song.m4a",
+  "cover": "cover.png",
+  "musicStart": 2.6,
+  "duration": 41.7,
+  "fps": 30,
+  "fadeIn": 0.8,
+  "fadeOut": 1.0,
+  "handle": "@vanta_musicc",
+  "output": "w12_tseluy_16x9.mp4",
+  "maxSizeMB": 25
+}

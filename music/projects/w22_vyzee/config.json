@@ -1,0 +1,14 @@
+{
+  "title": "VYZEE - Slowed",
+  "artist": "VYZEE",
+  "music": "song.m4a",
+  "cover": "cover.png",
+  "musicStart": 0.0,
+  "duration": 60.25,
+  "fps": 30,
+  "fadeIn": 0.8,
+  "fadeOut": 1.0,
+  "handle": "@vanta_musicc",
+  "output": "w22_vyzee_16x9.mp4",
+  "maxSizeMB": 25
+}
