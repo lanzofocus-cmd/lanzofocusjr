@@ -1,0 +1,14 @@
+{
+  "title": "Doubt (demo) x Doubt",
+  "artist": "Twenty One Pilots",
+  "music": "song.m4a",
+  "cover": "cover.png",
+  "musicStart": 0.0,
+  "duration": 31.81,
+  "fps": 30,
+  "fadeIn": 0.8,
+  "fadeOut": 0.9,
+  "handle": "@vanta_musicc",
+  "output": "w06_doubt_16x9.mp4",
+  "maxSizeMB": 25
+}

@@ -1,0 +1,14 @@
+{
+  "title": "Love Me",
+  "artist": "Lil Wayne",
+  "music": "song.m4a",
+  "cover": "cover.png",
+  "musicStart": 0.0,
+  "duration": 35.29,
+  "fps": 30,
+  "fadeIn": 0.8,
+  "fadeOut": 0.9,
+  "handle": "@vanta_musicc",
+  "output": "w02_loveme_16x9.mp4",
+  "maxSizeMB": 25
+}
