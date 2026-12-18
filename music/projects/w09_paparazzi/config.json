@@ -10,5 +10,6 @@
   "fadeOut": 0.9,
   "handle": "@vanta_musicc",
   "output": "w09_paparazzi_16x9.mp4",
-  "maxSizeMB": 25
+  "maxSizeMB": 25,
+  "lyrics": false
 }

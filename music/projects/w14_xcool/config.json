@@ -10,5 +10,6 @@
   "fadeOut": 1.0,
   "handle": "@vanta_musicc",
   "output": "w14_xcool_16x9.mp4",
-  "maxSizeMB": 25
+  "maxSizeMB": 25,
+  "lyrics": false
 }
