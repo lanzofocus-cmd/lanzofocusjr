@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Yellow-highlighter-on-paper edit, 9:16, true 60 fps, beat-synced (the user's favourite hook style).
+"""Edits in the user's style: 1:1 (square, the user's rule) by default, true 60 fps, beat-synced.
 
-Each card = grey textured paper with lime highlighter bars that are EMPTY at first; then one word pops in on every
-beat of the song. Cards cut on the half beat before their first word. Camera: slow eased push + drift + tilt,
+Card types: "paper" = textured paper with lime highlighter bars that are EMPTY at first (the user's favourite hook);
+"photo" = a motivational photo (centre-cropped to the frame) with white italic text. On both, one word pops in on
+every beat of the song, always centred in the middle of the frame. Cards cut on the half beat before their first word. Camera: slow eased push + drift + tilt,
 a smooth kick on every beat, whip transitions with real (rendered) motion blur, lens-blurred edges.
 
-usage: python3 edits/make_highlighter.py out.mp4 [song=twofaced] [paper_photo.jpg]
+usage: python3 edits/make_highlighter.py out.mp4 [song=twofaced] [paper_photo.jpg]   (LF_FORMAT=9:16 for vertical)
 With a paper photo (e.g. a watermark-free Pinterest texture the user chose) it replaces the generated paper.
 Edit CARDS below for new quotes (each line becomes one highlighter bar).
 """
@@ -21,17 +22,22 @@ SONGS = {"twofaced": (os.path.join(ROOT, "video/assets/music_twofaced.m4a"), 27.
 MUSIC, DROP, BPM = SONGS[SONG]
 B = 60.0 / BPM            # one beat in seconds
 LEAD = 0.5 * B            # video starts half a beat before the drop: empty bars, then the first word ON the drop
-W, H, FPS = 1080, 1920, 60
+FORMAT = os.environ.get("LF_FORMAT", "1:1")
+W, H = (1080, 1920) if FORMAT == "9:16" else (1080, 1080)
+FPS = 60
 D = 1.35                  # doc pixels per output pixel (text stays crisp when the camera pushes in)
 SERIF = "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf"
 WATERMARK = "@lanzofocus"
 FONT_PX = 86
 
+IMG = os.path.join(ROOT, "edits/images")
 CARDS = [  # first word lands on beat `beat`, one word per beat; card ends at `end` (beats)
     dict(lines=["You only fail", "when you stop trying."], beat=0, end=7.5, tilt=0.0,
          cam=dict(z=(1.02, 1.09), r=(-0.8, 0.4), c=((0, 0), (0, 0)))),
-    dict(lines=["Your limits", "only exist", "in your mind."], beat=8, end=17.0, tilt=0.0,
-         cam=dict(z=(1.03, 1.10), r=(0.8, -0.4), c=((0, 0), (0, 0)))),
+    dict(lines=["Your limits", "only exist", "in your mind."], beat=8, end=15.5, tilt=0.0, photo=f"{IMG}/chess_49.jpg",
+         focus=0.40, cam=dict(z=(1.03, 1.10), r=(0.6, -0.3), c=((0, 0), (0, 0)))),
+    dict(lines=["So keep", "going."], beat=16, end=21.0, tilt=0.0, photo=f"{IMG}/alone_92.jpg",
+         focus=0.5, cam=dict(z=(1.03, 1.12), r=(-0.5, 0.3), c=((0, 0), (0, 0)))),
 ]
 FADE_BEATS = 1.0          # fade to black over the last beat of the last card
 TOTAL = LEAD + CARDS[-1]["end"] * B
@@ -54,7 +60,7 @@ def back_out(x, s=2.2):
 
 # ------------------------------------------------------------------ paper (static, big, generated once)
 rng = np.random.default_rng(7)
-DW, DH = int(1750 * D), int(2700 * D)     # doc extent in pixels (covers zoom-outs and tilts)
+DW, DH = int((W + 670) * D), int((H + 780) * D)     # doc extent in pixels (covers zoom-outs and tilts)
 
 
 def blurred_noise(scale, sigma):
@@ -96,15 +102,41 @@ def photo_paper(path):
     a = np.asarray(im.crop((l, t, l + DW, t + DH)), np.float32)
     g = a.mean(2, keepdims=True)
     tex = (g - g.mean()) * 1.15                      # keep (slightly boost) the paper's own texture
-    target = np.array([186, 183, 178], np.float32)    # light warm grey like the user's edits
+    mean = a.reshape(-1, 3).mean(0)
+    target = mean * (184.0 / mean.mean())             # keep the photo's own tint, brightness like the user's edits
     return (target[None, None, :] + tex).clip(0, 255).astype(np.uint8)
 
 
+def photo_bg(path, focus=0.5):
+    """A motivational photo: covers the visible frame (+15 % for camera moves), crop centred at `focus` (0 top, 1 bottom);
+    the rest of the doc is a blurred, enlarged copy so tilts/whips never show an edge."""
+    im = Image.open(path).convert("RGB")
+    vw, vh = int(W * 1.15 * D), int(H * 1.15 * D)
+    sc = max(vw / im.width, vh / im.height)
+    big = im.resize((int(im.width * sc + 1), int(im.height * sc + 1)), Image.LANCZOS)
+    t = int(max(0, min(big.height - vh, focus * big.height - vh / 2)))
+    l = (big.width - vw) // 2
+    view = big.crop((l, t, l + vw, t + vh))
+    sc2 = max(DW / im.width, DH / im.height)
+    back = im.resize((int(im.width * sc2 + 1), int(im.height * sc2 + 1)), Image.BILINEAR).filter(ImageFilter.GaussianBlur(25 * D))
+    back = back.crop(((back.width - DW) // 2, (back.height - DH) // 2, (back.width - DW) // 2 + DW, (back.height - DH) // 2 + DH))
+    back.paste(view, ((DW - vw) // 2, (DH - vh) // 2))
+    return back
+
+
 PAPER_PHOTO = os.environ.get("LF_PAPER") or (sys.argv[3] if len(sys.argv) > 3 else "")
-PAPER = Image.fromarray(photo_paper(PAPER_PHOTO) if PAPER_PHOTO else make_paper())
+_paper = None
+
+
+def paper():
+    global _paper
+    if _paper is None:
+        _paper = Image.fromarray(photo_paper(PAPER_PHOTO) if PAPER_PHOTO else make_paper())
+    return _paper
 
 # ------------------------------------------------------------------ per-card layers (bars + word masks)
-font = ImageFont.truetype(SERIF, int(FONT_PX * D))
+font_paper = ImageFont.truetype(SERIF, int(FONT_PX * D))
+font_photo = ImageFont.truetype("/usr/share/fonts/opentype/inter/Inter-SemiBoldItalic.otf", int(78 * D))  # like the user's photo edits
 LINE_GAP = 112  # output px between line centres
 
 
@@ -128,6 +160,9 @@ def bar_mask(w, h):
 class Card:
     def __init__(self, cfg):
         self.cfg = cfg
+        self.photo = "photo" in cfg
+        font = font_photo if self.photo else font_paper
+        self.bg = photo_bg(cfg["photo"], cfg.get("focus", 0.5)) if self.photo else paper()
         widths = [font.getlength(l) / D for l in cfg["lines"]]
         n = len(cfg["lines"])
         ys = [(i - (n - 1) / 2) * LINE_GAP for i in range(n)]
@@ -145,7 +180,8 @@ class Card:
             m = bar_mask(int((right - left) * D), mh)
             px, py = int((left - self.box[0]) * D), int((y - 50 - self.box[1]) * D)
             reg = self.bars[py:py + mh, px:px + m.shape[1]]
-            np.maximum(reg, m[:reg.shape[0], :reg.shape[1]], out=reg)
+            if not self.photo:  # photo cards: just text, no highlighter
+                np.maximum(reg, m[:reg.shape[0], :reg.shape[1]], out=reg)
             cx = x
             for word in line.split(" "):
                 ww = font.getlength(word) / D
@@ -184,10 +220,10 @@ CARD_OBJS = [Card(c) for c in CARDS]
 
 # ------------------------------------------------------------------ camera + compositing
 yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-rad = np.sqrt(((xx - W / 2) / (W * 0.62)) ** 2 + ((yy - H / 2) / (H * 0.42)) ** 2)
+rad = np.sqrt(((xx - W / 2) / (W * 0.62)) ** 2 + ((yy - H / 2) / (H * (0.42 if H > W else 0.62))) ** 2)
 LENS = np.clip((rad - 0.5) / 0.55, 0, 1)[..., None] ** 1.3   # blurry, darker edges (like a lens close-up)
 WM = Image.new("L", (W, H), 0)
-ImageDraw.Draw(WM).text((W * 0.5, H * 0.585), WATERMARK, font=ImageFont.truetype(SERIF, 30), fill=255, anchor="mm")
+ImageDraw.Draw(WM).text((W * 0.5, H * 0.585 if H > W else H / 2 + 250), WATERMARK, font=ImageFont.truetype(SERIF, 30), fill=255, anchor="mm")
 WM = np.asarray(WM, np.float32)[..., None] / 255
 beats_t = [LEAD + c["beat"] * B + k * B for c in CARDS for k in range(sum(len(l.split()) for l in c["lines"]))]
 
@@ -246,13 +282,18 @@ INK = np.array([22, 22, 24], np.float32)
 def render_sub(t):
     i, z, r, cx, cy = camera(t)
     card = CARD_OBJS[i]
-    img = np.asarray(PAPER.transform((W, H), Image.AFFINE, affine(z, r, cx, cy), Image.BICUBIC), np.float32)
+    img = np.asarray(card.bg.transform((W, H), Image.AFFINE, affine(z, r, cx, cy), Image.BICUBIC), np.float32)
     bars, ink = card.overlay(t)
     ox = DW / 2 + card.box[0] * D
     oy = DH / 2 + card.box[1] * D
     A = affine(z, r, cx, cy, ox, oy)
     ba = np.asarray(bars.transform((W, H), Image.AFFINE, A, Image.BICUBIC), np.float32)[..., None] / 255
     ia = np.asarray(ink.transform((W, H), Image.AFFINE, A, Image.BICUBIC), np.float32)[..., None] / 255
+    if card.photo:  # white italic text with a soft dark shadow so it reads on any photo
+        sh = ink.filter(ImageFilter.GaussianBlur(7 * D)).transform((W, H), Image.AFFINE, A, Image.BICUBIC)
+        sa = np.asarray(sh, np.float32)[..., None] / 255
+        img = img * (1 - 0.75 * np.clip(sa * 1.6, 0, 1))
+        return img * (1 - ia) + 250.0 * ia
     tex = img.mean(2, keepdims=True) / 180.0
     img = img * (1 - ba * 0.92) + YELLOW * (0.70 + 0.30 * tex) * ba * 0.92
     img = img * (1 - ia) + INK * ia
@@ -277,7 +318,10 @@ def render_frame(fi):
         acc += np.asarray(small.transform(small.size, Image.AFFINE, (1 / sc, 0, W / 4 * (1 - 1 / sc), 0, 1 / sc, H / 4 * (1 - 1 / sc)), Image.BILINEAR), np.float32)
     blur = np.asarray(Image.fromarray((acc / 7).astype(np.uint8)).resize((W, H), Image.BICUBIC), np.float32)
     img = img * (1 - LENS) + blur * LENS
-    img += (225 - img) * 0.35 * LENS
+    if CARD_OBJS[i].photo:
+        img *= 1 - 0.3 * LENS                # photos: soft dark vignette
+    else:
+        img += (225 - img) * 0.35 * LENS     # paper: lighter, swirly edges like the user's paper shots
     img = img * (1 - WM * 0.33) + 235 * WM * 0.33
     if t >= LEAD:   # white hit on the drop
         img += (255 - img) * 0.32 * math.exp(-(t - LEAD) / 0.11)

@@ -19,9 +19,15 @@ Every edit the user sends (manga/quote edits with word-by-word text, @lanzofocus
   costs credits: ask first). AI upscaling (Real-ESRGAN) is impractical on CPU (hours).
 
 ## Making new edits in the user's style: yellow highlighter on paper (their favourite hook)
-- `python3 edits/make_highlighter.py out.mp4 twofaced edits/papers/grey_fibres.jpg` (quotes in `CARDS`, one line =
-  one bar). 9:16, true 60 fps, ~5 min render. Rules from the user: mostly this style; bars start EMPTY and ONE word
-  pops in on every beat (first word on the song's drop); text and bars always CENTRED in the middle of the frame.
+- ALWAYS 1:1 (square 1080x1080) for these edits (user's rule, Dec 2026): crop pictures to fit. (The generated
+  `video/` pipeline videos keep their own 9:16 rule.)
+- `python3 edits/make_highlighter.py out.mp4 twofaced edits/papers/textured_mauve.jpg` (quotes in `CARDS`, one line =
+  one bar). True 60 fps, ~5 min render. Rules from the user: mostly this style, especially as the hook (first card);
+  bars start EMPTY and ONE word pops in on every beat (first word on the song's drop); text always CENTRED.
+- Later cards can be photo cards (`photo=..., focus=0..1` crop centre): a motivational photo with white italic text
+  (Inter SemiBold Italic, soft shadow), one word per beat. Photos: `edits/images.txt` (45 watermark-free Pinterest
+  pins the user approved: chess pawn + king shadow, lone man walking, Sisyphus; files in `edits/images/`). Paper
+  `textured_mauve` (#37) is the user's pick.
 - Background = a real paper photo (download the ones in `edits/papers.txt` into `edits/papers/`). The user allows
   Pinterest images WITHOUT a watermark for edits: check at full size with boosted contrast for faint watermarks before
   using one (a "grey paper" pin had a hidden one). Pinterest hosts are allowed in this environment.
