@@ -1,5 +1,23 @@
 # LanzoFocus video projects
 
+## The user's own edits (CapCut-style exports they upload): ALWAYS smooth them (user's standing rule)
+Every edit the user sends (manga/quote edits with word-by-word text, @lanzofocus watermark; NOT the generated
+`video/` pipeline videos) gets this treatment without asking, now and in future sessions:
+1. `pip install onnxruntime numpy` if missing, then
+   `python3 -I edits/smooth_edit.py <upload.mp4> <out>_smooth60.mp4` (run it in the background with a 2 h timeout).
+   It makes a constant 60 fps with RIFE 4.9 AI in-between frames (handles mixed 24/30/60 fps exports, never blends
+   across cuts), adds AI motion blur (180-degree shutter), deblocks + sharpens (cas), and encodes x264 crf 11
+   (~20-25 Mbps). The model downloads itself into `edits/models/` (gitignored). CPU only: ~45 min per 13-20 s clip;
+   tell the user the estimate. Several clips: run them one after another in one background command.
+2. Check the result before sending: contact sheets of consecutive frames at a few moments (text must stay crisp,
+   no ghosting at cuts). Also scan the source for editor glitches (e.g. a half-drawn word) and tell the user; if
+   they want it fixed, patch the frames (see `edits/fix_broken_word.py`, used for the broken "must" in Dec 2026).
+3. Send the file with SendUserFile and remind them to turn on TikTok's "Upload HD".
+- Don't go above 60 fps: TikTok plays at most 60 fps, so 120 fps is thrown away (the user asked once; explained).
+- Faster options tested and rejected: OpenVINO bf16 (AMX) is ~1.3x faster on real frames but wrong pixels on text
+  edges; splitting into processes gives no gain on 4 cores. Only a GPU would be much faster (Higgsfield GPU rental
+  costs credits: ask first). AI upscaling (Real-ESRGAN) is impractical on CPU (hours).
+
 ## Voiceover
 - Use the **free local Kokoro voice `af_heart`** (female, American) for every video. No Higgsfield credits.
   - `python3 tts/speak.py projects/<name> af_heart 0.92` writes `voiceover.mp3` and exact `timings.json`.
