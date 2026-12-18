@@ -19,6 +19,19 @@ Every edit the user sends (manga/quote edits with word-by-word text, @lanzofocus
   edges; splitting into processes gives no gain on 4 cores. Only a GPU would be much faster (Higgsfield GPU rental
   costs credits: ask first). AI upscaling (Real-ESRGAN) is impractical on CPU (hours).
 
+## The user's pictures (quote images / manga panels they send): upgrade them too (user's rule, Dec 2026)
+- `python3 -I edits/upscale_picture.py <out_dir> 2160 img1.jpg img2.jpg ...` -> 2160x2160 square JPGs, ~1-3 min each.
+  Makes every picture 1:1 (square-ish: centre crop; plain white/black background: framed on the content with the
+  background extended, nothing cut; photos: centre crop), Real-ESRGAN x4plus (ONNX, downloads into edits/models/),
+  then puts the real paper/wall texture back (the AI alone looks painted), cleans flat backgrounds, keeps red/colour
+  accents. Check each, then SEND THEM ONE BY ONE (user asked).
+- New highlighted-page quotes like their "Start scared." photos: `python3 edits/make_paper_quote.py
+  edits/papers/highlight_blank.png <out_dir> "Start alone." "Line one|line two"` (2160x2160, TeX Gyre Schola Bold,
+  `apt-get install fonts-texgyre`). The blank page is their own "Start scared." photo with the text painted out
+  (gitignored; remake it from that photo if missing). Quotes already made (Dec 2026): Start alone/tired/ugly/today,
+  Nobody is coming to save you, Discipline will take you where motivation can't, Work in silence..., Your future self
+  is watching, Comfort is the enemy of growth, Do it for the person you are becoming.
+
 ## Making new edits in the user's style: yellow highlighter on paper (their favourite hook)
 - ON HOLD (user, Dec 2026): "just stay as my helper to make my edits smoother, higher quality". Main job = smoothing
   the user's uploads (section above). Don't offer new edits; only make one if they ask again.
