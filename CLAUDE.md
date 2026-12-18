@@ -18,6 +18,15 @@ Every edit the user sends (manga/quote edits with word-by-word text, @lanzofocus
   edges; splitting into processes gives no gain on 4 cores. Only a GPU would be much faster (Higgsfield GPU rental
   costs credits: ask first). AI upscaling (Real-ESRGAN) is impractical on CPU (hours).
 
+## Making new edits in the user's style: yellow highlighter on paper (their favourite hook)
+- `python3 edits/make_highlighter.py out.mp4 twofaced edits/papers/grey_fibres.jpg` (quotes in `CARDS`, one line =
+  one bar). 9:16, true 60 fps, ~5 min render. Rules from the user: mostly this style; bars start EMPTY and ONE word
+  pops in on every beat (first word on the song's drop); text and bars always CENTRED in the middle of the frame.
+- Background = a real paper photo (download the ones in `edits/papers.txt` into `edits/papers/`). The user allows
+  Pinterest images WITHOUT a watermark for edits: check at full size with boosted contrast for faint watermarks before
+  using one (a "grey paper" pin had a hidden one). Pinterest hosts are allowed in this environment.
+- Watermark in these edits: `@lanzofocus` (as on the user's own edits), faint, under the text.
+
 ## Voiceover
 - Use the **free local Kokoro voice `af_heart`** (female, American) for every video. No Higgsfield credits.
   - `python3 tts/speak.py projects/<name> af_heart 0.92` writes `voiceover.mp3` and exact `timings.json`.

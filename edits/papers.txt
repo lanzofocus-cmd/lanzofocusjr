@@ -1,0 +1,4 @@
+# Watermark-free paper photos the user approved (Pinterest search "grey paper texture close up", Dec 2026).
+# name url   (download into edits/papers/, gitignored)
+grey_fibres https://i.pinimg.com/originals/c8/90/48/c89048ab2dd1e3ba5c444915c91fbce4.jpg
+crumpled https://i.pinimg.com/originals/d9/0f/59/d90f5998d622bb7f0538f08540d3c8af.jpg

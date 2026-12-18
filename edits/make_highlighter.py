@@ -5,7 +5,8 @@ Each card = grey textured paper with lime highlighter bars that are EMPTY at fir
 beat of the song. Cards cut on the half beat before their first word. Camera: slow eased push + drift + tilt,
 a smooth kick on every beat, whip transitions with real (rendered) motion blur, lens-blurred edges.
 
-usage: python3 edits/make_highlighter.py out.mp4 [song=twofaced]
+usage: python3 edits/make_highlighter.py out.mp4 [song=twofaced] [paper_photo.jpg]
+With a paper photo (e.g. a watermark-free Pinterest texture the user chose) it replaces the generated paper.
 Edit CARDS below for new quotes (each line becomes one highlighter bar).
 """
 import math, os, subprocess, sys
@@ -86,7 +87,21 @@ def make_paper():
     return img.clip(0, 255).astype(np.uint8)
 
 
-PAPER = Image.fromarray(make_paper())
+def photo_paper(path):
+    """A real paper photo as the background: cover-scaled to the doc, brightness matched to the edit's light grey."""
+    im = Image.open(path).convert("RGB")
+    sc = max(DW / im.width, DH / im.height)
+    im = im.resize((int(im.width * sc + 1), int(im.height * sc + 1)), Image.LANCZOS)
+    l, t = (im.width - DW) // 2, (im.height - DH) // 2
+    a = np.asarray(im.crop((l, t, l + DW, t + DH)), np.float32)
+    g = a.mean(2, keepdims=True)
+    tex = (g - g.mean()) * 1.15                      # keep (slightly boost) the paper's own texture
+    target = np.array([186, 183, 178], np.float32)    # light warm grey like the user's edits
+    return (target[None, None, :] + tex).clip(0, 255).astype(np.uint8)
+
+
+PAPER_PHOTO = os.environ.get("LF_PAPER") or (sys.argv[3] if len(sys.argv) > 3 else "")
+PAPER = Image.fromarray(photo_paper(PAPER_PHOTO) if PAPER_PHOTO else make_paper())
 
 # ------------------------------------------------------------------ per-card layers (bars + word masks)
 font = ImageFont.truetype(SERIF, int(FONT_PX * D))
