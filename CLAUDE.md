@@ -26,8 +26,8 @@ Every edit the user sends (manga/quote edits with word-by-word text, @lanzofocus
   then puts the real paper/wall texture back (the AI alone looks painted), cleans flat backgrounds, keeps red/colour
   accents. Check each, then SEND THEM ONE BY ONE (user asked).
 - New highlighted-page quotes like their "Start scared." photos: `python3 edits/make_paper_quote.py
-  edits/papers/highlight_blank.png <out_dir> "Start alone." "Line one|line two"` (2160x2160, TeX Gyre Schola Bold,
-  `apt-get install fonts-texgyre`). The blank page is their own "Start scared." photo with the text painted out
+  edits/papers/highlight_blank.png <out_dir> "Start alone." "Line one|line two"` (2160x2160, FreeSerif Bold
+  = Times-style bold, letter-spaced and slightly thinned: the user REJECTED Schola/Century; this matched their photos). The blank page is their own "Start scared." photo with the text painted out
   (gitignored; remake it from that photo if missing). Quotes already made (Dec 2026): Start alone/tired/ugly/today,
   Nobody is coming to save you, Discipline will take you where motivation can't, Work in silence..., Your future self
   is watching, Comfort is the enemy of growth, Do it for the person you are becoming.

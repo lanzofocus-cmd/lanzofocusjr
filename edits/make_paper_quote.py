@@ -3,8 +3,8 @@
 Usage: python3 edits/make_paper_quote.py BLANK_PAPER.png OUT_DIR "Line one|line two" ["Another quote" ...]
   One quote per argument, "|" splits lines (one highlighter bar per line). Writes OUT_DIR/NN_<slug>.jpg, 2160x2160.
 BLANK_PAPER: a square photo of the empty page (edits/papers/highlight_blank.png, made from the user's own
-"Start scared." photo with the text painted out). Text is drawn natively at full size (TeX Gyre Schola Bold ~
-Century Schoolbook, as in the user's photos), the highlighter keeps the paper grain, ink gets a letterpress texture.
+"Start scared." photo with the text painted out). Text is drawn natively at full size (FreeSerif Bold, a Times-style bold that
+matched the user's photos best), the highlighter keeps the paper grain, ink gets a letterpress texture.
 """
 import os
 import re
@@ -14,11 +14,14 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 S = 2160
-FONT = "/usr/share/texmf/fonts/opentype/public/tex-gyre/texgyreschola-bold.otf"
-SIZE = 168            # matches the user's photos (bar ~ 9 % of the page height)
-BAR_PAD_X, BAR_PAD_Y = 46, 30
+FONT = "/usr/share/fonts/truetype/freefont/FreeSerifBold.ttf"  # Times-style bold: best overlap with the user's photos
+CAP = 118             # cap height in px (user's photos: S = 66 px on a 1079 px page, x2)
+SQUEEZE = 1.0
+TRACK = 0.018         # extra letter spacing (em), like the photos
+BAR_PAD_X = 50        # bar beyond the text, like the photos
+BAR_H = 196           # bar height (98 px on their 1079 px page)
 LINE_GAP = 14         # gap between stacked bars
-HIGHLIGHT = np.array([0.917, 0.945, 0.035])  # highlighter = paper x this (measured on the user's photo)
+HIGHLIGHT = np.array([0.99, 1.02, 0.035])  # highlighter = paper x this (measured on the user's photo)
 INK = np.array([12.0, 8.0, 3.0])
 
 
@@ -29,7 +32,7 @@ def paper(path):
     rng = np.random.default_rng(7)
     grain = np.asarray(Image.fromarray(rng.normal(128, 40, (S, S)).clip(0, 255).astype(np.uint8))
                        .filter(ImageFilter.GaussianBlur(0.8))).astype(np.float32)[..., None] - 128
-    return a + grain * 0.06
+    return a * 1.035 + grain * 0.06
 
 
 def rough_rect(w, h, x0, y0, x1, y1, seed):
@@ -38,10 +41,10 @@ def rough_rect(w, h, x0, y0, x1, y1, seed):
     m = np.zeros((h, w), np.float32)
     ys = np.arange(y0 - 8, y1 + 8)
     xs = np.arange(x0 - 8, x1 + 8)
-    jl = np.interp(ys, np.linspace(ys[0], ys[-1], 12), rng.normal(0, 2.2, 12))
-    jr = np.interp(ys, np.linspace(ys[0], ys[-1], 12), rng.normal(0, 2.2, 12))
-    jt = np.interp(xs, np.linspace(xs[0], xs[-1], 40), rng.normal(0, 1.6, 40))
-    jb = np.interp(xs, np.linspace(xs[0], xs[-1], 40), rng.normal(0, 1.6, 40))
+    jl = np.interp(ys, np.linspace(ys[0], ys[-1], 12), rng.normal(0, 1.0, 12))
+    jr = np.interp(ys, np.linspace(ys[0], ys[-1], 12), rng.normal(0, 1.0, 12))
+    jt = np.interp(xs, np.linspace(xs[0], xs[-1], 40), rng.normal(0, 0.8, 40))
+    jb = np.interp(xs, np.linspace(xs[0], xs[-1], 40), rng.normal(0, 0.8, 40))
     yy, xx = np.meshgrid(ys, xs, indexing="ij")
     inside = ((xx >= x0 + jl[:, None]) & (xx <= x1 + jr[:, None]) &
               (yy >= y0 + jt[None, :]) & (yy <= y1 + jb[None, :]))
@@ -50,38 +53,46 @@ def rough_rect(w, h, x0, y0, x1, y1, seed):
 
 
 def render(base, lines, seed):
-    font = ImageFont.truetype(FONT, SIZE * 2)  # draw text at 2x and shrink: smooth, exact edges
-    widths = [font.getbbox(l)[2] - font.getbbox(l)[0] for l in lines]
-    asc, desc = font.getmetrics()
-    cap = font.getbbox("H")
-    cap_top, cap_h = cap[1], cap[3] - cap[1]
-    scale = min(1.0, (S * 0.80) / (max(widths) / 2 + 2 * BAR_PAD_X))  # long lines: shrink to fit
-    bar_h = int((cap_h / 2 * scale) + 2 * BAR_PAD_Y * scale + 0.30 * cap_h / 2 * scale)
-    total = len(lines) * bar_h + (len(lines) - 1) * LINE_GAP
+    probe = ImageFont.truetype(FONT, 1000)
+    cb = probe.getbbox("H")
+    widest = max(probe.getlength(l) + TRACK * 1000 * len(l) for l in lines) * SQUEEZE / 1000
+    size = CAP * 1000 / (cb[3] - cb[1])
+    scale = min(1.0, (S * 0.84 - 2 * BAR_PAD_X) / (widest * size))  # long lines: shrink to fit
+    size *= scale
+    bar_h = int(BAR_H * scale)
+    gap = int(LINE_GAP * scale)
+    fnt = ImageFont.truetype(FONT, int(size * 2))  # draw at 2x, shrink: smooth exact edges
+    capb = fnt.getbbox("H")
+    total = len(lines) * bar_h + (len(lines) - 1) * gap
     top = (S - total) // 2
     a = base.copy()
     ink_mask = Image.new("L", (S * 2, S * 2), 0)
-    d = ImageDraw.Draw(ink_mask)
-    fnt = ImageFont.truetype(FONT, int(SIZE * 2 * scale))
     hl = np.zeros((S, S), np.float32)
     for i, line in enumerate(lines):
-        bb = fnt.getbbox(line)
-        tw = bb[2] - bb[0]
-        y_bar = top + i * (bar_h + LINE_GAP)
-        x_text = (S * 2 - tw) // 2 - bb[0]
-        capb = fnt.getbbox("H")
-        # cap-height centred in the bar, descenders hang a little lower (like the photos)
-        y_text = (y_bar + bar_h / 2) * 2 - (capb[1] + (capb[3] - capb[1]) / 2) - 0.04 * (capb[3] - capb[1])
-        d.text((x_text, y_text), line, font=fnt, fill=255)
-        bx0 = (S * 2 - tw) // 4 - int(BAR_PAD_X * scale)
-        bx1 = (S * 2 + tw) // 4 + int(BAR_PAD_X * scale)
+        y_bar = top + i * (bar_h + gap)
+        tw = fnt.getlength(line) + TRACK * fnt.size * len(line)
+        li = Image.new("L", (int(tw) + 40, int(size * 3)), 0)
+        base_y = int(size * 2)
+        dl, xx = ImageDraw.Draw(li), 20.0
+        for ch in line:
+            dl.text((xx, base_y), ch, font=fnt, fill=255, anchor="ls")
+            xx += fnt.getlength(ch) + TRACK * fnt.size
+        li = li.resize((int(li.width * SQUEEZE), li.height), Image.LANCZOS)
+        bb = li.getbbox()
+        tw2 = bb[2] - bb[0]
+        x = int((S * 2 - tw2) / 2 - bb[0])
+        # cap height centred in the bar (descenders hang lower, like the photos)
+        y = int((y_bar + bar_h / 2) * 2 + (capb[3] - capb[1]) / 2 - base_y)
+        ink_mask.paste(255, (x, y), li)
+        bx0 = int((S * 2 - tw2) / 4 - BAR_PAD_X * scale)
+        bx1 = int((S * 2 + tw2) / 4 + BAR_PAD_X * scale)
         hl = np.maximum(hl, rough_rect(S, S, bx0, y_bar, bx1, y_bar + bar_h, seed * 10 + i))
+    ink_mask = ink_mask.filter(ImageFilter.MinFilter(3))  # the photos' print is a little lighter than the font
     # highlighter: tint the paper itself so its grain shows through
     a = a * (1 - hl[..., None]) + (a * HIGHLIGHT) * hl[..., None]
-    ink = np.asarray(ink_mask.resize((S, S), Image.LANCZOS).filter(ImageFilter.GaussianBlur(0.55))).astype(np.float32) / 255
-    # letterpress: ink density follows the paper fibres a little
+    ink = np.asarray(ink_mask.resize((S, S), Image.LANCZOS).filter(ImageFilter.GaussianBlur(0.6))).astype(np.float32) / 255
     lum = base.mean(axis=2)
-    fib = (lum - np.asarray(Image.fromarray(lum.clip(0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(4))).astype(np.float32))
+    fib = lum - np.asarray(Image.fromarray(lum.clip(0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(4))).astype(np.float32)
     dens = np.clip(0.95 + fib / 160, 0.82, 1.0)
     al = (ink * dens)[..., None]
     a = a * (1 - al) + INK * al
