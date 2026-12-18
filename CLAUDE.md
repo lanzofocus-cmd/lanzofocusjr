@@ -7,7 +7,8 @@ Every edit the user sends (manga/quote edits with word-by-word text, @lanzofocus
    `python3 -I edits/smooth_edit.py <upload.mp4> <out>_smooth60.mp4` (run it in the background with a 2 h timeout).
    It makes a constant 60 fps with RIFE 4.9 AI in-between frames (handles mixed 24/30/60 fps exports, never blends
    across cuts), adds AI motion blur (180-degree shutter), deblocks + sharpens (cas), and encodes x264 crf 11
-   (~20-25 Mbps). The model downloads itself into `edits/models/` (gitignored). CPU only: ~45 min per 13-20 s clip;
+   (~20-25 Mbps). Adaptive blur (Dec 2026): on very fast motion (shakes, whips) 2 samples showed a DOUBLE image
+   (seen on a "FOCUS" shake), so frames where >3% of pixels moved get up to 6 AI sub-frames (smooth streak; slower). The model downloads itself into `edits/models/` (gitignored). CPU only: ~45 min per 13-20 s clip;
    tell the user the estimate. Several clips: run them one after another in one background command.
 2. Check the result before sending: contact sheets of consecutive frames at a few moments (text must stay crisp,
    no ghosting at cuts). Also scan the source for editor glitches (e.g. a half-drawn word) and tell the user; if

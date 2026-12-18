@@ -76,6 +76,9 @@ enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_f
                         "-c:a", "aac", "-b:a", "256k", "-shortest", "-movflags", "+faststart", dst], stdin=subprocess.PIPE)
 
 MBLUR = os.environ.get("MBLUR", "1") != "0"  # 180-degree shutter motion blur from a 2nd AI sub-frame
+MB_FAST = float(os.environ.get("MB_FAST", "0.03"))  # share of pixels that moved -> more blur sub-frames
+MB_MAX = 6
+DEBUG = os.environ.get("DEBUG") == "1"
 nout = int(round(total * FPS))
 made, t0 = 0, time.time()
 
@@ -109,7 +112,19 @@ for k in range(nout):
     img, i = frame_at(t)
     if MBLUR and k < nout - 1 and not crosses_cut(t, t + 0.5 / FPS):
         img2, _ = frame_at(t + 0.5 / FPS)
-        img = (img + img2) * 0.5
+        # fast motion (shakes, whips): two samples would show as a double image, so fill the shutter with
+        # more AI sub-frames until it reads as one smooth streak
+        m = float(np.abs(img[::4, ::4] - img2[::4, ::4]).max(axis=2).__gt__(0.12).mean())
+        nsub = 2 if m < MB_FAST else min(MB_MAX, 2 + int(np.ceil((m - MB_FAST) / MB_FAST * 2)) + 1)
+        if DEBUG:
+            print(f"{k} motion {m:.4f} samples {nsub}", flush=True)
+        if nsub == 2:
+            img = (img + img2) * 0.5
+        else:
+            acc = img + img2
+            for q in range(1, nsub - 1):
+                acc += frame_at(t + 0.5 / FPS * q / (nsub - 1))[0]
+            img = acc / nsub
     out = (img * 255 + 0.5).astype(np.uint8)
     enc.stdin.write(np.ascontiguousarray(out).tobytes())
     if k % 60 == 0:
