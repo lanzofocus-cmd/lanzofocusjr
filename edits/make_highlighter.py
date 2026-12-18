@@ -24,13 +24,13 @@ W, H, FPS = 1080, 1920, 60
 D = 1.35                  # doc pixels per output pixel (text stays crisp when the camera pushes in)
 SERIF = "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf"
 WATERMARK = "@lanzofocus"
-FONT_PX = 80
+FONT_PX = 86
 
 CARDS = [  # first word lands on beat `beat`, one word per beat; card ends at `end` (beats)
-    dict(lines=["You only fail", "when you stop trying."], beat=0, end=7.5, tilt=-1.2,
-         cam=dict(z=(1.04, 1.13), r=(-1.4, 0.4), c=((0, 70), (-10, 60)))),
-    dict(lines=["Your limits", "only exist", "in your mind."], beat=8, end=17.0, tilt=1.0,
-         cam=dict(z=(1.08, 1.18), r=(1.2, -0.3), c=((15, 60), (0, 70)))),
+    dict(lines=["You only fail", "when you stop trying."], beat=0, end=7.5, tilt=0.0,
+         cam=dict(z=(1.02, 1.09), r=(-0.8, 0.4), c=((0, 0), (0, 0)))),
+    dict(lines=["Your limits", "only exist", "in your mind."], beat=8, end=17.0, tilt=0.0,
+         cam=dict(z=(1.03, 1.10), r=(0.8, -0.4), c=((0, 0), (0, 0)))),
 ]
 FADE_BEATS = 1.0          # fade to black over the last beat of the last card
 TOTAL = LEAD + CARDS[-1]["end"] * B
@@ -63,18 +63,25 @@ def blurred_noise(scale, sigma):
 
 
 def make_paper():
-    base = np.array([186, 182, 175], np.float32)
-    lum = 1 + 0.05 * blurred_noise(16, 3) + 0.03 * blurred_noise(4, 2) + 0.045 * rng.normal(0, 1, (DH, DW)).astype(np.float32)
-    fib = Image.new("L", (DW, DH), 128)
-    fd = ImageDraw.Draw(fib)
-    for _ in range(26000):  # paper fibres: short curved light/dark strokes
-        x, y = rng.uniform(0, DW), rng.uniform(0, DH)
-        a = rng.uniform(0, math.pi)
-        L = rng.uniform(6, 30) * D
-        pts = [(x + math.cos(a + 0.4 * math.sin(k)) * L * k / 4, y + math.sin(a + 0.4 * math.sin(k)) * L * k / 4) for k in range(5)]
-        fd.line(pts, fill=int(rng.choice([96, 108, 150, 165])), width=1)
-    fib = np.asarray(fib.filter(ImageFilter.GaussianBlur(0.7)), np.float32)
-    lum = lum + (fib - 128) / 128 * 0.13
+    """Close-up paper: dense tangled fibres (height map) lit from the top-left, so every fibre has a light and a
+    shadow side, plus fine grain and soft blotches. Light warm grey like the user's edits."""
+    hmap = Image.new("L", (DW, DH), 128)
+    hd = ImageDraw.Draw(hmap)
+    n = int(DW * DH / (9 * D * D * 9) * 2.2)
+    xs, ys = rng.uniform(0, DW, n), rng.uniform(0, DH, n)
+    ang, ln = rng.uniform(0, 2 * math.pi, n), rng.uniform(3.5, 10, n) * D
+    curl = rng.normal(0, 0.9, n)
+    tone = rng.choice([70, 90, 165, 185, 200], n)
+    for x, y, a, L, c, v in zip(xs, ys, ang, ln, curl, tone):
+        pts = [(x + L * k / 5 * math.cos(a + c * k / 5), y + L * k / 5 * math.sin(a + c * k / 5)) for k in range(6)]
+        hd.line(pts, fill=int(v), width=1)
+    h = np.asarray(hmap.filter(ImageFilter.GaussianBlur(0.65 * D)), np.float32) / 255
+    h += 0.25 * blurred_noise(2, 1) * 0.1
+    gy, gx = np.gradient(h)
+    shade = (-gx * 0.7 - gy * 0.7) * 7.0                  # light from the top-left
+    lum = 1 + shade + 0.03 * blurred_noise(24, 4) + 0.025 * rng.normal(0, 1, (DH, DW)).astype(np.float32)
+    lum += (h - 0.5) * 0.10
+    base = np.array([184, 182, 178], np.float32)
     img = base[None, None, :] * lum[..., None]
     return img.clip(0, 255).astype(np.uint8)
 
@@ -83,7 +90,7 @@ PAPER = Image.fromarray(make_paper())
 
 # ------------------------------------------------------------------ per-card layers (bars + word masks)
 font = ImageFont.truetype(SERIF, int(FONT_PX * D))
-LINE_GAP = 104  # output px between line centres
+LINE_GAP = 112  # output px between line centres
 
 
 def bar_mask(w, h):
@@ -92,13 +99,13 @@ def bar_mask(w, h):
     def edge(seed):
         r = np.random.default_rng(seed)
         e = np.interp(xs, np.linspace(0, w, max(3, w // 40)), r.normal(0, 1, max(3, w // 40)))
-        return e * 2.2 * D + r.normal(0, 0.5, w)
+        return e * 0.9 * D + r.normal(0, 0.25, w)
     top, bot = edge(int(w) % 97) + 2 * D, h - 2 * D + edge(int(w) % 89 + 5)
     yy = np.arange(h)[:, None]
     a = np.clip(np.minimum(yy - top[None, :], bot[None, :] - yy) / (1.3 * D), 0, 1)
     streak = 0.9 + 0.1 * np.interp(np.arange(h), np.linspace(0, h, 12), np.random.default_rng(3).normal(0, 1, 12))[:, None]
     a *= streak.clip(0.75, 1)
-    ends = np.clip(np.minimum(xs, w - 1 - xs) / (5 * D), 0, 1) ** 0.7
+    ends = np.clip(np.minimum(xs, w - 1 - xs) / (2 * D), 0, 1)
     a *= ends[None, :]
     return a.astype(np.float32)
 
@@ -110,20 +117,18 @@ class Card:
         n = len(cfg["lines"])
         ys = [(i - (n - 1) / 2) * LINE_GAP for i in range(n)]
         # layout like the user's edits: last line starts further left and its bar runs off the left edge
-        xs = []
-        for i, w in enumerate(widths):
-            xs.append(-w / 2 + (18 if i < n - 1 else -18))
+        xs = [-w / 2 for w in widths]  # every line centred, like the user's edits
         self.box = (-760, min(ys) - 90, 760, max(ys) + 90)  # overlay region in output px around doc centre
         bw, bh = int((self.box[2] - self.box[0]) * D), int((self.box[3] - self.box[1]) * D)
         self.bars = np.zeros((bh, bw), np.float32)
         self.words = []  # (beat, mask(L, doc px), x, y) in overlay px
         beat = cfg["beat"]
         for i, (line, w, x, y) in enumerate(zip(cfg["lines"], widths, xs, ys)):
-            left = x - 24 if i < n - 1 else -760
+            left = x - 26
             right = x + w + 26
-            mh = int(96 * D)
+            mh = int(100 * D)
             m = bar_mask(int((right - left) * D), mh)
-            px, py = int((left - self.box[0]) * D), int((y - 48 - self.box[1]) * D)
+            px, py = int((left - self.box[0]) * D), int((y - 50 - self.box[1]) * D)
             reg = self.bars[py:py + mh, px:px + m.shape[1]]
             np.maximum(reg, m[:reg.shape[0], :reg.shape[1]], out=reg)
             cx = x
@@ -164,10 +169,10 @@ CARD_OBJS = [Card(c) for c in CARDS]
 
 # ------------------------------------------------------------------ camera + compositing
 yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-rad = np.sqrt(((xx - W / 2) / (W * 0.62)) ** 2 + ((yy - H * 0.47) / (H * 0.55)) ** 2)
-LENS = np.clip((rad - 0.55) / 0.6, 0, 1)[..., None] ** 1.6   # blurry, darker edges (like a lens close-up)
+rad = np.sqrt(((xx - W / 2) / (W * 0.62)) ** 2 + ((yy - H / 2) / (H * 0.42)) ** 2)
+LENS = np.clip((rad - 0.5) / 0.55, 0, 1)[..., None] ** 1.3   # blurry, darker edges (like a lens close-up)
 WM = Image.new("L", (W, H), 0)
-ImageDraw.Draw(WM).text((W * 0.5, H * 0.64), WATERMARK, font=ImageFont.truetype(SERIF, 30), fill=255, anchor="mm")
+ImageDraw.Draw(WM).text((W * 0.5, H * 0.585), WATERMARK, font=ImageFont.truetype(SERIF, 30), fill=255, anchor="mm")
 WM = np.asarray(WM, np.float32)[..., None] / 255
 beats_t = [LEAD + c["beat"] * B + k * B for c in CARDS for k in range(sum(len(l.split()) for l in c["lines"]))]
 
@@ -219,7 +224,7 @@ def affine(z, r, cx, cy, ox=0.0, oy=0.0):
             sa * k, ca * k, dcy - sa * k * W / 2 - ca * k * H / 2)
 
 
-YELLOW = np.array([222, 233, 52], np.float32)
+YELLOW = np.array([214, 222, 30], np.float32)
 INK = np.array([22, 22, 24], np.float32)
 
 
@@ -234,7 +239,7 @@ def render_sub(t):
     ba = np.asarray(bars.transform((W, H), Image.AFFINE, A, Image.BICUBIC), np.float32)[..., None] / 255
     ia = np.asarray(ink.transform((W, H), Image.AFFINE, A, Image.BICUBIC), np.float32)[..., None] / 255
     tex = img.mean(2, keepdims=True) / 180.0
-    img = img * (1 - ba * 0.93) + YELLOW * (0.82 + 0.18 * tex) * ba * 0.93
+    img = img * (1 - ba * 0.92) + YELLOW * (0.70 + 0.30 * tex) * ba * 0.92
     img = img * (1 - ia) + INK * ia
     return img
 
@@ -250,10 +255,14 @@ def render_frame(fi):
         s = render_sub(t + (k / n) * 0.5 / FPS)
         acc = s if acc is None else acc + s
     img = acc / n
-    small = Image.fromarray(img.clip(0, 255).astype(np.uint8)).resize((W // 4, H // 4), Image.BILINEAR).filter(ImageFilter.GaussianBlur(3))
-    blur = np.asarray(small.resize((W, H), Image.BICUBIC), np.float32)
-    img = img * (1 - LENS * 0.9) + blur * LENS * 0.9
-    img *= 1 - 0.28 * LENS
+    small = Image.fromarray(img.clip(0, 255).astype(np.uint8)).resize((W // 2, H // 2), Image.BILINEAR)
+    acc = np.zeros((H // 2, W // 2, 3), np.float32)
+    for k in range(7):  # radial (zoom) blur: average of slightly enlarged copies around the centre
+        sc = 1 + 0.012 * k
+        acc += np.asarray(small.transform(small.size, Image.AFFINE, (1 / sc, 0, W / 4 * (1 - 1 / sc), 0, 1 / sc, H / 4 * (1 - 1 / sc)), Image.BILINEAR), np.float32)
+    blur = np.asarray(Image.fromarray((acc / 7).astype(np.uint8)).resize((W, H), Image.BICUBIC), np.float32)
+    img = img * (1 - LENS) + blur * LENS
+    img += (225 - img) * 0.35 * LENS
     img = img * (1 - WM * 0.33) + 235 * WM * 0.33
     if t >= LEAD:   # white hit on the drop
         img += (255 - img) * 0.32 * math.exp(-(t - LEAD) / 0.11)
