@@ -19,6 +19,8 @@ Every edit the user sends (manga/quote edits with word-by-word text, @lanzofocus
   costs credits: ask first). AI upscaling (Real-ESRGAN) is impractical on CPU (hours).
 
 ## Making new edits in the user's style: yellow highlighter on paper (their favourite hook)
+- ON HOLD (user, Dec 2026): "just stay as my helper to make my edits smoother, higher quality". Main job = smoothing
+  the user's uploads (section above). Don't offer new edits; only make one if they ask again.
 - ALWAYS 1:1 (square 1080x1080) for these edits (user's rule, Dec 2026): crop pictures to fit. (The generated
   `video/` pipeline videos keep their own 9:16 rule.)
 - `python3 edits/make_highlighter.py out.mp4 twofaced edits/papers/textured_mauve.jpg` (quotes in `CARDS`, one line =
