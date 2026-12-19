@@ -47,7 +47,7 @@ def rough_rect(w, h, x0, y0, x1, y1, seed):
     ys = np.arange(y0 - 8, y1 + 8)
     xs = np.arange(x0 - 8, x1 + 8)
     ymid = (y0 + y1) / 2
-    tip_l, tip_r = np.tan(np.radians(rng.uniform(-9, 9))), np.tan(np.radians(rng.uniform(-9, 9)))  # chisel tip
+    tip_l, tip_r = np.tan(np.radians(rng.uniform(-3, 3))), np.tan(np.radians(rng.uniform(-3, 3)))  # chisel tip (small: user wants it straight)
     jl = np.interp(ys, np.linspace(ys[0], ys[-1], 12), rng.normal(0, 1.5, 12)) + (ys - ymid) * tip_l
     jr = np.interp(ys, np.linspace(ys[0], ys[-1], 12), rng.normal(0, 1.5, 12)) + (ys - ymid) * tip_r
     jt = np.interp(xs, np.linspace(xs[0], xs[-1], 40), rng.normal(0, 0.8, 40))
@@ -113,21 +113,10 @@ def render(base, lines, seed):
 
 
 def photo(img, seed):
-    """Make it look like a phone photo of the page: slight tilt/perspective, uneven light, soft edges, sensor noise."""
+    """Make it look like a phone photo of the page: straight (no tilt), uneven light, soft edges, sensor noise."""
     from scipy.ndimage import gaussian_filter
     rng = np.random.default_rng(seed + 100)
-    j = S * 0.012
-    dst = np.array([[0, 0], [S, 0], [S, S], [0, S]], float)
-    src = dst + rng.uniform(-j, j, (4, 2))
-    ang = np.radians(rng.uniform(-1.3, 1.3))
-    c, sn = np.cos(ang), np.sin(ang)
-    src = (src - S / 2) @ np.array([[c, -sn], [sn, c]]) / 1.06 + S / 2  # zoom in a little: no empty corners
-    A = []
-    for (x, y), (u, v) in zip(dst, src):
-        A += [[x, y, 1, 0, 0, 0, -u * x, -u * y, u], [0, 0, 0, x, y, 1, -v * x, -v * y, v]]
-    A = np.array(A)
-    coef = np.linalg.solve(A[:, :8], A[:, 8])
-    img = img.transform((S, S), Image.PERSPECTIVE, tuple(coef), Image.BICUBIC)
+    # No tilt / perspective: the user wants the text perfectly straight (Dec 2026, "some are slanted").
     a = np.asarray(img).astype(np.float32)
     yy, xx = np.mgrid[0:S, 0:S] / S - 0.5
     d = rng.normal(0, 1, 2); d /= np.linalg.norm(d)

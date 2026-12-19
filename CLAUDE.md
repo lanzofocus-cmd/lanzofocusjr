@@ -30,7 +30,7 @@ Every edit the user sends (manga/quote edits with word-by-word text, @lanzofocus
   = Times-style bold, letter-spaced and slightly thinned: the user REJECTED Schola/Century; this matched their photos). Text + highlights are drawn at 60% of their photos' size (TEXT_SCALE, user zooms in on them in edits). Pass ALL FOUR blank pages comma-separated
   (`edits/papers/highlight_blank.png,...blank2,...blank3,...blank4`): their 4 photos with the text painted out
   (gitignored; remake with `python3 -I edits/make_blank_page.py <their photo> <out.png>`). The user called flat
-  digital versions "basic": photo() makes each look like a phone photo of the page (tilt/perspective, uneven light,
+  digital versions "basic": photo() makes each look like a phone photo of the page (kept perfectly STRAIGHT: user said tilted ones look slanted; uneven light,
   soft corners, noise) and the highlighter has a chisel tip + streaks. Keep that realism. Quotes already made (Dec 2026): Start alone/tired/ugly/today,
   Nobody is coming to save you, Discipline will take you where motivation can't, Work in silence..., Your future self
   is watching, Comfort is the enemy of growth, Do it for the person you are becoming.
