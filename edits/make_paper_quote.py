@@ -22,6 +22,10 @@ TRACK = 0.018         # extra letter spacing (em), like the photos
 BAR_PAD_X = 66        # bar beyond the text, like the photos
 BAR_H = 196           # bar height (98 px on their 1079 px page)
 LINE_GAP = 14         # gap between stacked bars
+# The user zooms into these pages in their edits, so text + highlights are drawn smaller than in their photos
+# (user, Dec 2026): TEXT_SCALE shrinks everything together (env LF_TEXT_SCALE to change it).
+TEXT_SCALE = float(os.environ.get("LF_TEXT_SCALE", "0.6"))
+CAP, BAR_PAD_X, BAR_H, LINE_GAP = CAP * TEXT_SCALE, BAR_PAD_X * TEXT_SCALE, BAR_H * TEXT_SCALE, LINE_GAP * TEXT_SCALE
 HIGHLIGHT = np.array([0.99, 1.02, 0.035])  # highlighter = paper x this (measured on the user's photo)
 INK = np.array([12.0, 8.0, 3.0])
 
