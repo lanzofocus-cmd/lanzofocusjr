@@ -27,8 +27,11 @@ Every edit the user sends (manga/quote edits with word-by-word text, @lanzofocus
   accents. Check each, then SEND THEM ONE BY ONE (user asked).
 - New highlighted-page quotes like their "Start scared." photos: `python3 edits/make_paper_quote.py
   edits/papers/highlight_blank.png <out_dir> "Start alone." "Line one|line two"` (2160x2160, FreeSerif Bold
-  = Times-style bold, letter-spaced and slightly thinned: the user REJECTED Schola/Century; this matched their photos). The blank page is their own "Start scared." photo with the text painted out
-  (gitignored; remake it from that photo if missing). Quotes already made (Dec 2026): Start alone/tired/ugly/today,
+  = Times-style bold, letter-spaced and slightly thinned: the user REJECTED Schola/Century; this matched their photos). Pass ALL FOUR blank pages comma-separated
+  (`edits/papers/highlight_blank.png,...blank2,...blank3,...blank4`): their 4 photos with the text painted out
+  (gitignored; remake with `python3 -I edits/make_blank_page.py <their photo> <out.png>`). The user called flat
+  digital versions "basic": photo() makes each look like a phone photo of the page (tilt/perspective, uneven light,
+  soft corners, noise) and the highlighter has a chisel tip + streaks. Keep that realism. Quotes already made (Dec 2026): Start alone/tired/ugly/today,
   Nobody is coming to save you, Discipline will take you where motivation can't, Work in silence..., Your future self
   is watching, Comfort is the enemy of growth, Do it for the person you are becoming.
 

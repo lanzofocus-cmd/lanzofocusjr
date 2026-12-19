@@ -1,10 +1,11 @@
 """Highlighted quote on a real book page (the user's "Start scared." style), square, very high resolution.
 
-Usage: python3 edits/make_paper_quote.py BLANK_PAPER.png OUT_DIR "Line one|line two" ["Another quote" ...]
+Usage: python3 edits/make_paper_quote.py BLANK1.png[,BLANK2.png,...] OUT_DIR "Line one|line two" ["Another quote" ...]
   One quote per argument, "|" splits lines (one highlighter bar per line). Writes OUT_DIR/NN_<slug>.jpg, 2160x2160.
 BLANK_PAPER: a square photo of the empty page (edits/papers/highlight_blank.png, made from the user's own
 "Start scared." photo with the text painted out). Text is drawn natively at full size (FreeSerif Bold, a Times-style bold that
-matched the user's photos best), the highlighter keeps the paper grain, ink gets a letterpress texture.
+matched the user's photos best), the highlighter keeps the paper grain (chisel tip, streaks), ink gets a letterpress texture, and photo() makes it look
+like a phone photo of the page (tilt, perspective, uneven light, soft corners, sensor noise).
 """
 import os
 import re
@@ -18,7 +19,7 @@ FONT = "/usr/share/fonts/truetype/freefont/FreeSerifBold.ttf"  # Times-style bol
 CAP = 118             # cap height in px (user's photos: S = 66 px on a 1079 px page, x2)
 SQUEEZE = 1.0
 TRACK = 0.018         # extra letter spacing (em), like the photos
-BAR_PAD_X = 50        # bar beyond the text, like the photos
+BAR_PAD_X = 66        # bar beyond the text, like the photos
 BAR_H = 196           # bar height (98 px on their 1079 px page)
 LINE_GAP = 14         # gap between stacked bars
 HIGHLIGHT = np.array([0.99, 1.02, 0.035])  # highlighter = paper x this (measured on the user's photo)
@@ -41,14 +42,22 @@ def rough_rect(w, h, x0, y0, x1, y1, seed):
     m = np.zeros((h, w), np.float32)
     ys = np.arange(y0 - 8, y1 + 8)
     xs = np.arange(x0 - 8, x1 + 8)
-    jl = np.interp(ys, np.linspace(ys[0], ys[-1], 12), rng.normal(0, 1.0, 12))
-    jr = np.interp(ys, np.linspace(ys[0], ys[-1], 12), rng.normal(0, 1.0, 12))
+    ymid = (y0 + y1) / 2
+    tip_l, tip_r = np.tan(np.radians(rng.uniform(-9, 9))), np.tan(np.radians(rng.uniform(-9, 9)))  # chisel tip
+    jl = np.interp(ys, np.linspace(ys[0], ys[-1], 12), rng.normal(0, 1.5, 12)) + (ys - ymid) * tip_l
+    jr = np.interp(ys, np.linspace(ys[0], ys[-1], 12), rng.normal(0, 1.5, 12)) + (ys - ymid) * tip_r
     jt = np.interp(xs, np.linspace(xs[0], xs[-1], 40), rng.normal(0, 0.8, 40))
     jb = np.interp(xs, np.linspace(xs[0], xs[-1], 40), rng.normal(0, 0.8, 40))
     yy, xx = np.meshgrid(ys, xs, indexing="ij")
     inside = ((xx >= x0 + jl[:, None]) & (xx <= x1 + jr[:, None]) &
               (yy >= y0 + jt[None, :]) & (yy <= y1 + jb[None, :]))
     m[ys[0]:ys[-1] + 1, xs[0]:xs[-1] + 1] = inside
+    # a real marker leaves horizontal streaks and a slightly denser start and end
+    from scipy.ndimage import gaussian_filter
+    streak = gaussian_filter(rng.normal(0, 1, (len(ys), len(xs))), (1.6, 70))
+    streak = 0.90 + 0.10 * np.tanh(streak / (streak.std() + 1e-6) * 0.8)
+    ends = 1 + 0.05 * (np.exp(-((xs - x0) / 30.0) ** 2) + np.exp(-((xs - x1) / 30.0) ** 2))[None, :]
+    m[ys[0]:ys[-1] + 1, xs[0]:xs[-1] + 1] *= np.clip(streak * ends, 0, 1)
     return np.asarray(Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.1))).astype(np.float32) / 255
 
 
@@ -90,7 +99,7 @@ def render(base, lines, seed):
     ink_mask = ink_mask.filter(ImageFilter.MinFilter(3))  # the photos' print is a little lighter than the font
     # highlighter: tint the paper itself so its grain shows through
     a = a * (1 - hl[..., None]) + (a * HIGHLIGHT) * hl[..., None]
-    ink = np.asarray(ink_mask.resize((S, S), Image.LANCZOS).filter(ImageFilter.GaussianBlur(0.6))).astype(np.float32) / 255
+    ink = np.asarray(ink_mask.resize((S, S), Image.LANCZOS).filter(ImageFilter.GaussianBlur(0.85))).astype(np.float32) / 255
     lum = base.mean(axis=2)
     fib = lum - np.asarray(Image.fromarray(lum.clip(0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(4))).astype(np.float32)
     dens = np.clip(0.95 + fib / 160, 0.82, 1.0)
@@ -99,13 +108,45 @@ def render(base, lines, seed):
     return Image.fromarray(a.clip(0, 255).astype(np.uint8))
 
 
+def photo(img, seed):
+    """Make it look like a phone photo of the page: slight tilt/perspective, uneven light, soft edges, sensor noise."""
+    from scipy.ndimage import gaussian_filter
+    rng = np.random.default_rng(seed + 100)
+    j = S * 0.012
+    dst = np.array([[0, 0], [S, 0], [S, S], [0, S]], float)
+    src = dst + rng.uniform(-j, j, (4, 2))
+    ang = np.radians(rng.uniform(-1.3, 1.3))
+    c, sn = np.cos(ang), np.sin(ang)
+    src = (src - S / 2) @ np.array([[c, -sn], [sn, c]]) / 1.06 + S / 2  # zoom in a little: no empty corners
+    A = []
+    for (x, y), (u, v) in zip(dst, src):
+        A += [[x, y, 1, 0, 0, 0, -u * x, -u * y, u], [0, 0, 0, x, y, 1, -v * x, -v * y, v]]
+    A = np.array(A)
+    coef = np.linalg.solve(A[:, :8], A[:, 8])
+    img = img.transform((S, S), Image.PERSPECTIVE, tuple(coef), Image.BICUBIC)
+    a = np.asarray(img).astype(np.float32)
+    yy, xx = np.mgrid[0:S, 0:S] / S - 0.5
+    d = rng.normal(0, 1, 2); d /= np.linalg.norm(d)
+    r2 = (xx ** 2 + yy ** 2) / 0.5
+    light = 1 + 0.045 * (xx * d[0] + yy * d[1]) * 2 - 0.09 * r2 ** 1.3
+    a *= light[..., None]
+    # focus falls off toward the corners (phone lens, close-up)
+    soft = np.stack([gaussian_filter(a[..., k], 3.2) for k in range(3)], -1)
+    w = np.clip((np.sqrt(r2) - 0.45) / 0.55, 0, 1)[..., None] ** 1.4
+    a = a * (1 - w) + soft * w
+    noise = gaussian_filter(rng.normal(0, 2.2, (S, S)), 0.6)[..., None]
+    a = a + noise
+    out = Image.fromarray(a.clip(0, 255).astype(np.uint8))
+    return out.filter(ImageFilter.UnsharpMask(radius=1.6, percent=35, threshold=1))
+
+
 def main():
     blank, out_dir, quotes = sys.argv[1], sys.argv[2], sys.argv[3:]
     os.makedirs(out_dir, exist_ok=True)
-    base = paper(blank)
+    bases = [paper(b) for b in blank.split(",")]  # several pages: used in turn, so every photo looks different
     for k, q in enumerate(quotes, 1):
         lines = [l.strip() for l in q.split("|")]
-        img = render(base, lines, k)
+        img = photo(render(bases[(k - 1) % len(bases)], lines, k), k)
         slug = re.sub(r"[^a-z0-9]+", "_", " ".join(lines).lower()).strip("_")[:40]
         dst = os.path.join(out_dir, f"{k:02d}_{slug}.jpg")
         img.save(dst, quality=97, subsampling=0)
