@@ -33,7 +33,10 @@ Every edit the user sends (manga/quote edits with word-by-word text, @lanzofocus
   Send the original first, then each version in order, picture by picture.
 - New highlighted-page quotes like their "Start scared." photos: `python3 edits/make_paper_quote.py
   edits/papers/highlight_blank.png <out_dir> "Start alone." "Line one|line two"` (2160x2160, FreeSerif Bold
-  = Times-style bold, letter-spaced and slightly thinned: the user REJECTED Schola/Century; this matched their photos). Text + highlights are drawn at 60% of their photos' size (TEXT_SCALE, user zooms in on them in edits). Pass ALL FOUR blank pages comma-separated
+  = Times-style bold, letter-spaced and slightly thinned: the user REJECTED Schola/Century; this matched their photos). Text + highlights are drawn at 60% of their photos' size (TEXT_SCALE, user zooms in on them in edits). Word-by-word sets of these (user, Dec 2026): `LF_STEPS=1` writes a folder per quote (00_full, 01_minus1 ... last =
+  blank page); the highlight under each removed word goes too, everything else stays pixel-identical. `LF_START=n`
+  numbers quotes from n (parallel chunks, own page/seed each). 100 quotes made Dec 2026 (no repeats): listed in
+  edits/quotes_made_dec2026.txt; never reuse them. Pass ALL FOUR blank pages comma-separated
   (`edits/papers/highlight_blank.png,...blank2,...blank3,...blank4`): their 4 photos with the text painted out
   (gitignored; remake with `python3 -I edits/make_blank_page.py <their photo> <out.png>`). The user called flat
   digital versions "basic": photo() makes each look like a phone photo of the page (kept perfectly STRAIGHT: user said tilted ones look slanted; uneven light,

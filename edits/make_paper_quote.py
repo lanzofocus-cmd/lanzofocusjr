@@ -91,12 +91,16 @@ def render(base, lines, seed, keep=None):
         base_y = int(size * 2)
         lp = li.copy()  # only the words kept; same positions as the full line
         dl, dp, xx, w = ImageDraw.Draw(li), ImageDraw.Draw(lp), 20.0, words_before
+        wx = {}  # word number -> [left, right] in the 2x line image
         for j, ch in enumerate(line):
             if ch != " " and (j == 0 or line[j - 1] == " "):
                 w += 1
             dl.text((xx, base_y), ch, font=fnt, fill=255, anchor="ls")
             if keep is None or w <= keep:
                 dp.text((xx, base_y), ch, font=fnt, fill=255, anchor="ls")
+            if ch != " ":
+                e = wx.setdefault(w, [xx, xx])
+                e[1] = xx + fnt.getlength(ch)
             xx += fnt.getlength(ch) + TRACK * fnt.size
         words_before = w
         li = li.resize((int(li.width * SQUEEZE), li.height), Image.LANCZOS)
@@ -109,7 +113,23 @@ def render(base, lines, seed, keep=None):
         ink_mask.paste(255, (x, y), li)
         bx0 = int((S * 2 - tw2) / 4 - BAR_PAD_X * scale)
         bx1 = int((S * 2 + tw2) / 4 + BAR_PAD_X * scale)
-        hl = np.maximum(hl, rough_rect(S, S, bx0, y_bar, bx1, y_bar + bar_h, seed * 10 + i))
+        bar = rough_rect(S, S, bx0, y_bar, bx1, y_bar + bar_h, seed * 10 + i)
+        kept = [k for k in wx if keep is None or k <= keep]
+        if not kept:
+            bar[:] = 0  # every word of this line gone: its highlight goes too
+        elif len(kept) < len(wx):
+            # the highlight under removed words goes with them: cut the same stroke in the gap after the last
+            # kept word (uneven edge like a marker end), so what stays is pixel-identical to the full version
+            last = max(kept)
+            cut = (x + (wx[last][1] + wx[last + 1][0]) / 2 * SQUEEZE) / 2
+            rng = np.random.default_rng(seed * 100 + i * 10 + last)
+            ys = np.arange(S)
+            edge = cut + np.interp(ys, np.linspace(0, S, 300), rng.normal(0, 1.2, 300)) + (ys - y_bar - bar_h / 2) * np.tan(np.radians(rng.uniform(-3, 3)))
+            xs = np.arange(S)[None, :]
+            cutb = bar * np.clip(edge[:, None] - xs + 0.5, 0, 1)
+            soft = np.asarray(Image.fromarray((cutb * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.6))).astype(np.float32) / 255
+            bar = np.where(xs < cut - 12, bar, soft)  # only the cut edge changes
+        hl = np.maximum(hl, bar)
     ink_mask = ink_mask.filter(ImageFilter.MinFilter(3))  # the photos' print is a little lighter than the font
     # highlighter: tint the paper itself so its grain shows through
     a = a * (1 - hl[..., None]) + (a * HIGHLIGHT) * hl[..., None]
@@ -151,11 +171,19 @@ def main():
         lines = [l.strip() for l in q.split("|")]
         slug = re.sub(r"[^a-z0-9]+", "_", " ".join(lines).lower()).strip("_")[:40]
         n = len(" ".join(lines).split())
-        # LF_STEPS=1: also every version with the last 1, 2, ... words gone (down to empty bars) for edits
-        for keep in (range(n, -1, -1) if os.environ.get("LF_STEPS") == "1" else [n]):
-            img = photo(render(bases[(k - 1) % len(bases)], lines, k, keep), k)
-            tag = "" if keep == n else f"_{chr(ord('a') + n - keep)}_{keep}of{n}words"
-            dst = os.path.join(out_dir, f"{k:02d}_{slug}{tag}.jpg")
+        # LF_STEPS=1: a folder per quote: 00_full, 01_minus1 (last word + its highlight gone) ... down to a blank page
+        steps = os.environ.get("LF_STEPS") == "1"
+        start = int(os.environ.get("LF_START", "1"))
+        if steps:
+            os.makedirs(os.path.join(out_dir, f"{k + start - 1:03d}_{slug}"), exist_ok=True)
+        for keep in (range(n, -1, -1) if steps else [n]):
+            g = k + start - 1  # global number: every quote gets its own page, light and highlighter seed
+            img = photo(render(bases[(g - 1) % len(bases)], lines, g, None if keep == n else keep), g)
+            if steps:
+                name = "00_full.jpg" if keep == n else f"{n - keep:02d}_minus{n - keep}.jpg"
+                dst = os.path.join(out_dir, f"{k + start - 1:03d}_{slug}", name)
+            else:
+                dst = os.path.join(out_dir, f"{k:02d}_{slug}.jpg")
             img.save(dst, quality=97, subsampling=0)
             print(dst, flush=True)
 
