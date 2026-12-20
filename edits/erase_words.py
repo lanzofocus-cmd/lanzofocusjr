@@ -96,14 +96,36 @@ def main():
     bard = np.maximum(bard, cv2.dilate(bard, disk(3 * rr)) * fringe)  # + the faint yellow fringe
     bard = cv2.dilate(bard, disk(rr))  # + the slightly dark rim around it
     blab = cv2.connectedComponents(bar, connectivity=4)[1]  # one label per bar (undilated: bars stay apart)
-    inkw, inkraw = [], []  # each word's own ink (+ its soft edge)
-    for x0, y0, x1, y1 in words:
-        m = np.zeros_like(bar)
-        m[y0:y1 + 1, max(0, x0 - 6):x1 + 7] = ((mx < mbg * 0.6) & ~red)[y0:y1 + 1, max(0, x0 - 6):x1 + 7]
-        inkw.append(cv2.dilate(m, disk(max(2, int(lh * 0.11)))))
-        inkraw.append(cv2.dilate(m, disk(max(1, rr // 2))))  # just the letters (to protect words still shown)
+    # every ink blob (letter, dot, serif) and every red underline belongs to ONE word: the one it sits in
+    # (lines can be so close that one row's ascenders reach into the row above's box)
+    nW = len(words)
+    owner_ink = [np.zeros_like(bar) for _ in range(nW)]
+    owner_red = [np.zeros_like(bar) for _ in range(nW)]
+    cen = [((x0 + x1) / 2, (y0 + y1) / 2) for x0, y0, x1, y1 in words]
+    ex = int(lh * 0.15)
+    for src, dest, below in (((mx < mbg * 0.6) & ~red, owner_ink, False), (red, owner_red, True)):
+        n_, lab, st, cxy = cv2.connectedComponentsWithStats(src.astype(np.uint8), 8)
+        for j in range(1, n_):
+            cx, cy = cxy[j]
+            if st[j, cv2.CC_STAT_AREA] < 4:
+                continue
+            best, bd = None, 1e9
+            for wi, (x0, y0, x1, y1) in enumerate(words):
+                if not (x0 - ex <= cx <= x1 + ex) or not (y0 - lh * 0.6 <= cy <= y1 + lh * 0.6):
+                    continue
+                d = cy - cen[wi][1]
+                if below and d < 0:  # an underline belongs to the word ABOVE it
+                    continue
+                if abs(d) < bd:
+                    best, bd = wi, abs(d)
+            if best is not None:
+                x, y, w, h_ = st[j, :4]
+                dest[best][y:y + h_, x:x + w] |= (lab[y:y + h_, x:x + w] == j).astype(np.uint8)
+    inkraw = [cv2.dilate(m, disk(max(1, rr // 2))) for m in owner_ink]  # to protect words still shown
+    inkw = [cv2.dilate(np.maximum(m, r_), disk(max(2, int(lh * 0.11)))) for m, r_ in zip(owner_ink, owner_red)]
     # each word's piece of highlighter: from the gap before it (if that word is highlighted too) to the bar's end
     piece = []
+    split = [False] * len(words)  # True: the bar goes on to the left (word before is highlighted too)
     for wi, (x0, y0, x1, y1) in enumerate(words):
         p_ = np.zeros_like(bar)
         if ERASE_BAR:
@@ -111,10 +133,22 @@ def main():
             ids = np.unique(blab[yc - lh // 3:yc + lh // 3 + 1, x0:x1 + 1])
             ids = ids[ids > 0]
             if len(ids):
-                mine = cv2.dilate(np.isin(blab, ids).astype(np.uint8), disk(6 * rr)) * bard  # bar + its own edges
+                comp = np.isin(blab, ids)
+                rws, cls = np.where(comp.any(1))[0], np.where(comp.any(0))[0]
+                # everything bar-ish in this bar's box (catches thin slivers along its ends too)
+                mine = np.zeros_like(bard)
+                r0, r1 = max(0, rws[0] - 2 * rr), rws[-1] + 2 * rr + 1
+                c0, c1 = max(0, cls[0] - 8 * rr), cls[-1] + 8 * rr + 1
+                mine[r0:r1, c0:c1] = bard[r0:r1, c0:c1]
+                others = ((blab > 0) & ~comp).astype(np.uint8)
+                if others.any():  # lines close together: a pixel belongs to the NEAREST bar only
+                    d_self = cv2.distanceTransform((~comp).astype(np.uint8), cv2.DIST_L2, 3)
+                    d_oth = cv2.distanceTransform(1 - others, cv2.DIST_L2, 3)
+                    mine *= (d_self <= d_oth).astype(np.uint8)
                 cols = np.where(mine.any(0))[0]
                 prev = words[wi - 1] if wi > 0 and words[wi - 1][1] == y0 else None
-                bx0 = (prev[2] + x0) // 2 if prev and cols[0] < prev[2] else 0
+                bx0 = (prev[2] + x0) // 2 if prev and cls[0] < prev[2] else 0
+                split[wi] = bx0 > 0
                 p_[:, bx0:] = mine[:, bx0:]
         piece.append(p_)
     # ONE blank page for the whole text area: every version takes its erased pixels from this same plate
@@ -151,10 +185,19 @@ def main():
     for i in range(1, len(words) + 1):
         keep = len(words) - i  # words still printed
         gone = np.maximum.reduce(inkw[keep:] + piece[keep:])
+        for pc, sp in zip(piece[keep:], split[keep:]):  # yellow left in a removed bar's box goes too (end slivers)
+            rws, cls = np.where(pc.any(1))[0], np.where(pc.any(0))[0]
+            if len(rws):
+                r0, r1, c0, c1 = rws[0], rws[-1] + 1, (cls[0] if sp else max(0, cls[0] - 10 * rr)), cls[-1] + 10 * rr + 1
+                gone[r0:r1, c0:c1] = np.maximum(gone[r0:r1, c0:c1], cv2.dilate(fringe, disk(rr))[r0:r1, c0:c1])
         if keep == 0:
             gone = hole  # nothing left: the whole text area is clean paper
         else:
             protect = np.maximum.reduce(inkraw[:keep])
+            # and the highlight of every word still shown (its own piece, up to where the next word's starts)
+            for k in range(keep):
+                own = piece[k] if k + 1 >= len(words) or not split[k + 1] else piece[k] * (1 - piece[k + 1])
+                protect = np.maximum(protect, cv2.erode(own, disk(max(1, rr // 2))))
             gone = gone * (1 - protect)
         mm = soft(gone)
         out = a * (1 - mm) + plate * mm
