@@ -39,7 +39,9 @@ Every edit the user sends (manga/quote edits with word-by-word text, @lanzofocus
   digital versions "basic": photo() makes each look like a phone photo of the page (kept perfectly STRAIGHT: user said tilted ones look slanted; uneven light,
   soft corners, noise) and the highlighter has a chisel tip + streaks. Keep that realism. Quotes already made (Dec 2026): Start alone/tired/ugly/today,
   Nobody is coming to save you, Discipline will take you where motivation can't, Work in silence..., Your future self
-  is watching, Comfort is the enemy of growth, Do it for the person you are becoming.
+  is watching, Comfort is the enemy of growth, Do it for the person you are becoming; batch 2: Prove them wrong, Don’t stop
+  until you’re proud, Small steps every day, Be so good they can’t ignore you, Your only competition..., Hard work beats
+  talent..., The pain you feel today..., Fall seven times..., Doubt kills more dreams..., Make yourself a priority (use curly ’).
 
 ## Making new edits in the user's style: yellow highlighter on paper (their favourite hook)
 - ON HOLD (user, Dec 2026): "just stay as my helper to make my edits smoother, higher quality". Main job = smoothing
