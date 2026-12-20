@@ -65,7 +65,9 @@ def rough_rect(w, h, x0, y0, x1, y1, seed):
     return np.asarray(Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.1))).astype(np.float32) / 255
 
 
-def render(base, lines, seed):
+def render(base, lines, seed, keep=None):
+    """keep = how many words to print (None = all). Bars and word positions never move, so the
+    versions line up exactly for word-by-word reveals in edits."""
     probe = ImageFont.truetype(FONT, 1000)
     cb = probe.getbbox("H")
     widest = max(probe.getlength(l) + TRACK * 1000 * len(l) for l in lines) * SQUEEZE / 1000
@@ -81,17 +83,25 @@ def render(base, lines, seed):
     a = base.copy()
     ink_mask = Image.new("L", (S * 2, S * 2), 0)
     hl = np.zeros((S, S), np.float32)
+    words_before = 0
     for i, line in enumerate(lines):
         y_bar = top + i * (bar_h + gap)
         tw = fnt.getlength(line) + TRACK * fnt.size * len(line)
         li = Image.new("L", (int(tw) + 40, int(size * 3)), 0)
         base_y = int(size * 2)
-        dl, xx = ImageDraw.Draw(li), 20.0
-        for ch in line:
+        lp = li.copy()  # only the words kept; same positions as the full line
+        dl, dp, xx, w = ImageDraw.Draw(li), ImageDraw.Draw(lp), 20.0, words_before
+        for j, ch in enumerate(line):
+            if ch != " " and (j == 0 or line[j - 1] == " "):
+                w += 1
             dl.text((xx, base_y), ch, font=fnt, fill=255, anchor="ls")
+            if keep is None or w <= keep:
+                dp.text((xx, base_y), ch, font=fnt, fill=255, anchor="ls")
             xx += fnt.getlength(ch) + TRACK * fnt.size
+        words_before = w
         li = li.resize((int(li.width * SQUEEZE), li.height), Image.LANCZOS)
         bb = li.getbbox()
+        li = lp.resize((int(lp.width * SQUEEZE), lp.height), Image.LANCZOS)
         tw2 = bb[2] - bb[0]
         x = int((S * 2 - tw2) / 2 - bb[0])
         # cap height centred in the bar (descenders hang lower, like the photos)
@@ -139,11 +149,15 @@ def main():
     bases = [paper(b) for b in blank.split(",")]  # several pages: used in turn, so every photo looks different
     for k, q in enumerate(quotes, 1):
         lines = [l.strip() for l in q.split("|")]
-        img = photo(render(bases[(k - 1) % len(bases)], lines, k), k)
         slug = re.sub(r"[^a-z0-9]+", "_", " ".join(lines).lower()).strip("_")[:40]
-        dst = os.path.join(out_dir, f"{k:02d}_{slug}.jpg")
-        img.save(dst, quality=97, subsampling=0)
-        print(dst, flush=True)
+        n = len(" ".join(lines).split())
+        # LF_STEPS=1: also every version with the last 1, 2, ... words gone (down to empty bars) for edits
+        for keep in (range(n, -1, -1) if os.environ.get("LF_STEPS") == "1" else [n]):
+            img = photo(render(bases[(k - 1) % len(bases)], lines, k, keep), k)
+            tag = "" if keep == n else f"_{chr(ord('a') + n - keep)}_{keep}of{n}words"
+            dst = os.path.join(out_dir, f"{k:02d}_{slug}{tag}.jpg")
+            img.save(dst, quality=97, subsampling=0)
+            print(dst, flush=True)
 
 
 if __name__ == "__main__":

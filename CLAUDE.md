@@ -25,6 +25,11 @@ Every edit the user sends (manga/quote edits with word-by-word text, @lanzofocus
   background extended, nothing cut; photos: centre crop), Real-ESRGAN x4plus (ONNX, downloads into edits/models/),
   then puts the real paper/wall texture back (the AI alone looks painted), cleans flat backgrounds, keeps red/colour
   accents. Check each, then SEND THEM ONE BY ONE (user asked).
+- Word-by-word versions for edits (user, Dec 2026): for every quote picture THEY send (not my generated ones), upscale
+  it first, then `python3 -I edits/erase_words.py <upscaled.jpg> <out_dir> "Row one words|row two words"` (rows as
+  printed). Writes 00_full.jpg, then 01_minus1 (last word gone), 02_minus2 ... down to no words. Removes from the LAST
+  word backwards (bottom row, right to left); highlighter bars and red underlines stay, everything else pixel-identical.
+  Send the original first, then each version in order, picture by picture.
 - New highlighted-page quotes like their "Start scared." photos: `python3 edits/make_paper_quote.py
   edits/papers/highlight_blank.png <out_dir> "Start alone." "Line one|line two"` (2160x2160, FreeSerif Bold
   = Times-style bold, letter-spaced and slightly thinned: the user REJECTED Schola/Century; this matched their photos). Text + highlights are drawn at 60% of their photos' size (TEXT_SCALE, user zooms in on them in edits). Pass ALL FOUR blank pages comma-separated
