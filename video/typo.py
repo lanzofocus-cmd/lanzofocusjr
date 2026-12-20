@@ -481,7 +481,7 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
     flip_beats: song edits also flip the background every N beats inside a long phrase card."""
     style = mod.STYLE
     pfont = getattr(mod, "FONT", "serif") if style == "burgundy" else "grotesk"
-    global LOGO, LOGO_W, ENDLOGO_W, HOLDS, SYL_MAX, SYLT
+    global LOGO, LOGO_W, ENDLOGO_W, HOLDS, SYL_MAX, SYLT, BURG, CREAM
     _po0 = (mod.PREROLL[1] - mod.PREROLL[0]) if getattr(mod, 'PREROLL', None) else 0.0
     SYLT = [(k + _po0 - mod.CLIP[0], [x + _po0 - mod.CLIP[0] for x in v]) for k, v in getattr(mod, 'SYLTIMES', {}).items()]
     SYL_MAX = float(getattr(mod, 'SYL_MAX', 0.9))
@@ -493,13 +493,24 @@ def render(cards, mod, end, beats, drop, out, flip_beats=0, t_offset=0.0, flip_w
         HOLDS = []
     if getattr(mod, "WATERMARK", "lanzowav") == "astre":  # ASTRE copy: only the logo changes
         LOGO, LOGO_W, ENDLOGO_W = ASTRE_MASK, 300, 600
+    _BR = {"sonance": ((0x11, 0x11, 0x17), (0xF4, 0xED, 0xE4), "sonance_logo.png", "@sonancee_"),
+           "wavory": ((0x5A, 0x18, 0x9A), (0xFF, 0xD6, 0x0A), "wavory_logo.png", "@wavory_")}
+    _wm = getattr(mod, "WATERMARK", "lanzowav")
+    if _wm in _BR:   # Sonance / Wavory copies: own colour pair, logo and handle (the edit itself is unchanged)
+        BURG, CREAM = _BR[_wm][0], _BR[_wm][1]
+        LOGO, LOGO_W, ENDLOGO_W = os.path.join(HERE, "assets", _BR[_wm][2]), 300, 600
+        try:
+            import intros as _in
+            _in.BURG, _in.CREAM = BURG, CREAM
+        except Exception as _e:
+            print("intros colours not set:", _e)
     cards = [(c[0], [w.replace("\u00a7", "*") for w in c[1]], c[2], c[3]) if c[0] in "pxb" else c for c in cards]   # \u00a7 = censor asterisk (b\u00a7tch -> b*tch)
     lead = getattr(mod, "WORD_LEAD", -0.08) if fast else 0.0  # words start this much BEFORE their pin so they are readable ON the sung frame
     if lead:
         cards = [(c[0], c[1], [t - lead for t in c[2]], c[3] - lead) if c[0] in "pxb" else c for c in cards]
     starts = [c[3] for c in cards]
     # handle line (@account) below the lyrics every 3rd/4th lyric (user: so the watermark can't just be cropped off)
-    HANDLE = getattr(mod, "HANDLE", "@lyriclooppp_" if getattr(mod, "WATERMARK", "lanzowav") == "astre" else "@lanzowavvvvv_")
+    HANDLE = getattr(mod, "HANDLE", _BR[_wm][3] if _wm in _BR else ("@lyriclooppp_" if _wm == "astre" else "@lanzowavvvvv_"))
     handle_cards = set()
     if style == "burgundy":
         _hb = getattr(mod, "PHRASE_SIZE", 240 if pfont == "serif" else 185)
