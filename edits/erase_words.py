@@ -4,8 +4,8 @@
 
 The text argument is the words of each printed row (rows split by |), only to know how many words each row has.
 Writes 00_full.jpg (the picture as given), then 01_minus1.jpg (last word gone), 02_minus2.jpg ... down to every word
-gone. Words disappear from the LAST one backwards (bottom row first, right to left). Highlighter bars and
-everything else stay pixel-identical, so the versions line up exactly when cut on the beat.
+gone. Words disappear from the LAST one backwards (bottom row first, right to left). The highlight under each removed word goes
+with it (LF_KEEP_BAR=1 keeps the bars); everything else stays pixel-identical, so the versions line up exactly when cut on the beat.
 Run it on the upscaled square (edits/upscale_picture.py) so every version shares the same pixels.
 """
 import os
@@ -54,8 +54,12 @@ def find_words(lum, ink, counts):
             del seg[i]
         starts, ends = [g[0] for g in seg], [g[1] for g in seg]
         for x0, x1 in zip(starts, ends):
-            words.append((int(x0), int(y0 - h * 0.25), int(x1), int(y1 + h * 0.25)))
+            words.append((int(x0), int(y0 - h * 0.25), int(x1), int(y1 + h * 0.25)))  # same y = same row
     return words
+
+
+# The user's rule (Dec 2026): the highlight under a removed word goes too (LF_KEEP_BAR=1 keeps the bars)
+ERASE_BAR = os.environ.get("LF_KEEP_BAR") != "1"
 
 
 def main():
@@ -86,51 +90,75 @@ def main():
     for x0, y0, x1, y1 in words:
         inbox[max(0, y0):y1 + 1, max(0, x0 - lh // 3):x1 + lh // 3 + 1] = 1
     inkall *= inbox
-    rng = np.random.default_rng(1)
-    cur = a.copy()
+    disk = lambda r: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1))
+    fringe = ((a[..., 1] - a[..., 2]) > 18).astype(np.uint8)
+    bard = cv2.dilate(bar, disk(2 * rr))  # bar + its soft edge
+    bard = np.maximum(bard, cv2.dilate(bard, disk(3 * rr)) * fringe)  # + the faint yellow fringe
+    bard = cv2.dilate(bard, disk(rr))  # + the slightly dark rim around it
+    blab = cv2.connectedComponents(bar, connectivity=4)[1]  # one label per bar (undilated: bars stay apart)
+    inkw, inkraw = [], []  # each word's own ink (+ its soft edge)
+    for x0, y0, x1, y1 in words:
+        m = np.zeros_like(bar)
+        m[y0:y1 + 1, max(0, x0 - 6):x1 + 7] = ((mx < mbg * 0.6) & ~red)[y0:y1 + 1, max(0, x0 - 6):x1 + 7]
+        inkw.append(cv2.dilate(m, disk(max(2, int(lh * 0.11)))))
+        inkraw.append(cv2.dilate(m, disk(max(1, rr // 2))))  # just the letters (to protect words still shown)
+    # each word's piece of highlighter: from the gap before it (if that word is highlighted too) to the bar's end
+    piece = []
+    for wi, (x0, y0, x1, y1) in enumerate(words):
+        p_ = np.zeros_like(bar)
+        if ERASE_BAR:
+            yc = (y0 + y1) // 2
+            ids = np.unique(blab[yc - lh // 3:yc + lh // 3 + 1, x0:x1 + 1])
+            ids = ids[ids > 0]
+            if len(ids):
+                mine = cv2.dilate(np.isin(blab, ids).astype(np.uint8), disk(6 * rr)) * bard  # bar + its own edges
+                cols = np.where(mine.any(0))[0]
+                prev = words[wi - 1] if wi > 0 and words[wi - 1][1] == y0 else None
+                bx0 = (prev[2] + x0) // 2 if prev and cols[0] < prev[2] else 0
+                p_[:, bx0:] = mine[:, bx0:]
+        piece.append(p_)
+    # ONE blank page for the whole text area: every version takes its erased pixels from this same plate
+    allm = np.maximum.reduce(inkw + piece + [inkall])
+    hole = cv2.dilate(allm, disk(rr))
+    if ERASE_BAR:  # include the thin paper gaps between bars, so the empty page has no seams
+        hole = np.maximum(hole, cv2.morphologyEx(hole, cv2.MORPH_CLOSE, np.ones((int(lh * 0.8) | 1, 1), np.uint8)))
+    ok = (cv2.dilate(hole, disk(2 * rr)) == 0).astype(np.float32)
+    if not ERASE_BAR:
+        ok = ok * (1 - bard)
+    sig = max(2.0, lh * 0.35)
+    low, got = np.zeros_like(a), np.zeros(lum.shape + (1,), np.float32)
+    for sg in (sig, sig * 2.5, sig * 6, sig * 15):
+        num = cv2.GaussianBlur(a * ok[..., None], (0, 0), sg)
+        den = cv2.GaussianBlur(ok, (0, 0), sg)[..., None]
+        take = np.clip(den / 0.05, 0, 1) * (1 - got)
+        low += num / np.maximum(den, 1e-6) * take
+        got += take
+    low /= np.maximum(got, 1e-6)
+    top = max(8, text_top - lh)
+    ys = (top - 1 - (np.arange(H) - top) % (top - 1)).clip(0, H - 1)  # paper above the text, mirrored
+    donor = a[ys]
+    dl = cv2.GaussianBlur(donor, (0, 0), max(2.0, lh * 0.2))
+    paper_plate = low * (1 + (donor - dl) / (dl + 1))
+    plate = paper_plate
+    if not ERASE_BAR:  # keep-bar mode: inside bars, refill with the bar colour instead
+        okb = (bar * (1 - np.maximum.reduce(inkw)) * yel).astype(np.float32)
+        nb = cv2.GaussianBlur(a * okb[..., None], (0, 0), sig)
+        db = cv2.GaussianBlur(okb, (0, 0), sig)[..., None]
+        barfill = (nb / np.maximum(db, 1e-6)) * (1 + (donor - dl) / (dl + 1))
+        plate = np.where(bar[..., None] > 0, barfill, paper_plate)
     Image.fromarray(img).save(os.path.join(out_dir, "00_full.jpg"), quality=97, subsampling=0)
-    for i, (x0, y0, x1, y1) in enumerate(reversed(words), 1):
-        x0, y0 = max(0, x0 - 6), max(0, y0)
-        x1, y1 = min(img.shape[1] - 1, x1 + 6), min(img.shape[0] - 1, y1)
-        h = (y1 - y0) / 1.5  # letter height
-        pad = int(h * 0.6)
-        Y0, Y1, X0, X1 = max(0, y0 - pad), min(H, y1 + pad + 1), max(0, x0 - pad), min(W, x1 + pad + 1)
-        crop = cur[Y0:Y1, X0:X1]
-        # ink = clearly darker than the paper/highlight around it; red underlines are kept (not ink)
-        m = np.zeros(crop.shape[:2], np.uint8)
-        sl = (slice(y0 - Y0, y1 - Y0 + 1), slice(x0 - X0, x1 - X0 + 1))
-        m[sl] = ((mx < mbg * 0.6) & ~red)[Y0:Y1, X0:X1][sl]
-        r = max(2, int(h * 0.11))
-        m = cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1)))
-        # smooth colour underneath, from the SAME surface only (highlighter pixels fill the bar, paper the paper),
-        # so bar edges stay straight even where tall letters touch them
-        okp = ((m == 0) & (inkall[Y0:Y1, X0:X1] == 0)).astype(np.float32)  # never average in other letters
-        bc = bar[Y0:Y1, X0:X1].astype(np.float32)
-        sig = max(2.0, h * 0.25)
-        low = np.zeros_like(crop)
-        for surf in (bc, 1 - bc):
-            w = okp * surf * (yel[Y0:Y1, X0:X1] if surf is bc else 1)
-            est, got = np.zeros_like(crop), np.zeros(w.shape + (1,), np.float32)
-            for sg in (sig, sig * 2.5, sig * 6):  # wider where the nearest clean pixels are far away
-                num = cv2.GaussianBlur(crop * w[..., None], (0, 0), sg)
-                den = cv2.GaussianBlur(w, (0, 0), sg)[..., None]
-                take = np.clip(den / 0.05, 0, 1) * (1 - got)
-                est += num / np.maximum(den, 1e-6) * take
-                got += take
-            low += est / np.maximum(got, 1e-6) * surf[..., None]
-        # texture: the real paper grain from just above the text block (same paper), as a relative pattern
-        dy = (text_top - pad - (Y1 - Y0)) - Y0  # paper just above the whole text block
-        if Y0 + dy < 0:
-            dy = text_bot + pad - Y0
-        donor = a[Y0 + dy:Y1 + dy, X0:X1]
-        if donor.shape != crop.shape:
-            donor = a[0:Y1 - Y0, X0:X1]
-        dl = cv2.GaussianBlur(donor, (0, 0), max(2.0, h * 0.2))  # keep the coarse paper grain too
-        tex = (donor - dl) / (dl + 1)
-        fill = low * (1 + tex)
-        mm = cv2.GaussianBlur(m.astype(np.float32), (0, 0), max(1.0, r * 0.5))[..., None].clip(0, 1)
-        cur[Y0:Y1, X0:X1] = crop * (1 - mm) + fill * mm
-        Image.fromarray(cur.clip(0, 255).astype(np.uint8)).save(
+    soft = lambda m: cv2.GaussianBlur(m.astype(np.float32), (0, 0), max(1.0, rr * 0.6))[..., None].clip(0, 1)
+    for i in range(1, len(words) + 1):
+        keep = len(words) - i  # words still printed
+        gone = np.maximum.reduce(inkw[keep:] + piece[keep:])
+        if keep == 0:
+            gone = hole  # nothing left: the whole text area is clean paper
+        else:
+            protect = np.maximum.reduce(inkraw[:keep])
+            gone = gone * (1 - protect)
+        mm = soft(gone)
+        out = a * (1 - mm) + plate * mm
+        Image.fromarray(out.clip(0, 255).astype(np.uint8)).save(
             os.path.join(out_dir, f"{i:02d}_minus{i}.jpg"), quality=97, subsampling=0)
     print(f"{len(words)} words -> {len(words) + 1} pictures in {out_dir}")
 

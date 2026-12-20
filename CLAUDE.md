@@ -28,7 +28,8 @@ Every edit the user sends (manga/quote edits with word-by-word text, @lanzofocus
 - Word-by-word versions for edits (user, Dec 2026): for every quote picture THEY send (not my generated ones), upscale
   it first, then `python3 -I edits/erase_words.py <upscaled.jpg> <out_dir> "Row one words|row two words"` (rows as
   printed). Writes 00_full.jpg, then 01_minus1 (last word gone), 02_minus2 ... down to no words. Removes from the LAST
-  word backwards (bottom row, right to left); highlighter bars and red underlines stay, everything else pixel-identical.
+  word backwards (bottom row, right to left). The highlight under each removed word goes too (user, Dec 2026), so the
+  last version is a blank page with no text at all; red underlines stay; everything else pixel-identical. ~4 min each.
   Send the original first, then each version in order, picture by picture.
 - New highlighted-page quotes like their "Start scared." photos: `python3 edits/make_paper_quote.py
   edits/papers/highlight_blank.png <out_dir> "Start alone." "Line one|line two"` (2160x2160, FreeSerif Bold
