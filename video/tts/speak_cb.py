@@ -8,9 +8,9 @@ import master
 proj = sys.argv[1]; exa = float(sys.argv[2]) if len(sys.argv) > 2 else 0.65
 spec = importlib.util.spec_from_file_location("scenes", os.path.join(proj, "scenes.py")); mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
 lines = getattr(mod, "SPOKEN", mod.LINES); INTRO = getattr(mod, "INTRO", 3.0); SILENT = getattr(mod, "SILENT_SECONDS", 3.2)
-SENT_GAP = 0.34
+SENT_GAP = float(os.environ.get('CBGAP', 0.34))
 work = "/tmp/cb_" + os.path.basename(proj.rstrip("/")); os.makedirs(work, exist_ok=True)
-json.dump({"lines": lines, "exaggeration": exa}, open(work + "/spec.json", "w"))
+json.dump({"lines": lines, "exaggeration": exa, "cfg": float(os.environ.get("CBCFG", 0.2)), "prompt": os.environ.get("CBPROMPT") or None}, open(work + "/spec.json", "w"))
 if not os.path.exists(work + "/meta.json"):
     subprocess.run([os.environ.get("CBPY", "/tmp/cbv/bin/python"), os.path.join(HERE, "cb_synth.py"), work + "/spec.json", work], check=True)
 sr = json.load(open(work + "/meta.json"))["sr"]
@@ -27,6 +27,9 @@ for i, line in enumerate(lines):
             if parts: parts.append(np.zeros(int(SENT_GAP * sr), dtype=np.float32))
             parts.append(x)
         s = np.concatenate(parts)
+        tempo = float(os.environ.get('CBTEMPO', 1.0))
+        if tempo != 1.0:
+            sf.write('/tmp/_t.wav', s, sr); subprocess.run(['ffmpeg','-v','error','-y','-i','/tmp/_t.wav','-filter:a',f'atempo={tempo}','/tmp/_t2.wav'], check=True); s, _ = sf.read('/tmp/_t2.wav', dtype='float32')
     segs.append([round(INTRO + t, 3), round(INTRO + t + len(s) / sr, 3)]); audio.append(s); t += len(s) / sr
     if i + 1 < len(lines):
         gap = getattr(mod, "PAUSES", {}).get(i, 0.75 if line.rstrip().endswith(("…", "...")) else 0.5)

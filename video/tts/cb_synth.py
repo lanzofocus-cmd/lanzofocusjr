@@ -17,7 +17,7 @@ for i, line in enumerate(spec["lines"]):
     sents = [x for x in re.split(r"(?<=[.?!])\s+", line.replace("**", "").strip()) if x]
     for j, sn in enumerate(sents):
         torch.manual_seed(7 + i * 31 + j)
-        w = m.generate(sn, exaggeration=spec.get("exaggeration", 0.65), cfg_weight=spec.get("cfg", 0.2), temperature=spec.get("temp", 0.8))
+        w = m.generate(sn, audio_prompt_path=spec.get('prompt'), exaggeration=spec.get("exaggeration", 0.65), cfg_weight=spec.get("cfg", 0.2), temperature=spec.get("temp", 0.8))
         ta.save(os.path.join(out, f"line_{i}_{j}.wav"), w, m.sr)
     json.dump(len(sents), open(os.path.join(out, f"n_{i}.json"), "w"))
     print("line", i, len(sents), flush=True)
