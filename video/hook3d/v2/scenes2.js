@@ -307,7 +307,8 @@ function rocketMesh() {
 T.gridrocket = (P) => {
   S.background = new THREE.Color(0x0d3fa8); S.fog = null; S.environmentIntensity = .55; R.toneMappingExposure = 1.0;
   gridRoom(); const key = new THREE.DirectionalLight(0xffffff, 2.6); key.position.set(4, 12, 9); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); const sc = key.shadow.camera; sc.left = -9; sc.right = 9; sc.top = 9; sc.bottom = -22; sc.far = 50; key.target.position.set(0, 0, -6); S.add(key, key.target);
-  S.add(new THREE.HemisphereLight(0xcfe4ff, 0x1c3a8a, .9));
+  S.add(new THREE.HemisphereLight(0xcfe4ff, 0x1c3a8a, .9)); { const rim = new THREE.DirectionalLight(0x7fd2ff, 2.2); rim.position.set(-6, 6, -10); S.add(rim); const rim2 = new THREE.DirectionalLight(0xffd0a0, 1.2); rim2.position.set(8, 4, 6); S.add(rim2) } S.userData.bloom = { strength: .42, radius: .65, threshold: .86 };
+  S.userData.blurN = t => ((t > 1.9 && t < 3.7) || (t > 6.5 && t < 9.1)) ? 4 : 1;
   const V3 = THREE.Vector3, f = realMan(); const FACE = addFace(f); window.FACE = FACE; f.position.set(-1.2, 0, 0); f.rotation.y = Math.PI; S.add(f);
   f.userData.A.tweaks = () => { if (CURT < 6.9) { swingBone(f, f.userData.A.bones.RightArm, new V3(1, 0, 0), -1.5); swingBone(f, f.userData.A.bones.LeftArm, new V3(1, 0, 0), -1.25) } };
   { const n = 260, pp = new Float32Array(n * 3); for (let i = 0; i < n; i++) { pp[i * 3] = (rnd() - .5) * 20; pp[i * 3 + 1] = rnd() * 12; pp[i * 3 + 2] = -24 + rnd() * 30 } const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pp, 3)); S.add(new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xcfe6ff, size: .07, transparent: true, opacity: .7, depthWrite: false }))) }
@@ -332,15 +333,17 @@ T.gridrocket = (P) => {
   const mkTrail = (arr, n) => { for (let i = 0; i < n; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: GT, color: 0xdddddd, transparent: true, depthWrite: false, opacity: 0 })); S.add(s); arr.push(s) } };
   mkTrail(trailA, 22); mkTrail(trailB, 22); const flameA = glow(0xff9a3a, 1.6, 1), flameB = glow(0xff9a3a, 1.6, 1); S.add(flameA, flameB);
   const MUZ = new V3(-1.2, 1.64, -1.15), IMP = new V3(-.6, 5.0, WZ + .15), BACK = new V3(-.9, 2.3, 3.5);
-  const pathA = t => { // launch 1.75 -> hit 3.45 -> return -> 4.9
-    if (t < 1.75) return MUZ.clone(); if (t < 3.45) return MUZ.clone().lerp(IMP, (t - 1.75) / 1.7);
-    const k = cl((t - 3.45) / 1.45); const p = IMP.clone().lerp(BACK, k * k * (3 - 2 * k) * .35 + k * .65); p.y += Math.sin(k * Math.PI) * 1.2; return p;
+  const GR = 3.6, GV = new V3(0, -GR, 0);
+  const ballistic = (p0, p1, T, tau) => { const v0 = p1.clone().sub(p0).addScaledVector(GV, -.5 * T * T).multiplyScalar(1 / T); return p0.clone().addScaledVector(v0, tau).addScaledVector(GV, .5 * tau * tau) };
+  const pathA = t => { // lob under gravity: launch 1.75 -> hit 3.45; bounced back, arcs down toward the man by 4.9
+    if (t < 1.75) return MUZ.clone(); if (t < 3.45) return ballistic(MUZ, IMP, 1.7, t - 1.75);
+    return ballistic(IMP, BACK, 1.45, Math.min(t - 3.45, 1.6));
   };
-  const pathB = t => { // replay seen in profile: in 4.7->5.4, pressed 5.4->6.5, out 6.5->9.0
-    const IM2 = new V3(0, 5.6, WZ + .3), ST = new V3(0, 5.6, WZ + 9);
-    if (t < 4.7) return ST.clone(); if (t < 5.4) return ST.clone().lerp(IM2, (t - 4.7) / .7);
+  const IM2 = new V3(0, 5.6, WZ + .3), ST = new V3(0, 5.6, WZ + 9), END = new V3(-1.1, 1.7, -.6);
+  const pathB = t => { // replay in profile: flies in 4.7->5.4, pressed 5.4->6.5, out 6.5->9.0 (ballistic)
+    if (t < 4.7) return ST.clone(); if (t < 5.4) return ballistic(ST, IM2, .7, t - 4.7);
     if (t < 6.5) return IM2.clone().add(new V3(0, 0, -Math.sin(cl((t - 5.4) / 1.1) * Math.PI / 2) * 1.5));
-    const k = cl((t - 6.5) / 2.5), END = new V3(-1.1, 1.7, -.6); return IM2.clone().add(new V3(0, 0, -1.5 * (1 - cl(k * 6)))).lerp(END, k * k * (3 - 2 * k) * .15 + k * .85);
+    return ballistic(IM2.clone().add(new V3(0, 0, -1.5)), END, 2.5, Math.min(t - 6.5, 2.7));
   };
   const place = (rk, pos, dir, tr_, fl, t, show) => {
     rk.visible = show; fl.visible = show; if (!show) { tr_.forEach(s => s.visible = false); return }
@@ -359,8 +362,10 @@ T.gridrocket = (P) => {
   return u => {
     const t = CURT;
     // man
-    const fire = t > 1.7 && t < 2.1; f.position.set(-1.2, 0, fire ? .25 * Math.sin((t - 1.7) / .4 * Math.PI) * .6 : 0); lau.position.z = -.25 + f.position.z; lau.visible = t < 6.9;
-    f.rotation.y = t < 6.9 ? Math.PI : Math.PI + .12 * Math.sin(t * 2); pose(f, t < 6.9 ? 'idle' : 'headShake', 1);
+    const tk = Math.max(0, t - 1.75); let mz = t < 9.0 ? .5 * (1 - Math.exp(-tk * 40)) * Math.exp(-tk * 3.2) : 0, my = 0, tilt = t < 9.0 ? -.12 * Math.exp(-tk * 4) * (t > 1.75 ? 1 : 0) : 0, spin = 0;
+    if (t >= 9.0) { let y = 0, vy = 5.2, z = 0, vz = 11, e2 = 0; const dt = 1 / 240; while (e2 < t - 9.0) { vy -= 9.8 * dt; y += vy * dt; z += vz * dt; if (y < 0) { y = 0; vy = Math.abs(vy) * .35; vz *= .8 } e2 += dt } mz = z; my = y; spin = Math.min(t - 9.0, 1.2) * 5.5 }
+    f.position.set(-1.2, my, mz); f.rotation.x = spin + tilt; const fire = false; lau.position.z = -.25 + (t < 9 ? f.position.z : 0); lau.visible = t < 6.9;
+    f.rotation.y = t < 6.9 ? Math.PI : Math.PI + .12 * Math.sin(t * 2) * (t < 9 ? 1 : 0); pose(f, t < 6.9 ? 'idle' : 'headShake', 1);
     // rockets
     const pa = pathA(t), da = pathA(t + .03).sub(pathA(t - .03)).normalize(); const showA = t >= 1.7 && t < 4.95; place(rA, pa, da.lengthSq() ? da : new V3(0, 0, -1), trailA, flameA, t, showA); if (showA) trail(trailA, pathA, t, 1.7);
     const pb = pathB(t), db = pathB(t + .03).sub(pathB(t - .03)); const showB = t >= 4.7 && t < 9.05; if (db.lengthSq() < 1e-8) db.set(0, 0, -1); place(rB, pb, db.normalize(), trailB, flameB, t, showB); if (showB) trail(trailB, pathB, t, 4.7);
@@ -372,8 +377,8 @@ T.gridrocket = (P) => {
     muzzleFx.position.set(-1.2, 1.64, -1.9 + f.position.z); muzzleFx.material.opacity = t > 1.72 && t < 1.95 ? 1 - (t - 1.72) / .23 : 0; muzzleFx.visible = muzzleFx.material.opacity > 0;
     // explosion at the man
     const e = t - 9.0, EP = new V3(-1.1, 1.6, -.7); const on = e > 0; boom.intensity = on ? Math.max(0, 140 * Math.exp(-e * 3)) : 0; boom.position.copy(EP);
-    FB.forEach((s, i) => { s.visible = on; if (!on) return; const k = i % 8, fire = i < 8; const r = fire ? (1 + e * 9) * (.7 + k * .12) : (1.5 + e * 6) * (.8 + k * .1); const a = k / 8 * 6.28; s.position.set(EP.x + Math.cos(a) * r * .22, EP.y + Math.sin(k * 2.1) * r * .18 + (fire ? 0 : e * 1.2), EP.z + Math.sin(a) * r * .22); s.scale.setScalar(r * 2.6); s.material.opacity = fire ? Math.max(0, 1 - e * 1.4) : Math.min(.75, e * 6) * Math.max(0, 1 - e * .8) });
-    DEB.forEach((m, i) => { m.visible = on; if (!on) return; const a = i * 2.4, sp = 4 + (i * 7 % 9) * .8; m.position.set(EP.x + Math.cos(a) * sp * e, EP.y + 3 * sp * .35 * e - 6 * e * e + Math.sin(i) * .3, EP.z + Math.sin(a) * sp * e); m.rotation.set(e * i, e * 3, i) });
+    FB.forEach((s, i) => { s.visible = on; if (!on) return; const k = i % 8, fire = i < 8; const r = fire ? (1 + e * 9) * (.7 + k * .12) : (1.5 + e * 6) * (.8 + k * .1); const a = k / 8 * 6.28; s.position.set(EP.x + Math.cos(a) * r * .22, EP.y + Math.sin(k * 2.1) * r * .18 + (fire ? 0 : e * 1.2), EP.z + Math.sin(a) * r * .22); s.scale.setScalar(r * (fire ? 1.5 : 1.8)); s.material.opacity = fire ? Math.max(0, .85 - e * 2.2) : Math.min(.4, e * 5) * Math.max(0, 1 - e * 1.2) });
+    DEB.forEach((m, i) => { m.visible = on; if (!on) return; const a = i * 2.4, sp = 4 + (i * 7 % 9) * .8; let yy = EP.y + (3 + i % 5) * e - 9.8 * .5 * e * e; if (yy < .1) yy = .1 + Math.abs(Math.sin(e * 5 + i)) * .25 * Math.exp(-e); m.position.set(EP.x + Math.cos(a) * sp * e, yy, EP.z + Math.sin(a) * sp * e); m.rotation.set(e * i, e * 3, i) });
     // camera shots
     const shot = (a, b, la, lb, k) => { CAM.position.set(lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)); CAM.lookAt(lerp(la[0], lb[0], k), lerp(la[1], lb[1], k), lerp(la[2], lb[2], k)) };
     let sh = 0;
@@ -383,7 +388,7 @@ T.gridrocket = (P) => {
     else if (t < 4.8) { CAM.fov = 60; shot([-.3, 5.4, WZ + 2.2], [-.1, 4.2, WZ + 5.5], [-1.1, 2.5, 2], [-1.1, 2.0, 0], seg(t, 3.7, 4.8)) }
     else if (t < 6.9) { CAM.fov = 48; shot([9.8, 6.4, WZ + 3.2], [5.2, 5.2, WZ + .6], [0, 5.5, WZ + 1.5], [0, 5.5, WZ - .6], io(seg(t, 4.8, 6.9))); if (t > 6.5 && t < 6.9) sh = .12 * Math.sin(t * 140) }
     else if (t < 9.0) { CAM.fov = 46; shot([-1.0, 1.35, -3.9], [-1.0, 1.55, -2.7], [-1.1, 1.6, 0], [-1.1, 1.62, 0], seg(t, 6.9, 9.0)) }
-    else { CAM.fov = 50; CAM.position.set(-1.0, 1.55, -2.7); CAM.lookAt(-1.1, 1.6, 0); sh = .22 * Math.exp(-e * 2) * Math.sin(t * 90) }
+    else { CAM.fov = 50; CAM.position.set(-1.0, 1.55, -2.7); CAM.lookAt(-1.1, lerp(1.6, 1.6 + f.position.y * .6, 1), lerp(0, f.position.z * .55, ease(seg(e, .05, .6)))); sh = .22 * Math.exp(-e * 2) * Math.sin(t * 90) }
     CAM.position.x += sh; CAM.position.y += sh * .8; CAM.updateProjectionMatrix();
     S.userData.whiteFlash = seg(t, 9.55, 10.08) + (t > 9.0 && t < 9.12 ? .6 : 0);
   };
@@ -397,7 +402,7 @@ async function loadHdr(name) {
 }
 let COMP, BLOOM;
 window.setup = async (job) => {
-  W = job.w; H = job.h; seed = 1; ACTORS.length = 0;
+  W = job.w; H = job.h; window.TOT = job.total; window.TS = job.tscale || 1; seed = 1; ACTORS.length = 0;
   if (!XBOT) XBOT = await new Promise((res, rej) => new GLTFLoader().load('./assets/Xbot.glb', res, undefined, rej));
   if (!R) { R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); document.body.appendChild(R.domElement); GT = glowTex(); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.toneMapping = THREE.ACESFilmicToneMapping; R.setPixelRatio(1); }
   document.body.style.margin = 0; R.setSize(W, H, true); R.domElement.style.display = 'block';
@@ -409,11 +414,20 @@ window.setup = async (job) => {
   CAM = new THREE.PerspectiveCamera(60, W / H, .1, 200);
   cur = T[job.template](job.params || {});
   COMP = new POST.EffectComposer(R); COMP.setSize(W, H); COMP.addPass(new POST.RenderPass(S, CAM));
-  BLOOM = new POST.UnrealBloomPass(new THREE.Vector2(W, H), .2, .5, .95); COMP.addPass(BLOOM); COMP.addPass(new POST.OutputPass());
+  BLOOM = new POST.UnrealBloomPass(new THREE.Vector2(W, H), .2, .5, .95); COMP.addPass(BLOOM); COMP.addPass(new POST.OutputPass()); if (S.userData.bloom) Object.assign(BLOOM, S.userData.bloom);
   window.ready = true;
 };
+let ACC = null;
 window.draw = (u, t) => {
-  S.userData.whiteFlash = 0; CURT = t; cur(cl(u)); tickActors();
+  const N = S.userData.blurN ? S.userData.blurN(t * (window.TS || 1)) : 1;
+  if (N <= 1) { if (ACC) ACC.style.display = 'none'; return draw1(u, t) }
+  if (!ACC) { ACC = document.createElement('canvas'); ACC.style.cssText = 'position:fixed;left:0;top:0;'; document.body.appendChild(ACC) }
+  ACC.width = W; ACC.height = H; ACC.style.display = 'block'; const g = ACC.getContext('2d'); let fl = 0;
+  for (let k = 0; k < N; k++) { const tt = t + (k / (N - 1) - .5) * (1 / 30) * .9; fl = Math.max(fl, draw1(Math.min(1, tt / (window.TOT || 10)), tt)); g.globalAlpha = 1 / (k + 1); g.drawImage(R.domElement, 0, 0) }
+  return fl;
+};
+function draw1(u, t) {
+  S.userData.whiteFlash = 0; CURT = t * (window.TS || 1); cur(cl(u)); tickActors();
   const hx = .03 * (Math.sin(t * 1.7) + .6 * Math.sin(t * 3.9 + 1)), hy = .025 * (Math.sin(t * 2.3 + 2) + .5 * Math.sin(t * 5.1)); CAM.position.x += hx; CAM.position.y += hy;
   COMP.render(); return S.userData.whiteFlash || 0;
 };
