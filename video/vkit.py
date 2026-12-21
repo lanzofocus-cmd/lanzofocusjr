@@ -583,4 +583,4 @@ def make(raw, cfg, intro):
         sub = ("FOR DAILY IDEAS TO", "BECOME 1% BETTER.")
     else:
         sub = ("FOR DAILY IDEAS THAT", "MAKE YOU THINK.")
-    return texts, scenes, [(t, s, None) for t, s in zip(texts, scenes)], cold, sub, len(texts) - 2
+    return texts, scenes, [(t, s, None) for t, s in zip(texts, scenes)], cold, sub, 1
