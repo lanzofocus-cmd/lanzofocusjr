@@ -73,6 +73,16 @@ elif name == "twofaced":  # play the real song from its own timeline so its drop
         r = np.linspace(0, 1, xf)[:, None]; more[:xf] = track[-xf:] * (1 - r) + more[:xf] * r
         track = np.concatenate([track[:-xf], more])
     beats = list(np.arange(K % P, end, P))
+    # make the drop hit: louder after K, a riser into it and a sub boom on it
+    n = len(track); kk = at(K); rng = np.random.default_rng(3)
+    tt = np.arange(n - kk) / SR
+    track[kk:] *= (1.7 + 1.7 * np.exp(-tt / 1.6))[:, None].astype(np.float32)
+    rl = at(1.6); nz = rng.standard_normal(rl).astype(np.float32); nz = np.diff(nz, prepend=0)  # bright noise
+    track[kk - rl:kk] += (nz * (np.linspace(0, 1, rl) ** 2.2) * 0.07)[:, None]
+    bt = np.arange(at(1.4)) / SR
+    boom = (np.sin(2 * np.pi * (60 - 22 * bt) * bt) * np.exp(-bt * 3.2) * 0.75).astype(np.float32)
+    track[kk:kk + len(boom)] += boom[:, None]
+    track = np.tanh(track * 1.3) / 1.3
 else:
     B = S["build_beats"] * P
     a_len = max(0.0, K - (B if B else P) + 0.2)  # +0.2 s overlap for the crossfade into the build

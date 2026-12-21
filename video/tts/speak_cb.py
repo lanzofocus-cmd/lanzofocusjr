@@ -5,9 +5,10 @@ import importlib.util, json, os, subprocess, sys
 import numpy as np, soundfile as sf
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.dirname(HERE)); sys.path.insert(0, HERE)
 import master
-proj = sys.argv[1]; exa = float(sys.argv[2]) if len(sys.argv) > 2 else 0.7
+proj = sys.argv[1]; exa = float(sys.argv[2]) if len(sys.argv) > 2 else 0.65
 spec = importlib.util.spec_from_file_location("scenes", os.path.join(proj, "scenes.py")); mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
 lines = getattr(mod, "SPOKEN", mod.LINES); INTRO = getattr(mod, "INTRO", 3.0); SILENT = getattr(mod, "SILENT_SECONDS", 3.2)
+SENT_GAP = 0.34
 work = "/tmp/cb_" + os.path.basename(proj.rstrip("/")); os.makedirs(work, exist_ok=True)
 json.dump({"lines": lines, "exaggeration": exa}, open(work + "/spec.json", "w"))
 if not os.path.exists(work + "/meta.json"):
@@ -18,9 +19,14 @@ for i, line in enumerate(lines):
     if not line.strip():
         s = np.zeros(int(SILENT * sr), dtype=np.float32)
     else:
-        s, _ = sf.read(f"{work}/line_{i}.wav", dtype="float32"); s = s.mean(1) if s.ndim > 1 else s
-        idx = np.where(np.abs(s) > 0.01)[0]
-        if len(idx): s = s[max(0, idx[0] - int(0.03 * sr)): idx[-1] + int(0.1 * sr)]
+        parts = []
+        for j in range(json.load(open(f"{work}/n_{i}.json"))):
+            x, _ = sf.read(f"{work}/line_{i}_{j}.wav", dtype="float32"); x = x.mean(1) if x.ndim > 1 else x
+            idx = np.where(np.abs(x) > 0.01)[0]
+            if len(idx): x = x[max(0, idx[0] - int(0.03 * sr)): idx[-1] + int(0.08 * sr)]
+            if parts: parts.append(np.zeros(int(SENT_GAP * sr), dtype=np.float32))
+            parts.append(x)
+        s = np.concatenate(parts)
     segs.append([round(INTRO + t, 3), round(INTRO + t + len(s) / sr, 3)]); audio.append(s); t += len(s) / sr
     if i + 1 < len(lines):
         gap = getattr(mod, "PAUSES", {}).get(i, 0.75 if line.rstrip().endswith(("…", "...")) else 0.5)
