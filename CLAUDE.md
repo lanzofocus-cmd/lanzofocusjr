@@ -142,3 +142,5 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
 - Single big word captions: `python3 tools_words.py projects/<p>` (faster-whisper, `pip install faster-whisper`)
   writes words.json after TTS; scenes read the global clock `render.NOW` (set per frame by render.py).
 - CTA promises a guide for comment "STUDY": the user has to send it (offer to write it).
+- Video 387 (`projects/s07_girlfriend_with_claude`, "How to keep your girlfriend happy with Claude") reuses the
+  s06 engine by importing it (swaps LEVELS, glyph, HERE); CTA "comment HER". Small previews go in `previews/`.
