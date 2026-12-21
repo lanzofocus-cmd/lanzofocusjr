@@ -436,7 +436,7 @@ window.setup = async (job) => {
   if (!XBOT) XBOT = await new Promise((res, rej) => new GLTFLoader().load('./assets/Xbot.glb', res, undefined, rej));
   if (!R) { R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); document.body.appendChild(R.domElement); GT = glowTex(); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.toneMapping = THREE.ACESFilmicToneMapping; R.setPixelRatio(1); }
   document.body.style.margin = 0; R.setSize(W, H, true); R.domElement.style.display = 'block';
-  S = new THREE.Scene(); ENV = ENVS[job.env || ({ humanshow: 'hall', glbshow: 'hall', lineup: 'hall', gridrocket: 'hall', projectile: 'desert', crowd: 'dusk', repeat: 'hall', tower: 'beach', gauge: 'night', doors: 'meadow' })[job.template]]; R.toneMappingExposure = ENV.exp * .72;
+  S = new THREE.Scene(); ENV = ENVS[job.env || ({ humanshow: 'hall', glbshow: 'hall', lineup: 'hall', gridrocket: 'hall', projectile: 'desert', crowd: 'dusk', repeat: 'hall', tower: 'beach', gauge: 'night', doors: 'meadow' })[job.template] || 'hall']; R.toneMappingExposure = ENV.exp * .72;
   if (job.glb) window.GLB = await new Promise((res, rej) => new GLTFLoader().load('./assets/' + job.glb + '.glb', res, undefined, rej));
   const hdr = await loadHdr(ENV.hdr); ENV.skyTex = hdr;
   { const pm = new THREE.PMREMGenerator(R); S.environment = pm.fromEquirectangular(hdr).texture; pm.dispose(); }

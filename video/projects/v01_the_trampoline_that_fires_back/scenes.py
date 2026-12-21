@@ -11,3 +11,10 @@ import os
 CFG = dict(dir=os.path.dirname(os.path.abspath(__file__)), stunt="gridrocket", params={'target': 'TRAMPOLINE'}, slam='WHY DID IT COME BACK?')
 LINES, SCENES, SPEC, HOOK, FOLLOW_SUB, DROP_LINE = make(RAW, CFG, INTRO)
 PAUSES = {0: 0.5, 1: 0.45}
+# explanation scenes in the infographic style (line-art diagrams, draw-on strokes, spring pop-ins, small captions)
+import infokit as K
+_acc = [("breakup", "exam", "you"), ("bonanno", "decades", "trauma"), ("collapse", "outcome"), ("resilience", "thirds"), ("spring", "nothing"), ("mystery", "predict"), ("trampoline", "finished")]
+_fns = [K.sc_hits, K.sc_track, K.sc_outcomes, K.sc_twothirds, K.sc_spring, K.sc_unknown, K.sc_trampoline]
+for _i, _f in enumerate(_fns):
+    SCENES[1 + _i] = K.scene(_f, LINES[1 + _i], _acc[_i])
+SPEC = [(l, sc, a) for (l, _s, a), sc in zip(SPEC, SCENES)]
