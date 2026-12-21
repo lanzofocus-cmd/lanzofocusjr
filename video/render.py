@@ -602,7 +602,9 @@ def main():
             if st <= T < en:
                 fn(d, T - st, en - st)
                 fade_in = 1.0 if name == "hook" else ramp(T - st, 0, 0.25)  # the hook is visible from frame 0
-                fade = min(fade_in, 1 - ramp(T, en - 0.25, 0.25))
+                nxt = [w for w in windows if w[1] >= en - 1e-6][:1]
+                seam = name == "hook" and nxt and nxt[0][0] == "hook"  # cold open -> hook is one continuous shot
+                fade = fade_in if seam else min(fade_in, 1 - ramp(T, en - 0.25, 0.25))
                 zoom = 1.0 + CAMERA_PUSH * clamp((T - st) / max(0.1, en - st))
                 break
         else:

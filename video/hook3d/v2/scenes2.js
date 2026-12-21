@@ -270,7 +270,7 @@ function gridRoom(w = 24, h = 14, z0 = -26, z1 = 8) {
 function realMan(opt = {}) {
   const f = mannequin(0, opt); let mesh = null; f.traverse(o => { if (o.isMesh && o.isSkinnedMesh) mesh = o });
   mesh.geometry.computeBoundingBox(); const bb = mesh.geometry.boundingBox;
-  const shirt = new THREE.Color(opt.shirt || 0x35527f), jeans = new THREE.Color(opt.jeans || 0x1d2740), skin = new THREE.Color(0xa86a48), shoe = new THREE.Color(0x15151a);
+  const shirt = new THREE.Color(opt.shirt || 0x35527f), jeans = new THREE.Color(opt.jeans || 0x1d2740), skin = new THREE.Color(opt.skin || 0xa86a48), shoe = new THREE.Color(opt.shoe || 0x15151a);
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .72, metalness: 0 });
   mat.onBeforeCompile = sh => {
     sh.uniforms.yMin = { value: bb.min.y }; sh.uniforms.yRng = { value: bb.max.y - bb.min.y };
@@ -280,13 +280,19 @@ function realMan(opt = {}) {
   };
   f.traverse(o => { if (o.isMesh) { o.castShadow = true; if (o !== mesh) o.material = new THREE.MeshStandardMaterial({ color: 0x1a1d26, roughness: .6 }) } }); mesh.material = mat; return f;
 }
-function addFace(f) {
+function addFace(f, o = {}) {
   let head = null; f.traverse(o => { if (o.isBone && /Head$/.test(o.name) && !head) head = o });
   f.updateWorldMatrix(true, true); const grp = new THREE.Group(); const ws = new THREE.Vector3(); head.getWorldScale(ws); grp.scale.setScalar(1 / ws.x);
   const qh = new THREE.Quaternion(), qf = new THREE.Quaternion(); head.getWorldQuaternion(qh); f.getWorldQuaternion(qf); grp.quaternion.copy(qh.clone().invert().multiply(qf)); head.add(grp);
-  const skinM = new THREE.MeshStandardMaterial({ color: 0xa86a48, roughness: .6 }), white = new THREE.MeshStandardMaterial({ color: 0xf4f4f4, roughness: .3 }), dark = new THREE.MeshStandardMaterial({ color: 0x15100c, roughness: .8 });
-  const hairM = new THREE.MeshStandardMaterial({ color: 0x1b1410, roughness: .55 });
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(.125, 24, 16, 0, Math.PI * 2, 0, Math.PI * .5), hairM); hair.position.set(0, .13, -.02); hair.scale.set(1.0, .9, 1.05); grp.add(hair);
+  const skinM = new THREE.MeshStandardMaterial({ color: o.skin || 0xa86a48, roughness: .6 }), white = new THREE.MeshStandardMaterial({ color: 0xf4f4f4, roughness: .3 }), dark = new THREE.MeshStandardMaterial({ color: 0x15100c, roughness: .8 });
+  const hairM = new THREE.MeshStandardMaterial({ color: o.hair || 0x1b1410, roughness: .55 });
+  const hs = o.style || 'short';
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(.125, 24, 16, 0, Math.PI * 2, 0, Math.PI * (hs === 'beanie' ? .56 : .5)), hs === 'beanie' ? new THREE.MeshStandardMaterial({ color: o.beanie || 0xc22b2b, roughness: .9 }) : hairM); hair.position.set(0, hs === 'beanie' ? .125 : .13, -.02); hair.scale.set(hs === 'swept' ? 1.06 : 1.0, hs === 'swept' ? 1.15 : .9, 1.05); grp.add(hair);
+  if (hs === 'swept') { const q = new THREE.Mesh(new THREE.SphereGeometry(.07, 16, 12), hairM); q.position.set(.03, .25, .05); q.scale.set(1.4, .7, 1.2); grp.add(q) }
+  if (hs === 'long') { const back = new THREE.Mesh(new THREE.CylinderGeometry(.115, .09, .34, 20, 1, true), hairM); back.material.side = THREE.DoubleSide; back.position.set(0, .0, -.06); back.scale.set(1, 1, .85); grp.add(back); const tail = new THREE.Mesh(new THREE.CapsuleGeometry(.04, .3, 6, 12), hairM); tail.position.set(0, -.16, -.12); grp.add(tail) }
+  if (hs === 'bun') { const bun = new THREE.Mesh(new THREE.SphereGeometry(.06, 16, 12), hairM); bun.position.set(0, .26, -.07); grp.add(bun) }
+  if (o.beard) { const bd = new THREE.Mesh(new THREE.SphereGeometry(.1, 20, 14, 0, Math.PI * 2, Math.PI * .45, Math.PI * .4), hairM); bd.position.set(0, .1, .005); bd.scale.set(.95, .9, .95); grp.add(bd) }
+  if (o.glasses) { const gm = new THREE.MeshStandardMaterial({ color: 0x0c0c0e, roughness: .3, metalness: .6 }); for (const sx of [-1, 1]) { const rg = new THREE.Mesh(new THREE.TorusGeometry(.036, .0055, 8, 24), gm); rg.position.set(sx * .042, .12, .112); grp.add(rg) } const br2 = new THREE.Mesh(new THREE.BoxGeometry(.03, .005, .005), gm); br2.position.set(0, .125, .114); grp.add(br2) }
   const Z = .105;
   for (const sx of [-1, 1]) {
     const eye = new THREE.Mesh(new THREE.SphereGeometry(.02, 14, 10), white); eye.position.set(sx * .04, .12, Z); eye.scale.z = .5; grp.add(eye);
@@ -304,6 +310,24 @@ function rocketMesh() {
   for (let i = 0; i < 4; i++) { const fin = new THREE.Mesh(new THREE.BoxGeometry(.03, .3, .22), M(0xd8352f, .3)); const a = i * Math.PI / 2; fin.position.set(Math.cos(a) * .2, -.38, Math.sin(a) * .2); fin.rotation.y = -a; g.add(fin) }
   const wrap = new THREE.Group(); g.rotation.x = Math.PI / 2; wrap.add(g); wrap.userData.body = g; return wrap;   // wrap forward = -z... (nose along -z)
 }
+T.glbshow = (P) => {
+  S.background = new THREE.Color(0x0d3fa8); S.fog = null; S.environmentIntensity = .7; R.toneMappingExposure = 1.0;
+  gridRoom(); const key = new THREE.DirectionalLight(0xffffff, 2.6); key.position.set(3, 8, 9); S.add(key);
+  S.add(new THREE.HemisphereLight(0xcfe4ff, 0x1c3a8a, 1.0)); const rim = new THREE.DirectionalLight(0x7fd2ff, 2.2); rim.position.set(-6, 6, -10); S.add(rim);
+  const g = window.GLB.scene; g.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(g, true); const h = box.max.y - box.min.y; g.scale.setScalar((P.h || 1.75) / h); g.position.set(0, 0, -2); g.rotation.y = P.rot || 0; S.add(g);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true });
+  const mx = new THREE.AnimationMixer(g); const clip = window.GLB.animations.find(a => /idle/i.test(a.name)) || window.GLB.animations[0]; if (clip) mx.clipAction(clip).play();
+  return (u) => { mx.setTime(CURT); CAM.fov = 30; CAM.updateProjectionMatrix(); CAM.position.set(0, 1.2, 4.2); CAM.lookAt(0, 1.0, -2) };
+};
+T.lineup = (P) => {
+  S.background = new THREE.Color(0x0d3fa8); S.fog = null; S.environmentIntensity = .55; R.toneMappingExposure = 1.0;
+  gridRoom(); const key = new THREE.DirectionalLight(0xffffff, 2.8); key.position.set(3, 8, 9); key.castShadow = true; S.add(key);
+  S.add(new THREE.HemisphereLight(0xcfe4ff, 0x1c3a8a, 1.0)); const rim = new THREE.DirectionalLight(0x7fd2ff, 2.2); rim.position.set(-6, 6, -10); S.add(rim); S.userData.bloom = { strength: .3, radius: .6, threshold: .9 };
+  const cs = P.chars || []; const n = cs.length; cs.forEach((c, i) => {
+    const m = realMan({ shirt: c.shirt, jeans: c.jeans, skin: c.skin, shoe: c.shoe }); addFace(m, c); m.position.set((i - (n - 1) / 2) * 1.55, 0, -2); m.rotation.y = 0; m.scale.setScalar(c.h || 1); S.add(m);
+  });
+  return (u) => { CAM.fov = 30; CAM.updateProjectionMatrix(); CAM.position.set(0, 1.2, 4.2); CAM.lookAt(0, 1.0, -2) };
+};
 T.gridrocket = (P) => {
   S.background = new THREE.Color(0x0d3fa8); S.fog = null; S.environmentIntensity = .55; R.toneMappingExposure = 1.0;
   gridRoom(); const key = new THREE.DirectionalLight(0xffffff, 2.6); key.position.set(4, 12, 9); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); const sc = key.shadow.camera; sc.left = -9; sc.right = 9; sc.top = 9; sc.bottom = -22; sc.far = 50; key.target.position.set(0, 0, -6); S.add(key, key.target);
@@ -406,7 +430,8 @@ window.setup = async (job) => {
   if (!XBOT) XBOT = await new Promise((res, rej) => new GLTFLoader().load('./assets/Xbot.glb', res, undefined, rej));
   if (!R) { R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); document.body.appendChild(R.domElement); GT = glowTex(); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.toneMapping = THREE.ACESFilmicToneMapping; R.setPixelRatio(1); }
   document.body.style.margin = 0; R.setSize(W, H, true); R.domElement.style.display = 'block';
-  S = new THREE.Scene(); ENV = ENVS[job.env || ({ gridrocket: 'hall', projectile: 'desert', crowd: 'dusk', repeat: 'hall', tower: 'beach', gauge: 'night', doors: 'meadow' })[job.template]]; R.toneMappingExposure = ENV.exp * .72;
+  S = new THREE.Scene(); ENV = ENVS[job.env || ({ glbshow: 'hall', lineup: 'hall', gridrocket: 'hall', projectile: 'desert', crowd: 'dusk', repeat: 'hall', tower: 'beach', gauge: 'night', doors: 'meadow' })[job.template]]; R.toneMappingExposure = ENV.exp * .72;
+  if (job.glb) window.GLB = await new Promise((res, rej) => new GLTFLoader().load('./assets/' + job.glb + '.glb', res, undefined, rej));
   const hdr = await loadHdr(ENV.hdr); ENV.skyTex = hdr;
   { const pm = new THREE.PMREMGenerator(R); S.environment = pm.fromEquirectangular(hdr).texture; pm.dispose(); }
   S.background = hdr; S.backgroundBlurriness = .02; S.backgroundIntensity = 1; S.environmentIntensity = ENV.ei || 1.0;
