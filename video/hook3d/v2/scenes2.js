@@ -319,6 +319,13 @@ T.glbshow = (P) => {
   const mx = new THREE.AnimationMixer(g); const clip = window.GLB.animations.find(a => /idle/i.test(a.name)) || window.GLB.animations[0]; if (clip) mx.clipAction(clip).play();
   return (u) => { mx.setTime(CURT); CAM.fov = 30; CAM.updateProjectionMatrix(); CAM.position.set(0, 1.45, 2.6); CAM.lookAt(0, 1.35, -2) };
 };
+T.humanshow = (P) => {
+  S.background = new THREE.Color(0x0d3fa8); S.fog = null; S.environmentIntensity = .7; R.toneMappingExposure = 1.0;
+  gridRoom(); const key = new THREE.DirectionalLight(0xffffff, 2.8); key.position.set(3, 8, 9); key.castShadow = true; S.add(key);
+  S.add(new THREE.HemisphereLight(0xcfe4ff, 0x1c3a8a, 1.0)); const rim = new THREE.DirectionalLight(0x7fd2ff, 2.2); rim.position.set(-6, 6, -10); S.add(rim);
+  const m = humanMan(P.o || {}); m.position.set(0, 0, -2); S.add(m); const w = P.close ? [0, 1.55, 1.9, 0, 1.5, -2] : [0, 1.1, 5.2, 0, .95, -2];
+  return (u) => { m.userData.update(CURT, P.mode || 'stand'); CAM.fov = 30; CAM.updateProjectionMatrix(); CAM.position.set(w[0], w[1], w[2]); CAM.lookAt(w[3], w[4], w[5]) };
+};
 T.lineup = (P) => {
   S.background = new THREE.Color(0x0d3fa8); S.fog = null; S.environmentIntensity = .55; R.toneMappingExposure = 1.0;
   gridRoom(); const key = new THREE.DirectionalLight(0xffffff, 2.8); key.position.set(3, 8, 9); key.castShadow = true; S.add(key);
@@ -333,13 +340,12 @@ T.gridrocket = (P) => {
   gridRoom(); const key = new THREE.DirectionalLight(0xffffff, 2.6); key.position.set(4, 12, 9); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); const sc = key.shadow.camera; sc.left = -9; sc.right = 9; sc.top = 9; sc.bottom = -22; sc.far = 50; key.target.position.set(0, 0, -6); S.add(key, key.target);
   S.add(new THREE.HemisphereLight(0xcfe4ff, 0x1c3a8a, .9)); { const rim = new THREE.DirectionalLight(0x7fd2ff, 2.2); rim.position.set(-6, 6, -10); S.add(rim); const rim2 = new THREE.DirectionalLight(0xffd0a0, 1.2); rim2.position.set(8, 4, 6); S.add(rim2) } S.userData.bloom = { strength: .42, radius: .65, threshold: .86 };
   S.userData.blurN = t => ((t > 1.9 && t < 3.7) || (t > 6.5 && t < 9.1)) ? 4 : 1;
-  const V3 = THREE.Vector3, f = realMan(); const FACE = addFace(f); window.FACE = FACE; f.position.set(-1.2, 0, 0); f.rotation.y = Math.PI; S.add(f);
-  f.userData.A.tweaks = () => { if (CURT < 6.9) { swingBone(f, f.userData.A.bones.RightArm, new V3(1, 0, 0), -1.5); swingBone(f, f.userData.A.bones.LeftArm, new V3(1, 0, 0), -1.25) } };
+  const V3 = THREE.Vector3, f = humanMan({}); f.position.set(-1.2, 0, 0); f.rotation.y = Math.PI; S.add(f);
   { const n = 260, pp = new Float32Array(n * 3); for (let i = 0; i < n; i++) { pp[i * 3] = (rnd() - .5) * 20; pp[i * 3 + 1] = rnd() * 12; pp[i * 3 + 2] = -24 + rnd() * 30 } const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pp, 3)); S.add(new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xcfe6ff, size: .07, transparent: true, opacity: .7, depthWrite: false }))) }
   // launcher (man faces -z)
   const lau = new THREE.Group(); const tube = new THREE.Mesh(new THREE.CylinderGeometry(.14, .16, 1.7, 24), new THREE.MeshStandardMaterial({ color: 0x2c3a2a, roughness: .45, metalness: .35 })); tube.rotation.x = Math.PI / 2; tube.castShadow = true; lau.add(tube);
   const grip = new THREE.Mesh(new THREE.BoxGeometry(.12, .3, .12), M(0x111111, .6)); grip.position.set(0, -.25, .1); lau.add(grip); const sight = new THREE.Mesh(new THREE.BoxGeometry(.06, .1, .3), M(0x111111)); sight.position.set(0, .2, -.1); lau.add(sight);
-  lau.position.set(-1.2, 1.62, -.25); S.add(lau);
+  lau.position.set(-1.02, 1.5, -.55); S.add(lau);
   // giant vertical trampoline wall
   const WZ = -17.5, WY = 6.2, RAD = 4.6; const tr = new THREE.Group(); tr.position.set(0, WY, WZ); S.add(tr);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(RAD + .35, .28, 20, 96), M(0xe23a2f, .3)); ring.castShadow = true; tr.add(ring);
@@ -388,8 +394,8 @@ T.gridrocket = (P) => {
     // man
     const tk = Math.max(0, t - 1.75); let mz = t < 9.0 ? .5 * (1 - Math.exp(-tk * 40)) * Math.exp(-tk * 3.2) : 0, my = 0, tilt = t < 9.0 ? -.12 * Math.exp(-tk * 4) * (t > 1.75 ? 1 : 0) : 0, spin = 0;
     if (t >= 9.0) { let y = 0, vy = 5.2, z = 0, vz = 11, e2 = 0; const dt = 1 / 240; while (e2 < t - 9.0) { vy -= 9.8 * dt; y += vy * dt; z += vz * dt; if (y < 0) { y = 0; vy = Math.abs(vy) * .35; vz *= .8 } e2 += dt } mz = z; my = y; spin = Math.min(t - 9.0, 1.2) * 5.5 }
-    f.position.set(-1.2, my, mz); f.rotation.x = spin + tilt; const fire = false; lau.position.z = -.25 + (t < 9 ? f.position.z : 0); lau.visible = t < 6.9;
-    f.rotation.y = t < 6.9 ? Math.PI : Math.PI + .12 * Math.sin(t * 2) * (t < 9 ? 1 : 0); pose(f, t < 6.9 ? 'idle' : 'headShake', 1);
+    f.position.set(-1.2, my, mz); f.rotation.x = spin + tilt; const fire = false; lau.position.z = -.55 + (t < 9 ? f.position.z : 0); lau.visible = t < 6.9;
+    f.rotation.y = t < 6.9 ? Math.PI : Math.PI + .12 * Math.sin(t * 2) * (t < 9 ? 1 : 0); f.userData.update(t, t < 6.9 ? 'aim' : (t < 9 ? 'shake' : 'limp'), { recoil: t > 1.75 ? Math.exp(-(t - 1.75) * 5) : 0 });
     // rockets
     const pa = pathA(t), da = pathA(t + .03).sub(pathA(t - .03)).normalize(); const showA = t >= 1.7 && t < 4.95; place(rA, pa, da.lengthSq() ? da : new V3(0, 0, -1), trailA, flameA, t, showA); if (showA) trail(trailA, pathA, t, 1.7);
     const pb = pathB(t), db = pathB(t + .03).sub(pathB(t - .03)); const showB = t >= 4.7 && t < 9.05; if (db.lengthSq() < 1e-8) db.set(0, 0, -1); place(rB, pb, db.normalize(), trailB, flameB, t, showB); if (showB) trail(trailB, pathB, t, 4.7);
@@ -406,7 +412,7 @@ T.gridrocket = (P) => {
     // camera shots
     const shot = (a, b, la, lb, k) => { CAM.position.set(lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)); CAM.lookAt(lerp(la[0], lb[0], k), lerp(la[1], lb[1], k), lerp(la[2], lb[2], k)) };
     let sh = 0;
-    if (t < 1.7) { CAM.fov = 52; shot([3.6, 1.0, 4.6], [2.7, 1.4, 3.4], [-1.1, 1.4, .3], [-1.1, 1.5, -.4], io(t / 1.7)) }
+    if (t < 1.7) { const kp = io(seg(t, .55, 1.7)), kl = io(seg(t, 1.05, 1.7)); CAM.fov = lerp(52, 58, kp); CAM.position.set(lerp(3.6, 2.6, kp), lerp(1.0, 1.55, kp), lerp(4.6, -.6, kp)); CAM.lookAt(lerp(-1.1, -1.0, kl), lerp(1.4, 1.65, kl), lerp(.3, -3.2, kl)) }
     else if (t < 2.7) { CAM.fov = 58; if (t < 1.95) { shot([2.6, 1.55, -.6], [2.9, 1.7, -1.4], [-1.0, 1.65, -3.2], [-1.0, 1.7, -4.5], seg(t, 1.7, 1.95)); sh = .06 * Math.sin(t * 150) } else { const pr = pathA(t); CAM.position.set(pr.x + 2.4, pr.y + .5, pr.z + 3.2); CAM.lookAt(pr.x, pr.y, pr.z - 1) } }
     else if (t < 3.7) { CAM.fov = 66; const pr = pathA(Math.min(t, 3.45)); CAM.position.set(pr.x + .7, pr.y + .5, Math.max(pr.z + 3.6, WZ + 3.6)); CAM.lookAt(pr.x, pr.y, pr.z - 3); if (t > 3.45) sh = .1 * Math.sin(t * 120) * (1 - (t - 3.45) / .25) }
     else if (t < 4.8) { CAM.fov = 60; shot([-.3, 5.4, WZ + 2.2], [-.1, 4.2, WZ + 5.5], [-1.1, 2.5, 2], [-1.1, 2.0, 0], seg(t, 3.7, 4.8)) }
@@ -430,7 +436,7 @@ window.setup = async (job) => {
   if (!XBOT) XBOT = await new Promise((res, rej) => new GLTFLoader().load('./assets/Xbot.glb', res, undefined, rej));
   if (!R) { R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); document.body.appendChild(R.domElement); GT = glowTex(); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.toneMapping = THREE.ACESFilmicToneMapping; R.setPixelRatio(1); }
   document.body.style.margin = 0; R.setSize(W, H, true); R.domElement.style.display = 'block';
-  S = new THREE.Scene(); ENV = ENVS[job.env || ({ glbshow: 'hall', lineup: 'hall', gridrocket: 'hall', projectile: 'desert', crowd: 'dusk', repeat: 'hall', tower: 'beach', gauge: 'night', doors: 'meadow' })[job.template]]; R.toneMappingExposure = ENV.exp * .72;
+  S = new THREE.Scene(); ENV = ENVS[job.env || ({ humanshow: 'hall', glbshow: 'hall', lineup: 'hall', gridrocket: 'hall', projectile: 'desert', crowd: 'dusk', repeat: 'hall', tower: 'beach', gauge: 'night', doors: 'meadow' })[job.template]]; R.toneMappingExposure = ENV.exp * .72;
   if (job.glb) window.GLB = await new Promise((res, rej) => new GLTFLoader().load('./assets/' + job.glb + '.glb', res, undefined, rej));
   const hdr = await loadHdr(ENV.hdr); ENV.skyTex = hdr;
   { const pm = new THREE.PMREMGenerator(R); S.environment = pm.fromEquirectangular(hdr).texture; pm.dispose(); }

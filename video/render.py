@@ -606,6 +606,9 @@ def main():
                 seam = name == "hook" and nxt and nxt[0][0] == "hook"  # cold open -> hook is one continuous shot
                 fade = fade_in if seam else min(fade_in, 1 - ramp(T, en - 0.25, 0.25))
                 zoom = 1.0 + CAMERA_PUSH * clamp((T - st) / max(0.1, en - st))
+                if name == "hook":  # cold open + hook are one continuous shot: one push-in across both, no reset at the seam
+                    hs = min(w[1] for w in windows if w[0] == "hook"); he = max(w[2] for w in windows if w[0] == "hook")
+                    zoom = 1.0 + CAMERA_PUSH * clamp((T - hs) / max(0.1, he - hs))
                 break
         else:
             fade = 0
