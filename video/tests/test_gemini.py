@@ -6,7 +6,7 @@ import tools_gemini as g
 k = os.environ.get("GEMINI_API_KEY", "")
 if not k:
     sys.exit("SKIP: GEMINI_API_KEY is not set. Add it in the environment settings, start a new session, run again.")
-print("key format:", "AI Studio key (AIza)" if k.startswith("AIza") else "NOT an AIza key: create one at aistudio.google.com/apikey (AQ. keys are Vertex AI Express Mode and need billing)", f"| length {len(k)}")
+print("key format:", "AQ. Authentication Key" if k.startswith("AQ.") else "AIza key" if k.startswith("AIza") else "unknown format", f"| length {len(k)}")
 try:
     r = g.ask("Reply with exactly the single word: pong")
 except g.GeminiError as e:

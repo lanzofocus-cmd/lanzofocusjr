@@ -1,16 +1,16 @@
 """Gemini Developer API (official Google Gen AI SDK, default mode, generativelanguage.googleapis.com): an extra
 "eyes and ears" reviewer for our videos.
 
-Key: a Google AI Studio key (starts with "AIza", ~39 chars) from aistudio.google.com/apikey, free tier, no billing.
+Key: a Google AI Studio key from aistudio.google.com/apikey ("AQ." Authentication Key today, older keys start "AIza"), free tier, no billing.
 It is read ONLY from the environment variable GEMINI_API_KEY; the SDK sends it in the `x-goog-api-key` header
-(never Bearer, never printed or logged). Model: GEMINI_MODEL, default gemini-2.5-flash.  Requires: pip install google-genai
+(never Bearer, never printed or logged). Model: GEMINI_MODEL, default gemini-3.5-flash-lite.  Requires: pip install google-genai
 
   python3 tools_gemini.py "your question"                        # text
   python3 tools_gemini.py --video output/clip.mp4 "review this"   # watches AND listens to a (small) video
 """
 import os, subprocess, sys, tempfile
 
-MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
 
 class GeminiError(RuntimeError):
