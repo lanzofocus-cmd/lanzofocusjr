@@ -1,9 +1,9 @@
-"""Gemini through Vertex AI *Express Mode* (official Google Gen AI SDK): an extra "eyes and ears" reviewer for our videos.
+"""Gemini Developer API (official Google Gen AI SDK, default mode, generativelanguage.googleapis.com): an extra
+"eyes and ears" reviewer for our videos.
 
-Express Mode keys start with "AQ." and work on aiplatform.googleapis.com (not on generativelanguage.googleapis.com).
-Auth: the key is read ONLY from the environment variable GEMINI_API_KEY; the SDK sends it in the `x-goog-api-key`
-header (never Bearer, never in the URL we build, never printed or logged). Free tier only: no billing, no project/location.
-Model: GEMINI_MODEL, default gemini-2.5-flash.  Requires: pip install google-genai
+Key: a Google AI Studio key (starts with "AIza", ~39 chars) from aistudio.google.com/apikey, free tier, no billing.
+It is read ONLY from the environment variable GEMINI_API_KEY; the SDK sends it in the `x-goog-api-key` header
+(never Bearer, never printed or logged). Model: GEMINI_MODEL, default gemini-2.5-flash.  Requires: pip install google-genai
 
   python3 tools_gemini.py "your question"                        # text
   python3 tools_gemini.py --video output/clip.mp4 "review this"   # watches AND listens to a (small) video
@@ -25,7 +25,7 @@ def _client():
         from google import genai
     except ImportError:
         raise GeminiError("google-genai is not installed: pip install google-genai") from None
-    return genai.Client(vertexai=True, api_key=k)  # Vertex AI Express Mode
+    return genai.Client(api_key=k)  # Gemini Developer API (not vertexai)
 
 
 def _scrub(e):

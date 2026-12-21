@@ -129,8 +129,11 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
 - Queue: `/tmp/build_ready.sh` pattern (build each project once its hook3d/flash.json exists, xargs -P 3). Build ~3 min/video.
 
 ## Gemini (extra AI reviewer, "eyes and ears")
-- `video/tools_gemini.py`: Google Gen AI SDK in Vertex AI **Express Mode** (`genai.Client(vertexai=True, api_key=...)`, host
-  aiplatform.googleapis.com, key starts with `AQ.`). Key only from env `GEMINI_API_KEY`; the SDK sends it as `x-goog-api-key`
-  (never Bearer, never printed). Default model `gemini-2.5-flash` (override `GEMINI_MODEL`). `pip install google-genai`.
-  Test: `python3 video/tests/test_gemini.py`. Review a clip (picture + sound): `python3 video/tools_gemini.py --video output/x.mp4 "..."`.
-- The key is an environment variable in the environment settings (not a network secret, which injects a Bearer header).
+- `video/tools_gemini.py`: Google Gen AI SDK, default Gemini Developer API mode (`genai.Client(api_key=...)`, host
+  generativelanguage.googleapis.com). Key = Google AI Studio key (`AIza...`, aistudio.google.com/apikey, free, no billing) only from
+  env `GEMINI_API_KEY`; the SDK sends it as `x-goog-api-key` (never Bearer, never printed). Default model `gemini-2.5-flash`
+  (override `GEMINI_MODEL`). `pip install google-genai`. Test: `python3 video/tests/test_gemini.py`.
+  Review a clip (picture + sound): `python3 video/tools_gemini.py --video output/x.mp4 "..."`.
+- `AQ.` keys are Vertex AI Express Mode and returned "requires billing" for the user's project, so they are not used.
+- The key is an environment variable in the environment settings. The old "Gemini API key" network secret for this host injects a
+  Bearer header; delete it once the AIza key works.
