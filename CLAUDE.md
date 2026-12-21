@@ -133,3 +133,12 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   never printed). Default model `gemini-2.5-flash` (free tier; override with `GEMINI_MODEL`). Test: `python3 video/tests/test_gemini.py`.
   Review a clip: `python3 video/tools_gemini.py --video output/x.mp4 "how do the narration, captions and animation feel?"`.
 - The key is an environment variable set by the user in the environment settings (not a network secret, which only sends Bearer).
+
+## "7 levels" format (video 386, `projects/s06_study_with_claude`)
+- Format reference: a user-sent "How to keep your girlfriend happy with Claude (in 7 levels)" video by another creator
+  (only the format is reused, never its script or assets). Node map around a glowing CLAUDE hub, camera flies to each
+  level ("Level N." lines), the level's two nodes tick off, then a dark mock app screen slides up; counting weekly
+  report tagged EXAMPLE; comment-for-the-guide CTA.
+- Single big word captions: `python3 tools_words.py projects/<p>` (faster-whisper, `pip install faster-whisper`)
+  writes words.json after TTS; scenes read the global clock `render.NOW` (set per frame by render.py).
+- CTA promises a guide for comment "STUDY": the user has to send it (offer to write it).

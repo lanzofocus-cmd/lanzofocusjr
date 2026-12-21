@@ -150,6 +150,7 @@ def check(d, cx, cy, s, p, width=8, fill=WHITE):
 
 # ---------------------------------------------------------------- captions
 HARD_CAP = False
+NOW = 0.0  # global time of the frame being drawn (set by main)
 
 
 def caption(d, lines, t, dur, y=170, size=64, accent=None, start=0.0, speak=0.6):
@@ -598,6 +599,8 @@ def main():
         layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         d = ImageDraw.Draw(layer)
         zoom = 1.0
+        if "render" in sys.modules:  # global clock for scenes that need it (e.g. word-timed captions)
+            sys.modules["render"].NOW = T
         for name, st, en, fn in windows:
             if st <= T < en:
                 fn(d, T - st, en - st)
