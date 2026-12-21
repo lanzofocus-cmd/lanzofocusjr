@@ -108,7 +108,7 @@ def coil(d, x, y0, y1, turns=7, wd=46, c=WHITE, wdth=6):
     line(d, pts, 1.0, c, wdth)
 
 
-def cap(d, text, t, dur, accent=(), y=1330, size=56, speak=0.62):
+def cap(d, text, t, dur, accent=(), y=1330, size=56, speak=0.62, times=None):
     """small lowercase word-by-word caption (the reference's bottom subtitle)."""
     from vkit import wrap
     lines = wrap(text, size, 900)
@@ -126,7 +126,8 @@ def cap(d, text, t, dur, accent=(), y=1330, size=56, speak=0.62):
         sp = d.textlength(" ", font=f)
         x = CX - (sum(widths) + sp * (len(ws) - 1)) / 2
         for w, wd in zip(ws, widths):
-            a = clamp((t - win * idx / max(1, n)) / .18)
+            ws0 = (times[idx][1] - .04) if times and len(times) == n else win * idx / max(1, n)
+            a = clamp((t - ws0) / .14)
             key = w.strip(".,?!'’:").lower()
             hot = key in accent
             if a > 0:
@@ -135,12 +136,12 @@ def cap(d, text, t, dur, accent=(), y=1330, size=56, speak=0.62):
             idx += 1
 
 
-def scene(fn, text, accent=(), size=56):
+def scene(fn, text, accent=(), size=56, times=None):
     """wrap a stage function with dust + the small caption."""
     def s(d, t, dur):
         dust(d, t)
         fn(d, t, dur)
-        cap(d, text, t, dur, accent, size=size)
+        cap(d, text, t, dur, accent, size=size, times=times)
     s.__name__ = fn.__name__
     return s
 
@@ -274,22 +275,44 @@ def sc_twothirds(d, t, dur):
 
 
 def sc_spring(d, t, dur):
-    """not because they felt nothing: a pain needle high, yet a spring compresses and releases"""
-    gauge(d, 300, 470, 170, .15 + .8 * draw(t, .3, 1.0), pop(t, .2), WHITE, False)
-    txt(d, 300, 640, "PAIN", 32, pop(t, .6), RED)
-    txt(d, 300, 690, "they felt it", 26, pop(t, .8), SOFT, bold=False)
-    # spring + weight
-    x = 760
-    comp = .5 + .5 * math.cos(clamp((t - 1.4) / 2.6) * math.pi * 3.2) * math.exp(-clamp((t - 1.4) / 2.6) * 1.6) if t > 1.4 else 0
-    top, base = 360, 1000
-    y1 = lerp(base - 80, top + 140, 1 - comp * .75) if t > 1.4 else base - 80
-    line(d, [(x - 120, base), (x + 120, base)], draw(t, 1.0, .4), WHITE, 6)
-    if t > 1.2:
-        coil(d, x, y1 + 40, base, 7, 50 + 14 * (1 - comp), WHITE, 6)
-        d.rounded_rectangle([x - 90, y1 - 30, x + 90, y1 + 40], 14, outline=col(RED, pop(t, 1.2)), width=6)
-        txt(d, x, y1 + 5, "YOU", 36, pop(t, 1.2), RED)
-    txt(d, x, 270, "MORE SPRING", 34, pop(t, 1.5), WHITE)
-    txt(d, x, 316, "than they believe", 26, pop(t, 1.7), SOFT, bold=False)
+    """not because they felt nothing: pain stays high, yet the person on a trampoline bounces higher and higher"""
+    gauge(d, 290, 470, 170, .15 + .8 * draw(t, .3, 1.0), pop(t, .2), WHITE, False)
+    txt(d, 290, 640, "PAIN", 32, pop(t, .6), RED)
+    txt(d, 290, 690, "they felt it", 26, pop(t, .8), SOFT, bold=False)
+    cx, base = 730, 1000
+    mat = base - 90
+    # trampoline: legs, mat, springs
+    a = draw(t, .9, .6)
+    line(d, [(cx - 230, mat), (cx - 250, base), (cx - 270, base)], a, WHITE, 6)
+    line(d, [(cx + 230, mat), (cx + 250, base), (cx + 270, base)], a, WHITE, 6)
+    ph0 = 1.6
+    ph = ((t - ph0) % 1.05) / 1.05 if t > ph0 else 0.0
+    amp = (0.35 + 0.65 * clamp((t - ph0) / 2.2)) if t > ph0 else 0.0
+    h = 420 * amp * 4 * ph * (1 - ph) if t > ph0 else 0.0
+    contact = t > ph0 and (ph < .1 or ph > .9)
+    sag = 0.0
+    if t > ph0:
+        sag = 46 * amp * (math.cos(ph / .1 * math.pi / 2) if ph < .1 else math.cos((1 - ph) / .1 * math.pi / 2) if ph > .9 else 0)
+    pts = [(cx - 230 + 460 * i / 24, mat + sag * math.sin(math.pi * i / 24)) for i in range(25)]
+    line(d, pts, a, WHITE, 7)
+    for i in range(5):
+        xx = cx - 200 + i * 100
+        line(d, [(xx, mat + sag * math.sin(math.pi * (xx - (cx - 230)) / 460)), (xx + 8 * (i % 2 * 2 - 1), mat + 40), (xx - 8 * (i % 2 * 2 - 1), mat + 70)], a, SOFT, 3)
+    # the person
+    py = mat + sag * .9 - h
+    sq = 1 - 0.18 * (sag / 46 if sag else 0)
+    if t > .9:
+        person(d, cx, py, 1.55 * pop(t, .9), 1.0, WHITE)
+        if h > 40:
+            d.ellipse([cx - 90, mat + 10 + 0, cx + 90, mat + 24], outline=col(WHITE, .25), width=3)
+    if t > 1.8:
+        txt(d, cx, 300, "MORE BOUNCE", 40, pop(t, 1.8), WHITE)
+        txt(d, cx, 350, "than they believe", 28, pop(t, 2.0), SOFT, bold=False)
+    # height marker climbing
+    if t > ph0 + .5:
+        hy = mat - 420 * amp
+        d.line([(cx + 300, hy), (cx + 340, hy)], fill=col(RED, .9), width=4)
+        d.polygon([(cx + 300, hy), (cx + 316, hy - 9), (cx + 316, hy + 9)], fill=col(RED, .9))
 
 
 def sc_unknown(d, t, dur):

@@ -30,9 +30,9 @@ function humanMan(o = {}) {
   const skinC = o.skin ?? 0xc58c63, hairC = o.hair ?? 0x1a120d, cloth = o.cloth ?? 0x6b7079, pantC = o.pants ?? 0x1c2233;
   const skin = M(skinC, .52, 0, { emissive: new THREE.Color(skinC).multiplyScalar(.05) });
   const lip = M(new THREE.Color(skinC).lerp(new THREE.Color(0x8a3a3a), .45), .45);
-  const hairM = M(hairC, .45, .05), clothM = M(0xffffff, .95); clothM.map = fabricTex('#' + new THREE.Color(cloth).getHexString(), 3); clothM.bumpMap = clothM.map; clothM.bumpScale = .6;
+  const hairM = M(hairC, .85, 0), clothM = M(0xffffff, .95); clothM.map = fabricTex('#' + new THREE.Color(cloth).getHexString(), 3); clothM.bumpMap = clothM.map; clothM.bumpScale = .2;
   const pantM = M(0xffffff, .85); pantM.map = fabricTex('#' + new THREE.Color(pantC).getHexString(), 7); pantM.bumpMap = pantM.map; pantM.bumpScale = .8;
-  const shoeM = M(o.shoe ?? 0xb9bcc4, .55), soleM = M(0xe9e4da, .7), laceM = M(0xdadada, .6);
+  const shoeM = M(o.shoe ?? 0x2b2f38, .5), soleM = M(0x8c8a84, .7), laceM = M(0xdadada, .6);
   const root = new THREE.Group(); const J = {}; root.userData.J = J;
   const hips = G(0, .98, 0); root.add(hips); J.hips = hips;
   // pelvis + jeans top
@@ -116,11 +116,11 @@ function humanMan(o = {}) {
     R(J.rSh, .06, 0, .1); R(J.lSh, .06, 0, -.1); R(J.rEl, -.25); R(J.lEl, -.25); R(J.rWr, 0, 0, 0); R(J.lWr, 0, 0, 0);
     R(J.rHp, .0, 0, -.03); R(J.lHp, .0, 0, .03); R(J.rKn, .06); R(J.lKn, .06); R(J.rAn, -.05); R(J.lAn, -.05); R(J.neck, 0, 0, 0); R(J.head, .02 * s(t * .8), 0, 0);
     if (mode === 'aim') {          // shoulder-fired launcher: both arms forward, head turned slightly into the sight
-      R(J.rSh, -1.25, .35, .18); R(J.rEl, -1.45); R(J.rWr, -.1, 0, 0); R(J.lSh, -1.45, -.3, -.12); R(J.lEl, -.95); R(J.lWr, -.15, 0, 0);
+      R(J.rSh, -.5, 0, -.05); R(J.rEl, -1.3); R(J.rWr, -.2, 0, 0); R(J.lSh, -1.2, 0, -.5); R(J.lEl, -.45); R(J.lWr, -.15, 0, 0);
       R(J.spine, -.03, .12, 0); R(J.head, .0, -.14, .05); R(J.rKn, .12); R(J.lKn, .1); R(J.rHp, -.06, 0, -.05); R(J.lHp, .04, 0, .05); spine.rotation.y = .1;
-      if (k.recoil) { const q = k.recoil; spine.rotation.x = -.03 + .16 * q; R(J.head, -.1 * q, -.14, .05); J.rSh.rotation.x += .25 * q; J.lSh.rotation.x += .2 * q; hips.position.z = -.06 * q }
+      if (k.recoil) { const q = k.recoil; spine.rotation.x = -.03 + .16 * q; R(J.head, -.1 * q, -.14, .05); J.rSh.rotation.x += .12 * q; J.lSh.rotation.x += .1 * q; hips.position.z = -.06 * q }
     } else if (mode === 'shake') { // disbelieving head shake, hands drifting up
-      const w = s(t * 5.2) * Math.exp(-((t % 100) * 0)); R(J.head, .0, .35 * s(t * 5.5), .04 * s(t * 5.5)); R(J.rSh, -.5, 0, .5); R(J.lSh, -.5, 0, -.5); R(J.rEl, -1.0); R(J.lEl, -1.0); R(J.rWr, 0, 0, .3); R(J.lWr, 0, 0, -.3);
+      const w = s(t * 5.2) * Math.exp(-((t % 100) * 0)); R(J.head, .0, .35 * s(t * 5.5), .04 * s(t * 5.5)); R(J.rSh, -2.5, .2, .5); R(J.lSh, -2.5, -.2, -.5); R(J.rEl, -2.1); R(J.lEl, -2.1); R(J.rWr, 0, 0, .3); R(J.lWr, 0, 0, -.3); J.chest.rotation.x = -.08;
     } else if (mode === 'brace') { R(J.rSh, -.4, 0, .5); R(J.lSh, -.4, 0, -.5); R(J.rEl, -.9); R(J.lEl, -.9); R(J.rKn, .5); R(J.lKn, .5); R(J.rHp, -.45); R(J.lHp, -.45); R(J.spine, .35, 0, 0); R(J.head, -.2, 0, 0) }
     else if (mode === 'limp') { R(J.rSh, .3, 0, .4); R(J.lSh, .3, 0, -.4); R(J.rEl, -.2); R(J.lEl, -.2); R(J.head, .15, 0, .1); R(J.rHp, -.15, 0, -.1); R(J.lHp, -.1, 0, .1) }
   };

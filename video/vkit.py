@@ -553,20 +553,29 @@ def group_lines(sents):
     return [hook, turn] + rest, cta
 
 
-def bigwords(fn, text):
+def bigwords(fn, text, times=None):
     """3D-hook captions in the reference style: one huge outlined word at a time, long words in red."""
     import re as _re
     ws = text.upper().replace("\u2019", "'").split()
     wt = [len(w.strip(".,?!")) + 2.5 + (3 if w[-1:] in ".?!" else 1.2 if w[-1:] == "," else 0) for w in ws]
     tot = sum(wt)
 
+    starts = [s for _w, s in times] if times and len(times) == len(ws) else None
+
     def scene(d, t, dur):
         fn(d, t, dur)
         k = 0.97 * dur / tot
         a = 0.0
-        for w, x in zip(ws, wt):
-            if a * k <= t < (a + x) * k or w is ws[-1] and t >= a * k:
+        for wi, (w, x) in enumerate(zip(ws, wt)):
+            if starts is not None:   # real narration timing: a word is on screen from when it is spoken until the next one
+                s0 = starts[wi] - 0.04
+                s1 = starts[wi + 1] - 0.04 if wi + 1 < len(ws) else 1e9
+                hit = s0 <= t < s1
+                age = t - s0
+            else:
+                hit = a * k <= t < (a + x) * k or w is ws[-1] and t >= a * k
                 age = t - a * k
+            if hit:
                 core = w.strip(".,?!")
                 size = int(min(180, 1180 / max(3, len(core))))
                 import math as _m
@@ -614,8 +623,17 @@ def make(raw, cfg, intro):
     acc = lambda ln: [w.upper().strip(".,?'") for w in re.findall(r"[A-Za-z']{7,}", ln)][:4]
     spec = [(ln, fn, a if a is not None else acc(ln)) for ln, fn, a in spec]
     scenes = [with_caption(fn, ln, a) for ln, fn, a in spec]
+    _times = None
+    try:
+        import json as _j, os as _o, wordtimes as _wt
+        _tp = _o.path.join(cfg.get("dir", "."), "timings.json")
+        if _o.path.exists(_tp):
+            _tm = _j.load(open(_tp))
+            _times = _wt.line_word_times(cfg.get("dir", "."), [s[0] for s in spec], _tm["segments"], _tm["intro"])
+    except Exception as _e:
+        print("word timing unavailable:", _e)
     if getattr(line0, 'has3d', False):
-        scenes[0] = bigwords(line0, lines[0])
+        scenes[0] = bigwords(line0, lines[0], _times[0] if _times else None)
     follow_text = cta or "Follow LanzoFocus for daily ideas that make you think."
     texts = [s[0] for s in spec] + [follow_text]
     scenes.append(s_follow)
