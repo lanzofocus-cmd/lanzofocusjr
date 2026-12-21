@@ -127,3 +127,9 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   Templates: projectile, crowd, repeat, tower, gauge, doors. Frames -> `projects/<p>/hook3d/` (ignored), pasted+graded in `vkit.make_hook`.
 - Intro must look like a different channel (photographic backplate, no brand colours), then cut to the brand-style explanation cards.
 - Queue: `/tmp/build_ready.sh` pattern (build each project once its hook3d/flash.json exists, xargs -P 3). Build ~3 min/video.
+
+## Gemini (extra AI reviewer, "eyes and ears")
+- `video/tools_gemini.py`: official Gemini API, key only from env `GEMINI_API_KEY`, sent in the `x-goog-api-key` header (never Bearer,
+  never printed). Default model `gemini-2.5-flash` (free tier; override with `GEMINI_MODEL`). Test: `python3 video/tests/test_gemini.py`.
+  Review a clip: `python3 video/tools_gemini.py --video output/x.mp4 "how do the narration, captions and animation feel?"`.
+- The key is an environment variable set by the user in the environment settings (not a network secret, which only sends Bearer).

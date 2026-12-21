@@ -569,13 +569,20 @@ def bigwords(fn, text):
                 age = t - a * k
                 core = w.strip(".,?!")
                 size = int(min(180, 1180 / max(3, len(core))))
-                pop = 1 + 0.28 * max(0.0, 1 - age / 0.12)
+                import math as _m
+                q = min(1.0, age / 0.16)
+                pop = 1 + 0.55 * (1 - q) ** 2 + 0.07 * _m.sin(q * _m.pi * 3) * (1 - q)   # overshoot-and-settle
+                tilt = (-5 if (len(core) % 2) else 5) * (1 - q) ** 1.5
                 f = font(int(size * pop))
                 red = len(core) >= 7
                 fill = (255, 62, 78, 255) if red else (255, 255, 255, 255)
-                cx, cy = W / 2, 1290
-                d.text((cx, cy + 8), core, font=f, fill=(0, 0, 0, 255), anchor="mm", stroke_width=22, stroke_fill=(0, 0, 0, 255))
-                d.text((cx, cy), core, font=f, fill=fill, anchor="mm", stroke_width=12, stroke_fill=(10, 14, 30, 255))
+                tw = int(d.textlength(core, font=f)) + 140; th = int(size * pop * 1.9)
+                from PIL import Image as _I, ImageDraw as _D
+                lay = _I.new("RGBA", (tw, th), (0, 0, 0, 0)); ld = _D.Draw(lay)
+                ld.text((tw / 2, th / 2 + 10), core, font=f, fill=(0, 0, 0, 255), anchor="mm", stroke_width=24, stroke_fill=(0, 0, 0, 255))
+                ld.text((tw / 2, th / 2), core, font=f, fill=fill, anchor="mm", stroke_width=12, stroke_fill=(10, 14, 30, 255))
+                if tilt: lay = lay.rotate(tilt, resample=_I.BICUBIC, expand=True)
+                d._image.paste(lay, (int(W / 2 - lay.width / 2 + 6 * _m.sin(age * 90) * (1 - q)), int(1290 - lay.height / 2)), lay)
                 break
             a += x
     scene.__name__ = "hook"

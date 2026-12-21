@@ -1,0 +1,12 @@
+"""Connection test: python3 tests/test_gemini.py   (prints PASS/FAIL; never prints the key)."""
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import tools_gemini as g
+
+if not os.environ.get("GEMINI_API_KEY"):
+    sys.exit("SKIP: GEMINI_API_KEY is not set. Add it in the environment settings, start a new session, run again.")
+try:
+    r = g.ask("Reply with exactly the single word: pong")
+except g.GeminiError as e:
+    sys.exit(f"FAIL: {e}")
+print("PASS" if "pong" in r.lower() else f"FAIL: unexpected reply {r[:80]!r}", f"(model {g.MODEL})")
