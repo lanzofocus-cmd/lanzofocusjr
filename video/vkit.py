@@ -273,6 +273,7 @@ def st_doors(d, T, u, p):
 
 
 STUNTS = dict(projectile=st_projectile, crowd=st_crowd, repeat=st_repeat, tower=st_tower, gauge=st_gauge, doors=st_doors)
+STUNTS["gridrocket"] = st_projectile
 
 
 _frame_cache = {}
