@@ -149,6 +149,9 @@ def check(d, cx, cy, s, p, width=8, fill=WHITE):
 
 
 # ---------------------------------------------------------------- captions
+HARD_CAP = False
+
+
 def caption(d, lines, t, dur, y=170, size=64, accent=None, start=0.0, speak=0.6):
     """Word-by-word reveal. lines: list of strings. accent: set of words drawn larger/brighter."""
     words = [(li, w) for li, ln in enumerate(lines) for w in ln.split()]
@@ -167,6 +170,8 @@ def caption(d, lines, t, dur, y=170, size=64, accent=None, start=0.0, speak=0.6)
         for w, wd in zip(ws, widths):
             appear = start + window * idx / max(1, n)
             a = ramp(t, appear, 0.35)
+            if HARD_CAP:
+                a = 1.0 if a > 0.15 else 0.0
             dy = (1 - a) * 18
             fill = WHITE if not accent or w.strip(".,…?") in accent else (200, 200, 200, 255)
             d.text((x, y0 + li * lh + dy), w, font=f, fill=col(fill, a), anchor="lm")

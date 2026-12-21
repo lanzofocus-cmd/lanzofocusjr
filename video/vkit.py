@@ -275,27 +275,74 @@ def st_doors(d, T, u, p):
 STUNTS = dict(projectile=st_projectile, crowd=st_crowd, repeat=st_repeat, tower=st_tower, gauge=st_gauge, doors=st_doors)
 
 
+_frame_cache = {}
+_vig = None
+
+
+def _graded(path):
+    """3D hook frame -> 1080x1920 with cinematic grade (vignette, grain, a little contrast)."""
+    global _vig
+    import numpy as np
+    from PIL import Image
+    if path in _frame_cache:
+        return _frame_cache[path]
+    im = Image.open(path).convert("RGB").resize((W, H), Image.LANCZOS)
+    a = np.asarray(im).astype("float32")
+    if _vig is None:
+        yy, xx = np.mgrid[0:H, 0:W].astype("float32")
+        r = np.sqrt(((xx - W / 2) / (W / 2)) ** 2 + ((yy - H / 2) / (H / 2)) ** 2)
+        _vig = (1.0 - 0.38 * np.clip(r - 0.45, 0, 1) ** 1.4)[..., None]
+    a = (a - 128) * 1.08 + 128
+    sc = np.clip((np.arange(H, dtype='float32') - 840) / 640, 0, 1) ** 1.1 * 0.80  # caption scrim
+    a = a * (1 - sc)[:, None, None]
+    a = a * _vig + np.random.default_rng(int(abs(hash(path)) % 10**6)).normal(0, 5.0, a.shape[:2])[..., None]
+    out = Image.fromarray(np.clip(a, 0, 255).astype("uint8"), "RGB").convert("RGBA")
+    if len(_frame_cache) > 8:
+        _frame_cache.clear()
+    _frame_cache[path] = out
+    return out
+
+
 def make_hook(cfg, intro, est=6.5):
+    import os, json
     fn = STUNTS[cfg["stunt"]]
+    fdir = os.path.join(cfg.get("dir", "."), "hook3d")
+    has3d = os.path.isdir(fdir) and os.path.exists(os.path.join(fdir, "flash.json"))
+    flashes = json.load(open(os.path.join(fdir, "flash.json"))) if has3d else []
+    nfr = len(flashes)
+
+    def frame3d(d, T):
+        i = max(0, min(nfr - 1, int(T * 30)))
+        d._image.paste(_graded(os.path.join(fdir, "%04d.jpg" % i)), (0, 0))
+        flash(d, flashes[i] * 0.95)
 
     def shot(d, T, total):
+        if has3d:
+            frame3d(d, T)
+            return
         u = clamp(T / max(total, 0.1))
         fn(d, T, u, cfg.get("params", {}))
-        # hit moments: a whip flash near the event
         flash(d, clamp(1 - abs(u - 0.47) / 0.025) * 0.5)
         slam(d, cfg["slam"], T, total * 0.8)
 
     def cold(d, T, dur):
         shot(d, T, est)
-        flash(d, clamp(1 - T / 0.2) * 0.9)  # the first frame hits
-        if 0.2 < T < 0.7:
-            q = (T - 0.2) / 0.5
-            r = 80 + 700 * q
-            d.ellipse([CX - r, 700 - r * 0.6, CX + r, 700 + r * 0.6], outline=col(WHITE, 0.6 * (1 - q)), width=4)
+        if not has3d:
+            flash(d, clamp(1 - T / 0.2) * 0.9)
+            if 0.2 < T < 0.7:
+                q = (T - 0.2) / 0.5
+                r = 80 + 700 * q
+                d.ellipse([CX - r, 700 - r * 0.6, CX + r, 700 + r * 0.6], outline=col(WHITE, 0.6 * (1 - q)), width=4)
 
     def line0(d, t, dur):
-        shot(d, t + intro, dur + intro)
+        import render as _r
+        _r.HARD_CAP = bool(has3d)
+        try:
+            shot(d, t + intro, dur + intro)
+        finally:
+            _r.HARD_CAP = False
 
+    line0.__name__ = "hook"  # no fade-in: it continues the cold open
     return cold, line0
 
 
