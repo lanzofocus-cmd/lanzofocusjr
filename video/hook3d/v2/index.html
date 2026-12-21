@@ -12,5 +12,5 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 window.THREE = Object.assign({}, THREE); window.GLTFLoader = GLTFLoader; window.RGBELoader = RGBELoader; window.SkeletonUtils = SkeletonUtils;
 window.Reflector = Reflector; window.POST = { EffectComposer, RenderPass, UnrealBloomPass, OutputPass };
-const hs = document.createElement('script'); hs.src = './human.js'; hs.onload = () => { const sc = document.createElement('script'); sc.src = './scenes2.js'; document.body.appendChild(sc) }; document.body.appendChild(hs);
+const hs = document.createElement('script'); hs.src = './human.js'; hs.onload = () => { const sc = document.createElement('script'); sc.src = './scenes2.js'; sc.onload = async () => { try { const mf = await (await fetch('./stunts/manifest.json?' + Date.now())).json(); for (const f of mf) await new Promise(r => { const x = document.createElement('script'); x.src = './stunts/' + f + '?' + Date.now(); x.onload = r; x.onerror = r; document.body.appendChild(x) }) } catch (e) { } window.stuntsReady = true }; document.body.appendChild(sc) }; document.body.appendChild(hs);
 </script></body></html>

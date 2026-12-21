@@ -306,7 +306,7 @@ def _graded(path):
 
 def make_hook(cfg, intro, est=6.5):
     import os, json
-    fn = STUNTS[cfg["stunt"]]
+    fn = STUNTS.get(cfg["stunt"], st_projectile)  # custom 3D stunts (hook3d/v2/stunts/*.js) fall back to the 2D projectile
     fdir = os.path.join(cfg.get("dir", "."), "hook3d")
     has3d = os.path.isdir(fdir) and os.path.exists(os.path.join(fdir, "flash.json"))
     flashes = json.load(open(os.path.join(fdir, "flash.json"))) if has3d else []

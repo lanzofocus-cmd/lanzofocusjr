@@ -48,7 +48,11 @@ def make(kind):
         return (np.sin(2 * np.pi * (70 - 40 * np.clip(t, 0, 1)) * t) * np.exp(-t * 2.2) * 1.2 + lp(rng.standard_normal(n), 25) * np.exp(-t * 3.2) * 1.0).astype(np.float32)
 
 
-m = re.search(r'stunt\s*=\s*"(\w+)"', src)
+_ef = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hook3d", "v2", "stunts")
+_m0 = re.search(r'stunt\s*=\s*"(\w+)"', src) or re.search(r"stunt\s*=\s*'(\w+)'", src)
+if _m0 and os.path.exists(os.path.join(_ef, _m0.group(1) + ".events.json")):
+    EVENTS[_m0.group(1)] = [tuple(e) for e in json.load(open(os.path.join(_ef, _m0.group(1) + ".events.json")))]
+m = _m0
 if m and m.group(1) in EVENTS:
     total = tim["segments"][1][0]; ts = 10.12 / total
     for kind, st in EVENTS[m.group(1)]:
