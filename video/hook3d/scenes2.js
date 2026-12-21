@@ -278,7 +278,7 @@ function realMan(opt = {}) {
     sh.vertexShader = 'varying float vNY; uniform float yMin; uniform float yRng;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vNY=(position.y-yMin)/yRng;');
     sh.fragmentShader = 'varying float vNY; uniform vec3 cS; uniform vec3 cJ; uniform vec3 cK; uniform vec3 cO;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n vec3 cc = vNY>0.50 ? cS : cJ; cc = vNY>0.86 ? cK : cc; cc = vNY<0.045 ? cO : cc; diffuseColor.rgb = cc;');
   };
-  f.traverse(o => { if (o.isMesh) { o.castShadow = true; if (o !== mesh) o.material = new THREE.MeshStandardMaterial({ color: 0x1a1d26, roughness: .6 }) } }); mesh.material = mat; return f;
+  f.traverse(o => { if (o.isMesh) { o.castShadow = true; if (o !== mesh) o.material = mat } }); mesh.material = mat; return f;
 }
 function addFace(f, o = {}) {
   let head = null; f.traverse(o => { if (o.isBone && /Head$/.test(o.name) && !head) head = o });
@@ -287,7 +287,7 @@ function addFace(f, o = {}) {
   const skinM = new THREE.MeshStandardMaterial({ color: o.skin || 0xa86a48, roughness: .6 }), white = new THREE.MeshStandardMaterial({ color: 0xf4f4f4, roughness: .3 }), dark = new THREE.MeshStandardMaterial({ color: 0x15100c, roughness: .8 });
   const hairM = new THREE.MeshStandardMaterial({ color: o.hair || 0x1b1410, roughness: .55 });
   const hs = o.style || 'short';
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(.125, 24, 16, 0, Math.PI * 2, 0, Math.PI * (hs === 'beanie' ? .56 : .5)), hs === 'beanie' ? new THREE.MeshStandardMaterial({ color: o.beanie || 0xc22b2b, roughness: .9 }) : hairM); hair.position.set(0, hs === 'beanie' ? .125 : .13, -.02); hair.scale.set(hs === 'swept' ? 1.06 : 1.0, hs === 'swept' ? 1.15 : .9, 1.05); grp.add(hair);
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(.128, 28, 18, 0, Math.PI * 2, 0, Math.PI * (hs === 'beanie' ? .56 : hs === 'long' ? .66 : .6)), hs === 'beanie' ? new THREE.MeshStandardMaterial({ color: o.beanie || 0xc22b2b, roughness: .9 }) : hairM); hair.position.set(0, hs === 'beanie' ? .125 : .105, -.025); hair.scale.set(hs === 'swept' ? 1.06 : 1.02, hs === 'swept' ? 1.15 : 1.0, 1.08); grp.add(hair);
   if (hs === 'swept') { const q = new THREE.Mesh(new THREE.SphereGeometry(.07, 16, 12), hairM); q.position.set(.03, .25, .05); q.scale.set(1.4, .7, 1.2); grp.add(q) }
   if (hs === 'long') { const back = new THREE.Mesh(new THREE.CylinderGeometry(.115, .09, .34, 20, 1, true), hairM); back.material.side = THREE.DoubleSide; back.position.set(0, .0, -.06); back.scale.set(1, 1, .85); grp.add(back); const tail = new THREE.Mesh(new THREE.CapsuleGeometry(.04, .3, 6, 12), hairM); tail.position.set(0, -.16, -.12); grp.add(tail) }
   if (hs === 'bun') { const bun = new THREE.Mesh(new THREE.SphereGeometry(.06, 16, 12), hairM); bun.position.set(0, .26, -.07); grp.add(bun) }
@@ -317,7 +317,7 @@ T.glbshow = (P) => {
   const g = window.GLB.scene; g.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(g, true); const h = box.max.y - box.min.y; g.scale.setScalar((P.h || 1.75) / h); g.position.set(0, 0, -2); g.rotation.y = P.rot || 0; S.add(g);
   g.traverse(o => { if (o.isMesh) o.castShadow = true });
   const mx = new THREE.AnimationMixer(g); const clip = window.GLB.animations.find(a => /idle/i.test(a.name)) || window.GLB.animations[0]; if (clip) mx.clipAction(clip).play();
-  return (u) => { mx.setTime(CURT); CAM.fov = 30; CAM.updateProjectionMatrix(); CAM.position.set(0, 1.2, 4.2); CAM.lookAt(0, 1.0, -2) };
+  return (u) => { mx.setTime(CURT); CAM.fov = 30; CAM.updateProjectionMatrix(); CAM.position.set(0, 1.45, 2.6); CAM.lookAt(0, 1.35, -2) };
 };
 T.lineup = (P) => {
   S.background = new THREE.Color(0x0d3fa8); S.fog = null; S.environmentIntensity = .55; R.toneMappingExposure = 1.0;
@@ -326,7 +326,7 @@ T.lineup = (P) => {
   const cs = P.chars || []; const n = cs.length; cs.forEach((c, i) => {
     const m = realMan({ shirt: c.shirt, jeans: c.jeans, skin: c.skin, shoe: c.shoe }); addFace(m, c); m.position.set((i - (n - 1) / 2) * 1.55, 0, -2); m.rotation.y = 0; m.scale.setScalar(c.h || 1); S.add(m);
   });
-  return (u) => { CAM.fov = 30; CAM.updateProjectionMatrix(); CAM.position.set(0, 1.2, 4.2); CAM.lookAt(0, 1.0, -2) };
+  return (u) => { CAM.fov = 30; CAM.updateProjectionMatrix(); CAM.position.set(0, 1.45, 2.6); CAM.lookAt(0, 1.35, -2) };
 };
 T.gridrocket = (P) => {
   S.background = new THREE.Color(0x0d3fa8); S.fog = null; S.environmentIntensity = .55; R.toneMappingExposure = 1.0;
