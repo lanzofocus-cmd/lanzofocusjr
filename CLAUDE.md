@@ -116,3 +116,14 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
 2. `python3 tools_preview.py projects/<name> /tmp/sheet.jpg` renders one frame per scene to check layout.
 3. `./build.sh projects/<name>` writes `output/<OUTPUT>` (16:9, voice + ducked music), ~2 min each.
    Several at once: `ls -d projects/b1_* | xargs -P 3 -I{} ./build.sh {}` (4 CPUs).
+
+## Shorts pipeline v2 (videos 336-385, the 50-script set)
+- Voice: house "natural" voice `af_alloy:0.65,af_heart:0.35`, speed 1.3 (`LF_VERTICAL=1 python3 tts/speak.py projects/<p> ... natural`). Music: two faced.
+- `video/vkit.py` is the data-driven 9:16 kit: each `projects/vNN_*/scenes.py` holds `RAW` narration + `CFG` (stunt template + params)
+  and ends with `make(RAW, CFG, INTRO)`. Scripts are in `video/scripts/scripts_*.md` (◐ facts need checking before filming).
+- Cold open (`INTRO=1.5`) + hook = real 3D rendered with three.js in headless Chromium (free): `video/hook3d/`
+  (`make_hooks.py` -> `render2.js` + `v2/scenes2.js`; needs `python3 -m http.server 8123 --bind 127.0.0.1` in `hook3d/v2`;
+  v2/assets (Xbot.glb + HDRs from three.js r160 examples), `jsm/` and `three.module.js` are gitignored and must be re-downloaded).
+  Templates: projectile, crowd, repeat, tower, gauge, doors. Frames -> `projects/<p>/hook3d/` (ignored), pasted+graded in `vkit.make_hook`.
+- Intro must look like a different channel (photographic backplate, no brand colours), then cut to the brand-style explanation cards.
+- Queue: `/tmp/build_ready.sh` pattern (build each project once its hook3d/flash.json exists, xargs -P 3). Build ~3 min/video.
