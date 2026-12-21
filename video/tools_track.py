@@ -62,6 +62,17 @@ if K <= 0 or K > end - 2:  # no drop line: strong section from frame 0
     track = strong(total)
     beats = list(np.arange(0, end, P))
     K = -1
+elif name == "twofaced":  # play the real song from its own timeline so its drop lands on K
+    start = max(0.0, D - K)
+    track = song[at(start):]
+    pre = max(0.0, K - D)
+    if pre: track = np.concatenate([np.zeros((at(pre), 2), np.float32), track])
+    track[:at(0.05)] *= np.linspace(0, 1, at(0.05))[:, None]
+    if len(track) < total:  # song ended: keep the strong section going
+        xf = at(0.06); more = strong(total - len(track) + xf)
+        r = np.linspace(0, 1, xf)[:, None]; more[:xf] = track[-xf:] * (1 - r) + more[:xf] * r
+        track = np.concatenate([track[:-xf], more])
+    beats = list(np.arange(K % P, end, P))
 else:
     B = S["build_beats"] * P
     a_len = max(0.0, K - (B if B else P) + 0.2)  # +0.2 s overlap for the crossfade into the build

@@ -294,7 +294,7 @@ def _graded(path):
         r = np.sqrt(((xx - W / 2) / (W / 2)) ** 2 + ((yy - H / 2) / (H / 2)) ** 2)
         _vig = (1.0 - 0.38 * np.clip(r - 0.45, 0, 1) ** 1.4)[..., None]
     a = (a - 128) * 1.08 + 128
-    sc = np.clip((np.arange(H, dtype='float32') - 840) / 640, 0, 1) ** 1.1 * 0.80  # caption scrim
+    sc = np.clip((np.arange(H, dtype='float32') - 1000) / 700, 0, 1) ** 1.1 * 0.45  # caption scrim
     a = a * (1 - sc)[:, None, None]
     a = a * _vig + np.random.default_rng(int(abs(hash(path)) % 10**6)).normal(0, 5.0, a.shape[:2])[..., None]
     out = Image.fromarray(np.clip(a, 0, 255).astype("uint8"), "RGB").convert("RGBA")
@@ -344,6 +344,7 @@ def make_hook(cfg, intro, est=6.5):
             _r.HARD_CAP = False
 
     line0.__name__ = "hook"  # no fade-in: it continues the cold open
+    line0.has3d = has3d
     return cold, line0
 
 
@@ -552,6 +553,35 @@ def group_lines(sents):
     return [hook, turn] + rest, cta
 
 
+def bigwords(fn, text):
+    """3D-hook captions in the reference style: one huge outlined word at a time, long words in red."""
+    import re as _re
+    ws = text.upper().replace("\u2019", "'").split()
+    wt = [len(w.strip(".,?!")) + 2.5 + (3 if w[-1:] in ".?!" else 1.2 if w[-1:] == "," else 0) for w in ws]
+    tot = sum(wt)
+
+    def scene(d, t, dur):
+        fn(d, t, dur)
+        k = 0.97 * dur / tot
+        a = 0.0
+        for w, x in zip(ws, wt):
+            if a * k <= t < (a + x) * k or w is ws[-1] and t >= a * k:
+                age = t - a * k
+                core = w.strip(".,?!")
+                size = int(min(180, 1180 / max(3, len(core))))
+                pop = 1 + 0.28 * max(0.0, 1 - age / 0.12)
+                f = font(int(size * pop))
+                red = len(core) >= 7
+                fill = (255, 62, 78, 255) if red else (255, 255, 255, 255)
+                cx, cy = W / 2, 1290
+                d.text((cx, cy + 8), core, font=f, fill=(0, 0, 0, 255), anchor="mm", stroke_width=22, stroke_fill=(0, 0, 0, 255))
+                d.text((cx, cy), core, font=f, fill=fill, anchor="mm", stroke_width=12, stroke_fill=(10, 14, 30, 255))
+                break
+            a += x
+    scene.__name__ = "hook"
+    return scene
+
+
 def make(raw, cfg, intro):
     sents = split_sentences(raw)
     lines, cta = group_lines(sents)
@@ -577,6 +607,8 @@ def make(raw, cfg, intro):
     acc = lambda ln: [w.upper().strip(".,?'") for w in re.findall(r"[A-Za-z']{7,}", ln)][:4]
     spec = [(ln, fn, a if a is not None else acc(ln)) for ln, fn, a in spec]
     scenes = [with_caption(fn, ln, a) for ln, fn, a in spec]
+    if getattr(line0, 'has3d', False):
+        scenes[0] = bigwords(line0, lines[0])
     follow_text = cta or "Follow LanzoFocus for daily ideas that make you think."
     texts = [s[0] for s in spec] + [follow_text]
     scenes.append(s_follow)

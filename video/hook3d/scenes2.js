@@ -259,7 +259,8 @@ function gridTex(rep) {
 function gridRoom(w = 24, h = 14, z0 = -26, z1 = 8) {
   const L = z1 - z0, cz = (z0 + z1) / 2, rep = 2;
   const mk = (pw, ph, rx, ry) => new THREE.MeshBasicMaterial({ map: gridTex([pw / 4, ph / 4]), side: THREE.DoubleSide });
-  const f = new THREE.Mesh(new THREE.PlaneGeometry(w, L), mk(w, L)); f.rotation.x = -Math.PI / 2; f.position.set(0, 0, cz); S.add(f);
+  const mir = new Reflector(new THREE.PlaneGeometry(w, L), { textureWidth: Math.round(W * .6), textureHeight: Math.round(H * .6), color: 0x5d8fe6, clipBias: .003 }); mir.rotation.x = -Math.PI / 2; mir.position.set(0, 0, cz); S.add(mir);
+  { const gt = gridTex([w / 4, L / 4]); const f = new THREE.Mesh(new THREE.PlaneGeometry(w, L), new THREE.MeshBasicMaterial({ map: gt, transparent: true, opacity: .62, side: THREE.DoubleSide, depthWrite: false })); f.rotation.x = -Math.PI / 2; f.position.set(0, .006, cz); S.add(f) }
   const c = new THREE.Mesh(new THREE.PlaneGeometry(w, L), mk(w, L)); c.rotation.x = Math.PI / 2; c.position.set(0, h, cz); S.add(c);
   for (const sx of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(L, h), mk(L, h)); m.rotation.y = -sx * Math.PI / 2; m.position.set(sx * w / 2, h / 2, cz); S.add(m) }
   const b = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mk(w, h)); b.position.set(0, h / 2, z0); S.add(b);
@@ -279,19 +280,37 @@ function realMan(opt = {}) {
   };
   f.traverse(o => { if (o.isMesh) { o.castShadow = true; if (o !== mesh) o.material = new THREE.MeshStandardMaterial({ color: 0x1a1d26, roughness: .6 }) } }); mesh.material = mat; return f;
 }
+function addFace(f) {
+  let head = null; f.traverse(o => { if (o.isBone && /Head$/.test(o.name) && !head) head = o });
+  f.updateWorldMatrix(true, true); const grp = new THREE.Group(); const ws = new THREE.Vector3(); head.getWorldScale(ws); grp.scale.setScalar(1 / ws.x);
+  const qh = new THREE.Quaternion(), qf = new THREE.Quaternion(); head.getWorldQuaternion(qh); f.getWorldQuaternion(qf); grp.quaternion.copy(qh.clone().invert().multiply(qf)); head.add(grp);
+  const skinM = new THREE.MeshStandardMaterial({ color: 0xa86a48, roughness: .6 }), white = new THREE.MeshStandardMaterial({ color: 0xf4f4f4, roughness: .3 }), dark = new THREE.MeshStandardMaterial({ color: 0x15100c, roughness: .8 });
+  const hairM = new THREE.MeshStandardMaterial({ color: 0x1b1410, roughness: .55 });
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(.125, 24, 16, 0, Math.PI * 2, 0, Math.PI * .5), hairM); hair.position.set(0, .13, -.02); hair.scale.set(1.0, .9, 1.05); grp.add(hair);
+  const Z = .105;
+  for (const sx of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(.02, 14, 10), white); eye.position.set(sx * .04, .12, Z); eye.scale.z = .5; grp.add(eye);
+    const pu = new THREE.Mesh(new THREE.SphereGeometry(.011, 12, 8), dark); pu.position.set(sx * .04, .12, Z + .008); grp.add(pu);
+    const br = new THREE.Mesh(new THREE.BoxGeometry(.05, .01, .012), dark); br.position.set(sx * .042, .15, Z); br.rotation.z = -sx * .12; grp.add(br);
+  }
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(.014, .04, 10), skinM); nose.position.set(0, .09, Z + .01); nose.rotation.x = Math.PI / 2; grp.add(nose);
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(.045, .007, .008), new THREE.MeshStandardMaterial({ color: 0x4a1d1a })); mouth.position.set(0, .055, Z - .005); grp.add(mouth);
+  return grp;
+}
 function rocketMesh() {
   const g = new THREE.Group(); const body = new THREE.Mesh(new THREE.CylinderGeometry(.16, .16, .9, 24), M(0xe9e9ec, .25)); g.add(body);
   const band = new THREE.Mesh(new THREE.CylinderGeometry(.165, .165, .14, 24), M(0xd8352f, .3)); band.position.y = .15; g.add(band);
   const nose = new THREE.Mesh(new THREE.ConeGeometry(.16, .42, 24), new THREE.MeshStandardMaterial({ color: 0xc27a3a, roughness: .25, metalness: .9 })); nose.position.y = .66; g.add(nose);
   for (let i = 0; i < 4; i++) { const fin = new THREE.Mesh(new THREE.BoxGeometry(.03, .3, .22), M(0xd8352f, .3)); const a = i * Math.PI / 2; fin.position.set(Math.cos(a) * .2, -.38, Math.sin(a) * .2); fin.rotation.y = -a; g.add(fin) }
-  const wrap = new THREE.Group(); g.rotation.x = -Math.PI / 2; wrap.add(g); wrap.userData.body = g; return wrap;   // wrap forward = -z... (nose along -z)
+  const wrap = new THREE.Group(); g.rotation.x = Math.PI / 2; wrap.add(g); wrap.userData.body = g; return wrap;   // wrap forward = -z... (nose along -z)
 }
 T.gridrocket = (P) => {
   S.background = new THREE.Color(0x0d3fa8); S.fog = null; S.environmentIntensity = .55; R.toneMappingExposure = 1.0;
   gridRoom(); const key = new THREE.DirectionalLight(0xffffff, 2.6); key.position.set(4, 12, 9); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); const sc = key.shadow.camera; sc.left = -9; sc.right = 9; sc.top = 9; sc.bottom = -22; sc.far = 50; key.target.position.set(0, 0, -6); S.add(key, key.target);
   S.add(new THREE.HemisphereLight(0xcfe4ff, 0x1c3a8a, .9));
-  const V3 = THREE.Vector3, f = realMan(); f.position.set(-1.2, 0, 0); f.rotation.y = Math.PI; S.add(f);
+  const V3 = THREE.Vector3, f = realMan(); const FACE = addFace(f); window.FACE = FACE; f.position.set(-1.2, 0, 0); f.rotation.y = Math.PI; S.add(f);
   f.userData.A.tweaks = () => { if (CURT < 6.9) { swingBone(f, f.userData.A.bones.RightArm, new V3(1, 0, 0), -1.5); swingBone(f, f.userData.A.bones.LeftArm, new V3(1, 0, 0), -1.25) } };
+  { const n = 260, pp = new Float32Array(n * 3); for (let i = 0; i < n; i++) { pp[i * 3] = (rnd() - .5) * 20; pp[i * 3 + 1] = rnd() * 12; pp[i * 3 + 2] = -24 + rnd() * 30 } const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pp, 3)); S.add(new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xcfe6ff, size: .07, transparent: true, opacity: .7, depthWrite: false }))) }
   // launcher (man faces -z)
   const lau = new THREE.Group(); const tube = new THREE.Mesh(new THREE.CylinderGeometry(.14, .16, 1.7, 24), new THREE.MeshStandardMaterial({ color: 0x2c3a2a, roughness: .45, metalness: .35 })); tube.rotation.x = Math.PI / 2; tube.castShadow = true; lau.add(tube);
   const grip = new THREE.Mesh(new THREE.BoxGeometry(.12, .3, .12), M(0x111111, .6)); grip.position.set(0, -.25, .1); lau.add(grip); const sight = new THREE.Mesh(new THREE.BoxGeometry(.06, .1, .3), M(0x111111)); sight.position.set(0, .2, -.1); lau.add(sight);
@@ -358,7 +377,7 @@ T.gridrocket = (P) => {
     // camera shots
     const shot = (a, b, la, lb, k) => { CAM.position.set(lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)); CAM.lookAt(lerp(la[0], lb[0], k), lerp(la[1], lb[1], k), lerp(la[2], lb[2], k)) };
     let sh = 0;
-    if (t < 1.7) { CAM.fov = 52; shot([3.6, 1.0, 4.6], [2.7, 1.4, 3.4], [-1.0, 1.4, -1.5], [-1.0, 1.5, -2.0], io(t / 1.7)) }
+    if (t < 1.7) { CAM.fov = 52; shot([3.6, 1.0, 4.6], [2.7, 1.4, 3.4], [-1.1, 1.4, .3], [-1.1, 1.5, -.4], io(t / 1.7)) }
     else if (t < 2.7) { CAM.fov = 58; if (t < 1.95) { shot([2.6, 1.55, -.6], [2.9, 1.7, -1.4], [-1.0, 1.65, -3.2], [-1.0, 1.7, -4.5], seg(t, 1.7, 1.95)); sh = .06 * Math.sin(t * 150) } else { const pr = pathA(t); CAM.position.set(pr.x + 2.4, pr.y + .5, pr.z + 3.2); CAM.lookAt(pr.x, pr.y, pr.z - 1) } }
     else if (t < 3.7) { CAM.fov = 66; const pr = pathA(Math.min(t, 3.45)); CAM.position.set(pr.x + .7, pr.y + .5, Math.max(pr.z + 3.6, WZ + 3.6)); CAM.lookAt(pr.x, pr.y, pr.z - 3); if (t > 3.45) sh = .1 * Math.sin(t * 120) * (1 - (t - 3.45) / .25) }
     else if (t < 4.8) { CAM.fov = 60; shot([-.3, 5.4, WZ + 2.2], [-.1, 4.2, WZ + 5.5], [-1.1, 2.5, 2], [-1.1, 2.0, 0], seg(t, 3.7, 4.8)) }
