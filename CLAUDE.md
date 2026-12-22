@@ -318,3 +318,4 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
 - Beat drop: from the drop, colours swap on EVERY kick (`tools/kicks.py`). Held notes build letter by letter (max 3-4 extra).
 - Do not paste full song lyrics into chat messages (the API blocked such output); keep lyrics inside files only.
 - **Self-picked songs are dropped (user):** E251-E257 (the TikTok trending-library picks, e.g. "Millionaire") are not to be scheduled, remade or sent. Only make edits from songs the user sends.
+- **Posting schedule (user):** 3 videos per account per day (12 a day), no AM/PM, numbered from Day 1; no song twice on the same day (`POSTING_SCHEDULE.md`).
