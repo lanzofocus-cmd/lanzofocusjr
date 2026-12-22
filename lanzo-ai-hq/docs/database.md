@@ -27,7 +27,7 @@ Stores:
 
 Tests:
 - `npm test` includes in-memory Postgres (PGlite) migration tests.
-- `HQ_TEST_PG_URL=postgres://… npm run test:db` runs the migrations, the 37 security checks and
+- `HQ_TEST_PG_URL=postgres://… npm run test:db` runs the migrations, the 40 security checks and
   the Postgres store tests against a real Postgres. It creates and drops its own `hq_test_*`
   database and refuses Supabase URLs.
 - Staging: `docs/staging.md`.

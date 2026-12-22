@@ -53,8 +53,8 @@ cd lanzo-ai-hq
 git pull
 npm ci                     # installs the new database driver
 npm run staging:check      # read-only: shows the project ref it reached and what is applied
-npm run staging:migrate    # shows the 4 pending migrations; type the staging ref to apply them
-npm run staging:test       # 37 security checks (RLS, roles, functions); rolled back afterwards
+npm run staging:migrate    # shows the pending migrations; type the staging ref to apply them
+npm run staging:test       # 40 security checks (RLS, roles, functions); rolled back afterwards
 npm run staging:smoke      # the app's data layer against staging (adds the demo company there)
 ```
 

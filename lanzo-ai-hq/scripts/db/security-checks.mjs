@@ -81,6 +81,16 @@ export async function runSecurityChecks(client) {
     check("RLS is enabled on every table in public", noRls.rowCount === 0, noRls.rows.map((r) => r.relname).join(", "));
     const unsafeDefiner = await client.query("select p.proname from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' and p.prosecdef and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%')");
     check("SECURITY DEFINER functions pin search_path", unsafeDefiner.rowCount === 0, unsafeDefiner.rows.map((r) => r.proname).join(", "));
+    // Privileges, independent of what the project grants by default (see migration 20261216000000).
+    const privs = async (role, kinds) => (await client.query(
+      "select c.relname, k.p from pg_class c join pg_namespace s on s.oid = c.relnamespace cross join unnest($2::text[]) k(p) where s.nspname = 'public' and c.relkind = 'r' and has_table_privilege($1, c.oid, k.p)",
+      [role, kinds])).rows.map((r) => `${r.relname}:${r.p}`);
+    const anonPrivs = await privs("anon", ["SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"]);
+    check("Anonymous visitors have no privileges on any table", anonPrivs.length === 0, anonPrivs.join(", "));
+    const destructive = await privs("authenticated", ["DELETE", "TRUNCATE"]);
+    check("Signed-in users can never delete or truncate any table", destructive.length === 0, destructive.join(", "));
+    const serverOnly = (await privs("authenticated", ["SELECT", "INSERT", "UPDATE", "DELETE"])).filter((x) => NEVER_READABLE.some((t) => x.startsWith(t + ":")));
+    check("Signed-in users have no privileges on push_subscriptions or hq_auth_state", serverOnly.length === 0, serverOnly.join(", "));
     const bucket = await client.query("select public from storage.buckets where id = 'deliverables'");
     check("Deliverables storage bucket is private", bucket.rowCount === 1 && bucket.rows[0].public === false);
 

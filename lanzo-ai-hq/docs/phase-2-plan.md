@@ -16,7 +16,7 @@ missing or untested against the real service. **Not started**.
 | # | Item | Status | What exists | Depends on | Work left | How to test |
 |---|---|---|---|---|---|---|
 | 1 | Supabase connection | Done (tested locally) | Server-only Postgres connection `lib/database/pg.ts` (`SUPABASE_DB_URL`, TLS verified with `SUPABASE_DB_CA_CERT`), secret-leak guard extended to database URLs, `/api/health` | You create the staging project (`docs/staging.md`) | Run `npm run staging:check` in the codespace | This sandbox cannot reach `*.supabase.co`; tested on Postgres 16 |
-| 2 | Apply migrations | Ready for staging | 4 migrations (ids changed to text to match the app; task trigger allows multi-step saves, never changes finished tasks; new `hq_auth_state`). `npm run staging:migrate` applies them, after you type the staging ref, and records them like the Supabase CLI. Refuses the production ref | Staging project | You run `staging:migrate` | Applied to Postgres 16 with Supabase stand-ins; re-running applies nothing |
+| 2 | Apply migrations | Ready for staging | 5 migrations (ids changed to text to match the app; task trigger allows multi-step saves, never changes finished tasks; new `hq_auth_state`; explicit browser-role privileges, so projects that grant nothing by default behave like older ones). `npm run staging:migrate` applies them, after you type the staging ref, and records them like the Supabase CLI. Refuses the production ref | Staging project | You run `staging:migrate` | Applied to Postgres 16 with Supabase stand-ins; re-running applies nothing |
 | 3 | Supabase Auth | Prepared | Server-side sign-in now persists in the database (`hq_auth_state`) when `HQ_STORE=supabase`, shared across servers. Migration plan: `docs/supabase-auth-migration.md` | Staging, your approval | `@supabase/ssr` + TOTP MFA (about 1 day) | Sign-in shared between two connection pools (passing); e2e against the Postgres-backed server (passing) |
 | 4 | Persistent storage replaces local store | Done (tested locally) | `PgStore`: one transaction per change, advisory lock, row diff writes; `HQ_STORE=supabase`. Local data untouched (import script not written: needs your approval) | Staging | Run `staging:smoke` and the app on staging; one-time import of local data (approval) | 8 store tests (concurrency, rollback, worker engine), full e2e suite against a Postgres-backed server |
 | 5 | Background worker infrastructure | Partial | `backend/workers/engine.ts` (claim, lease recovery, concurrency, pause/cancel checkpoints), `npm run worker`, execution gate | #4 for multi-host; a worker host | Use `claim_next_task` + reservation RPCs when on Supabase; heartbeat table; deploy | Engine tests with a stub executor (passing); staging worker with spend cap $1 |
@@ -88,8 +88,8 @@ NEXT_PUBLIC_SUPABASE_URL=... NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=... SUPABASE_S
 
 1. You create a **staging** Supabase project and add its connection string as a Codespaces
    secret (`docs/staging.md`).
-2. `npm run staging:migrate` applies the 4 migrations to staging only. `npm run staging:test`
-   then runs the 37 RLS and permission checks. They cover: anonymous visitors see nothing; a
+2. `npm run staging:migrate` applies the 5 migrations to staging only. `npm run staging:test`
+   then runs the 40 RLS and permission checks. They cover: anonymous visitors see nothing; a
    signed-in non-member sees nothing; the CEO reads everything but cannot write server-only tables
    or call budget functions; viewers are read-only; raising limits or resuming spending from a
    browser session is refused; finished tasks never change.

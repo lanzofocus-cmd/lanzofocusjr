@@ -27,7 +27,7 @@ separate connection pools: a sign-in on one is valid on the other.
 | More than one person (viewer accounts) | Single owner | One Supabase user per person + `company_members` role |
 
 The database is already prepared for this. Every RLS policy uses `auth.uid()` and
-`company_members`, and 37 checks (`npm run staging:test`) prove that a signed-in CEO, a viewer, a
+`company_members`, and 40 checks (`npm run staging:test`) prove that a signed-in CEO, a viewer, a
 signed-in non-member and an anonymous visitor each get exactly their access.
 
 ## Migration steps (each needs your go-ahead)

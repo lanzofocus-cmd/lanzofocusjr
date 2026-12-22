@@ -38,7 +38,7 @@ requires a valid server-side session. Sign-in is not a client-side screen: the c
   database password: server-only, never logged, and refused in `NEXT_PUBLIC_` variables. Set
   `SUPABASE_DB_CA_CERT` so TLS verifies the server. `predeploy:check` requires it.
 - RLS is on for every table, as defence in depth if anyone calls the Supabase Data API with the
-  publishable key. 37 checks (`scripts/db/security-checks.mjs`) run in one rolled-back
+  publishable key. 40 checks (`scripts/db/security-checks.mjs`) run in one rolled-back
   transaction. They simulate anonymous visitors, signed-in non-members, the CEO and a viewer
   exactly as Supabase's API does (role + JWT claims). Run them with `npm run staging:test` on
   staging, or `npm run test:db` on any Postgres.

@@ -19,7 +19,7 @@ with paid AI execution off**.
     than `STAGING_PROJECT_REF`;
   - `SUPABASE_DB_CA_CERT` is missing (TLS to the database must be verified);
   - `HQ_PUBLIC_ORIGIN` is not `https://…`, or `HQ_TRUST_PROXY` is not `1`;
-  - with `--live`: a table is missing or any of the 37 database security checks fails.
+  - with `--live`: a table is missing or any of the 40 database security checks fails.
 
   It **warns** until the owner password is set. The first sign-in with the setup credential sets
   it, so sign in immediately after the first deploy.
