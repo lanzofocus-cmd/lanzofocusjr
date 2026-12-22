@@ -78,15 +78,29 @@ export function redirectBase(req: Request): string {
   return publicOrigin()?.origin ?? req.url;
 }
 
-/** Rejects cross-site writes: browsers always send Origin on POST/PATCH/DELETE from pages. */
+/**
+ * Rejects cross-site writes. Accepted when the browser says the request comes from this site:
+ * its Origin matches the address the app is served at, or Sec-Fetch-Site is "same-origin" (set by
+ * the browser itself; a page cannot forge it). Behind a forwarding proxy (Codespaces) the Origin
+ * the app receives can differ from its own address, which Sec-Fetch-Site still gets right.
+ */
 export function sameOrigin(req: Request): boolean {
   const origin = req.headers.get("origin");
+  const fetchSite = req.headers.get("sec-fetch-site");
+  if (fetchSite === "same-origin") return true;
+  if (fetchSite === "cross-site" || fetchSite === "same-site") return refuse(req, origin, fetchSite);
   if (!origin) return true; // non-browser clients (no ambient cookies to abuse)
   const host = (process.env.HQ_TRUST_PROXY === "1" && req.headers.get("x-forwarded-host")) || req.headers.get("host");
   try {
     const o = new URL(origin);
-    return o.host === host || o.origin === publicOrigin()?.origin;
-  } catch {
-    return false;
-  }
+    if (o.host === host || o.origin === publicOrigin()?.origin) return true;
+  } catch {}
+  return refuse(req, origin, fetchSite);
+}
+
+/** Logs why a write was refused (addresses only: no cookies, no body) and returns false. */
+function refuse(req: Request, origin: string | null, fetchSite: string | null): false {
+  const fwd = req.headers.get("x-forwarded-host"), host = req.headers.get("host");
+  console.warn(`[security] cross-site write refused: ${req.method} ${new URL(req.url).pathname} origin=${origin ?? "-"} sec-fetch-site=${fetchSite ?? "-"} host=${host ?? "-"} x-forwarded-host=${fwd ?? "-"} expected=${publicOrigin()?.origin ?? "-"}`);
+  return false;
 }
