@@ -48,6 +48,25 @@ def make(kind):
         return (np.sin(2 * np.pi * (70 - 40 * np.clip(t, 0, 1)) * t) * np.exp(-t * 2.2) * 1.2 + lp(rng.standard_normal(n), 25) * np.exp(-t * 3.2) * 1.0).astype(np.float32)
 
 
+def pop_():
+    t = np.arange(int(.18 * SR)) / SR
+    return (np.sin(2 * np.pi * np.cumsum(520 + 900 * t) / SR) * np.exp(-t * 28)).astype(np.float32)
+
+
+def ding():
+    t = np.arange(int(1.4 * SR)) / SR
+    return (sum(np.sin(2 * np.pi * f * t) * a for f, a in ((1318.5, 1), (1975.5, .5), (2637, .25))) * np.exp(-t * 4) * .6).astype(np.float32)
+
+
+# a project's own sfx.json = [[kind, video seconds, gain]] wins over the stunt events
+_own = os.path.join(proj, "sfx.json")
+if os.path.exists(_own):
+    for kind, at, gain in json.load(open(_own)):
+        sig = pop_() if kind == "pop" else ding() if kind == "ding" else make(kind)
+        add(sig, at, gain, pan=float(rng.uniform(-.2, .2)))
+    sf.write(out, np.tanh(buf * .9), SR)
+    sys.exit()
+
 _ef = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hook3d", "v2", "stunts")
 _m0 = re.search(r'stunt\s*=\s*"(\w+)"', src) or re.search(r"stunt\s*=\s*'(\w+)'", src)
 if _m0 and os.path.exists(os.path.join(_ef, _m0.group(1) + ".events.json")):

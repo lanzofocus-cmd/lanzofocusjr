@@ -600,7 +600,7 @@ def bigwords(fn, text, times=None):
 
 def make(raw, cfg, intro):
     sents = split_sentences(raw)
-    lines, cta = group_lines(sents)
+    lines, cta = (list(cfg["lines"]), sents[-1]) if cfg.get("lines") else group_lines(sents)
     cold, line0 = make_hook(cfg, intro, len(lines[0].split()) * 0.27 + intro)
     spec = [(lines[0], line0, ["…"]), (lines[1], lambda d, t, dur, s=lines[1]: sc_turn(d, t, dur, s), ["YOU?", "YOU."])]
     body = lines[2:]

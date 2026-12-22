@@ -1,5 +1,8 @@
 // v01 intro, clean daylight "3D explainer" style: one dead-straight rocket, a brick wall that stretches and turns out to be a trampoline.
 T.v01clean = (P) => {
+  // P.anchors = [[video s, scene s], ...] maps the narration onto the scene's own timeline
+  const AN = P.anchors, warp = v => { if (!AN) return v; let i = 1; while (i < AN.length - 1 && v > AN[i][0]) i++; const [a, b] = [AN[i - 1], AN[i]]; return a[1] + (v - a[0]) / (b[0] - a[0]) * (b[1] - a[1]) };
+  let NOW = 0;
   const V3 = THREE.Vector3;
   const cvs = (w, h, fn, rx = 1, ry = 1) => { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 8; return t };
   S.background = cvs(8, 512, g => { const gr = g.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, '#0f5fd0'); gr.addColorStop(.45, '#55a8f5'); gr.addColorStop(.62, '#bfe0ff'); gr.addColorStop(1, '#bfe0ff'); g.fillStyle = gr; g.fillRect(0, 0, 8, 512) });
@@ -43,11 +46,11 @@ T.v01clean = (P) => {
   const MZ = -1.55, HIT = WZ + 1.35, DEEP = WZ - 1.1;
   // CURT is video seconds (tscale 1), keyed to the narration: question ends 5.3, fire 5.9, twist 9.5, dodge 11.6
   const zAt = t => { if (t < 5.9) return MZ; if (t < 6.95) return lerp(MZ, HIT, (t - 5.9) / 1.05); if (t < 7.65) return lerp(HIT, DEEP, Math.sin(cl((t - 6.95) / .7) * Math.PI / 2)); if (t < 7.95) { const k = (t - 7.65) / .3; return lerp(DEEP, HIT, k * k) } if (t < 11.2) return lerp(HIT, -3.6, (t - 7.95) / 3.25); return -3.6 + (t - 11.2) * 8.5 };
-  const yAt = z => CURT < 7.65 ? 1.5 : 1.5 + .62 * cl((z - HIT) / (0 - HIT));
+  const yAt = z => NOW < 7.65 ? 1.5 : 1.5 + .62 * cl((z - HIT) / (0 - HIT));
   const bowZ = t => { if (t < 6.95) return 0; if (t < 7.95) return Math.max(0, WZ - (zAt(t) - 1.35)); const e = t - 7.95; return -.7 * Math.sin(e * 16) * Math.exp(-e * 4) };
   const fx = []; for (let i = 0; i < 22; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: GT, color: i < 12 ? 0xff8a1e : 0x55504a, transparent: true, depthWrite: false, blending: i < 12 ? THREE.AdditiveBlending : THREE.NormalBlending })); S.add(s); fx.push(s) }
-  S.userData.blurN = t => ((t > 5.9 && t < 6.95) || (t > 7.7 && t < 8.2) || (t > 11.2 && t < 12.6)) ? 4 : 1;
-  const Z = () => zAt(CURT);
+  S.userData.blurN = v => { const t = warp(v); return ((t > 5.9 && t < 6.95) || (t > 7.7 && t < 8.2) || (t > 11.2 && t < 12.6)) ? 4 : 1 };
+  const Z = () => zAt(NOW);
   const SHOTS = [
     [0, t => { const k = io(t / 3.2); return [[lerp(-6.5, -2.2, k), lerp(.7, 1.5, k), lerp(WZ + 12, WZ + 9, k)], [0, lerp(2.9, 2.5, k), WZ], 50] }],
     [3.2, t => { const k = io(seg(t, 3.2, 5.1)); return [[lerp(-3.0, -2.3, k), 1.65, lerp(-3.0, -2.2, k)], [-.1, 1.55, -.4], 40] }],
@@ -59,7 +62,7 @@ T.v01clean = (P) => {
     [11.25, t => { const k = seg(t, 11.25, 12.3); return [[lerp(5.4, 4.8, k), 1.45, lerp(-.9, .3, k)], [-.1, 1.4, .1], 46] }],
     [12.35, t => [[-2.6, 1.9, -6.2], [0, 1.3, lerp(2.8, 1.2, seg(t, 12.6, 13.1))], 52]]];
   return u => {
-    const t = CURT;
+    const t = NOW = warp(CURT);
     // man
     const dg = (t > 11.3 && t < 12.1) ? Math.pow(Math.sin(Math.PI * (t - 11.3) / .8), .5) : 0, tk = Math.max(0, t - 5.9);
     let my = 0, mz = t > 5.9 && t < 12.35 ? .35 * (1 - Math.exp(-tk * 30)) * Math.exp(-tk * 2.5) : 0, spin = 0;

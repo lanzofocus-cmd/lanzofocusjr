@@ -27,21 +27,24 @@ s=u.spec_from_file_location('s','$PROJ/scenes.py');m=u.module_from_spec(s);s.loa
 g=json.load(open('$PROJ/timings.json'))['segments']
 a,b=getattr(m,'SILENCE',(None,None))
 print(f'{g[a][0]-0.3:.2f},{g[b+1][0]-0.4:.2f}' if a is not None else '')")
-  python3 tools_track.py "$MUSIC" "$PROJ/timings.json" "$DROP" "$TMP/music.wav" "$TMP/beats.json" $SIL
+  TRACKGEN=tools_track.py; [ "$MUSIC" = "score" ] && TRACKGEN=tools_score.py
+  python3 $TRACKGEN "$MUSIC" "$PROJ/timings.json" "$DROP" "$TMP/music.wav" "$TMP/beats.json" $SIL
   TRACK="$TMP/music.wav"; LOOP=""; FADEIN=0.02
 else
   TRACK=assets/music.m4a; LOOP="-stream_loop -1"; FADEIN=1.5
 fi
 python3 render.py "$PROJ/timings.json" "$TMP/silent.mp4" "$PROJ/scenes.py" "$TMP/beats.json" "$TMP/cuts.json"
+python3 tools_hookfx.py "$PROJ" "$TMP/hookfx.wav"
 J="$PROJ/timings.json"
 END=$(python3 -c "import json;print(json.load(open('$J'))['end'])")
 INTRO_MS=$(python3 -c "import json;print(int(json.load(open('$J'))['intro']*1000))")
 FADE=$(python3 -c "print($END-2.5)")
-ffmpeg -v error -y -i "$TMP/silent.mp4" -i "$PROJ/voiceover.mp3" $LOOP -i "$TRACK" -filter_complex "\
+ffmpeg -v error -y -i "$TMP/silent.mp4" -i "$PROJ/voiceover.mp3" $LOOP -i "$TRACK" -i "$TMP/hookfx.wav" -filter_complex "\
 [1:a]adelay=$INTRO_MS|$INTRO_MS,aresample=44100,aformat=channel_layouts=stereo,apad,atrim=0:$END,asplit=2[vo][sc];\
 [2:a]aresample=44100,aformat=channel_layouts=stereo,atrim=0:$END,volume=0.6,afade=t=in:d=$FADEIN,afade=t=out:st=$FADE:d=2.5[mu];\
 [mu][sc]sidechaincompress=threshold=0.04:ratio=2.5:attack=20:release=400[duck];\
-[vo][duck]amix=inputs=2:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11[a]" \
+[3:a]aresample=44100,aformat=channel_layouts=stereo,volume=0.6,atrim=0:$END[hx];\
+[vo][duck][hx]amix=inputs=3:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11[a]" \
   -map 0:v -map "[a]" -c:v copy -c:a aac -b:a 192k -t "$END" -movflags +faststart "output/$OUTNAME"
 rm -rf "$TMP"
 echo "output/$OUTNAME"

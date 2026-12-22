@@ -9,7 +9,9 @@
   voice_id `6f98d3dd-324f-4845-8c28-c1d1647a06cd`). Only use it if the user asks again.
 
 ## Sound
-- Audio is voice + music only. **No added sound effects** (no whooshes, impacts, boings or booms); the user's rule.
+- Sound effects on the key moments only (stunt impacts, reveals, key numbers), via the project's `sfx.json`; no whoosh at
+  every scene change. Music/score must match the topic (`MUSIC = "score"` = original synth score, `tools_score.py`).
+- Open with a spoken hook almost immediately; keep wording simple and end on a question the viewer asks themselves.
 - Videos about the trampoline say "trampoline", never "spring".
 
 ## Music
