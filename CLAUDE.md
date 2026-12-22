@@ -20,7 +20,7 @@
 
 ## Style and format
 - 16:9, 1920x1080, 30 fps. Black background with a soft centre glow, glowing white line icons and figures,
-  bold uppercase captions revealed word by word, `@lanzofocus` watermark at bottom right (`WATERMARK` in `render.py`; videos before Dec 22 2026 said `@lanzofocusjr`). No TikTok logo.
+  bold uppercase captions revealed word by word, `@lanzofocus` watermark at bottom right (`WATERMARK` in `render.py`; videos up to 151 say `@lanzofocusjr`). No TikTok logo.
 - Background music sits under the voice, ducked, fading in and out.
 
 ## Pipeline (`video/`)
@@ -45,8 +45,7 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
 - Changing the watermark on finished videos: `python3 tools_rewatermark.py in.mp4 out.mp4` swaps
   `@lanzofocusjr` for the current `WATERMARK` without re-rendering, ~40 s per video. It un-blends the old text,
   rebuilds the removed letters from their surroundings so no ghost is left, and refuses a file that no longer has
-  the old text. On 22 Dec 2026 videos 91-152 were swapped this way and 1-90 (plus the three earliest) were
-  re-rendered at their original commits with the new watermark and their original music.
+  the old text. The user only wanted video 152 changed this way (22 Dec 2026); older videos keep `@lanzofocusjr`.
 
 1. `python3 tts/speak.py projects/<name> af_heart 0.92` (voiceover + timings).
    (For an externally made voiceover instead: save it as `voiceover.mp3`, then
