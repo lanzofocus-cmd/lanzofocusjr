@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LANZO HQ office</title>
+<meta name="claude:search" content="A 3D virtual office on the 50th floor of a skyscraper at sunset, staffed by seven AI employees at their desks. Drag to look around, jump between departments and tap a worker to see their status and current task. A read-only demo snapshot, like a building or office simulation game.">
+<!--CSS-->
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#1a1410;color:#f5efe8;font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+#root,#scene{position:fixed;inset:0}
+#loading{position:fixed;inset:0;display:grid;place-items:center;font-size:17px;color:#f5d6b0}
+header{position:fixed;top:0;left:0;right:0;padding:12px 14px 0;pointer-events:none}
+h1{margin:0 0 8px;font-size:20px;font-weight:800;text-shadow:0 1px 6px #0009}
+h1 span{font-weight:500;opacity:.8}
+nav{display:flex;gap:6px;overflow-x:auto;pointer-events:auto;padding-bottom:6px;scrollbar-width:none}
+nav button{flex:none;min-height:40px;padding:0 14px;border-radius:999px;border:1.5px solid #ffffff40;background:#141922d9;color:#f5efe8;font:600 14px system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(8px)}
+nav button.on{background:#f5efe8;color:#141922}
+nav button:focus-visible,aside .x:focus-visible{outline:2px solid #ffc56b;outline-offset:2px}
+aside{position:fixed;right:12px;bottom:44px;width:min(340px,calc(100% - 24px));padding:16px 18px;border-radius:16px;background:#141922eb;border:1px solid #ffffff22;backdrop-filter:blur(10px)}
+aside h2{margin:0;font-size:22px}
+aside p{margin:6px 0}
+aside .role{opacity:.8}
+aside .task{font-weight:600}
+aside .small{font-size:13px;opacity:.75}
+aside .x{position:absolute;top:6px;right:8px;width:44px;height:44px;border:0;background:none;color:#f5efe8;font-size:26px;cursor:pointer}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px}
+footer{position:fixed;left:0;right:0;bottom:0;padding:8px 14px;font-size:13px;color:#f5efe8cc;text-shadow:0 1px 4px #000a;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="loading">Loading the office…</div>
+<div id="root"></div>
+<!--APP-->
+</body>
+</html>
