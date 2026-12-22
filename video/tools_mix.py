@@ -4,7 +4,8 @@ Usage: python3 tools_mix.py projects/<name> sfx.wav out.wav [music.m4a]
 
 Buses:
   voice   high-pass, low-mid clean-up, presence and air lift, compression: it sits on top and reads on a phone
-  music   placed on the timeline (MUSIC_AT = video time of the track's first sample), then automated by the project
+  music   placed on the timeline (MUSIC_AT = video time of the track's first sample, or MUSIC_CLIPS = several cuts of
+          the song, each optionally ending in a tape stop), then automated by the project
           (MUSIC_DB breakpoints, MUSIC_MUFFLE breakpoints = how much of it goes through a low-pass), ducked under
           the voice and under the big hits
   sfx     tools_sfx.py's track (whooshes + sfx_extra.py), with a room reverb send
@@ -129,6 +130,21 @@ def reverb(x, wet, ir):
     return x + filt(y, 180, "high") * wet
 
 
+def tape_stop(x, a, length):
+    """From sample a, slow the sound to a standstill over `length` s (pitch falling, like grabbing the tape)."""
+    out = x.copy()
+    out[a:] = 0
+    k = int(length * SR)
+    if length <= 0 or a >= len(x):
+        return out
+    u = np.arange(k) / k
+    pos = np.clip(a + np.cumsum(1 - u), 0, len(x) - 1)
+    for c in range(x.shape[1]):
+        seg = np.interp(pos, np.arange(len(x)), x[:, c]) * (1 - u) ** 0.5
+        out[a:a + k, c] = seg[:len(out) - a]
+    return out
+
+
 def lufs(x, path):
     sf.write(path, x.astype(np.float32), SR)
     o = subprocess.run(["ffmpeg", "-nostats", "-i", path, "-af", "ebur128", "-f", "null", "-"],
@@ -171,7 +187,17 @@ def main():
     v *= db(getattr(P, "VOICE_DB", 0.0))
 
     # ---- music: on the timeline, automated, ducked
-    m = place(load(music_path, 600), getattr(P, "MUSIC_AT", 0.0), n)
+    song = load(music_path, 600)
+    clips = getattr(P, "MUSIC_CLIPS", None)       # [(video_at, track_from, video_until or None, tape_stop_s), ...]
+    if clips:
+        m = np.zeros((n, 2))
+        for at, frm, until, stop in clips:
+            c = place(song[int(frm * SR):], at, n)
+            if until is not None:
+                c = tape_stop(c, int(until * SR), stop)
+            m += c
+    else:
+        m = place(song, getattr(P, "MUSIC_AT", 0.0), n)
     muff = np.clip(curve(getattr(P, "MUSIC_MUFFLE", []), n), 0, 1)[:, None]
     m = m * (1 - muff) + filt(m, 380, "low", 2) * db(3.0) * muff
     mg = db(curve(getattr(P, "MUSIC_DB", []), n))
@@ -180,7 +206,7 @@ def main():
     venv = envelope(v, 25)
     duck_v = np.clip((20 * np.log10(venv + 1e-9) + 40) / 14, 0, 1) * getattr(P, "DUCK_DB", 7.0)
     henv = envelope(hits, 15)
-    duck_h = np.clip((20 * np.log10(henv + 1e-9) + 30) / 18, 0, 1) * 4.0
+    duck_h = np.clip((20 * np.log10(henv + 1e-9) + 30) / 18, 0, 1) * getattr(P, "HIT_DUCK_MUSIC_DB", 4.0)
     duck = smooth_gain(db(-(duck_v + duck_h)), 30, 380)
     m = m * (mg * duck)[:, None] * db(getattr(P, "MUSIC_LEVEL_DB", -10.0))
 
