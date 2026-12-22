@@ -22,7 +22,7 @@ game({ id: 'aim', name: 'Aim rush', cat: 'react', tag: 'Hit targets for 30 secon
 game({ id: 'clash', name: 'Color clash', cat: 'react', tag: 'Ignore what it says', how: 'Tap the color of the ink, not the word it spells. Go fast for 40 seconds.',
   start(c) {
     const C = { Red: '#ff5a3c', Blue: '#6f9bff', Green: '#5fdb8f', Yellow: '#ffd24a' }, ks = Object.keys(C), p = c.panel(), w = el('div', 'n'), o = el('div', 'opts'); p.append(w, o); let ink, s = 0, bad = 0, left = 40, on = false, prev;
-    const bt = ks.map(k => { const b = el('button', '', k); b.onclick = c.guard(() => { if (!on) return; if (k === ink) { s++; beep(700, .05); } else { bad++; left -= 2; buzz(); shake(p); } next(); }); o.append(b); return b; });
+    const bt = ks.map(k => { const b = el('button', '', k); b.onclick = c.guard(() => { if (!on) return; if (k === ink) { s++; beep(700, .05); float(b, '+1'); } else { bad++; left -= 2; buzz(); shake(p); } next(); }); o.append(b); return b; });
     const next = () => { do ink = pick(ks); while (ink === prev); prev = ink; w.textContent = Math.random() < .8 ? pick(ks.filter(k => k !== ink)) : ink; w.style.color = C[ink]; pop(w, 160); };
     c.on(document, 'keydown', e => { if (e.key > '0' && e.key < '5') bt[e.key - 1].click(); }); w.textContent = 'Blue'; w.style.color = C.Red;
     c.ready(() => { on = true; next(); c.loop(d => { left -= d; c.hud({ Score: s, Time: Math.ceil(Math.max(0, left)) }); if (left <= 0) { on = false; c.end(s, bad ? bad + ' wrong, 2 seconds lost for each.' : 'Not one mistake.', 'Time'); return false; } }); });

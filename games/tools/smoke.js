@@ -4,7 +4,7 @@ const { chromium } = require('playwright'), out = process.argv[2];
   const b = await chromium.launch(), pg = await b.newPage({ viewport: { width: 390, height: 780 } }), errs = []; pg.on('pageerror', e => errs.push(e.message + ' ' + (e.stack || '').split('\n')[1])); pg.on('console', m => m.type() === 'error' && !/ERR_|Failed to load/.test(m.text()) && errs.push(m.text()));
   await pg.goto('file://' + require('path').resolve(__dirname, '../index.html')); await pg.waitForTimeout(800); await pg.screenshot({ path: out + '/home.png', fullPage: true });
   const part = +process.argv[3] || 0, of = +process.argv[4] || 1, ids = (await pg.evaluate(() => GAMES.map(g => g.id))).filter((_, i) => i % of === part);
-  for (const id of ids) { const n = errs.length; await pg.evaluate(i => location.hash = i, id); await pg.waitForTimeout(250); const s = pg.locator('.over button').first(); if (await s.count()) await s.click(); await pg.waitForTimeout(id === 'tiles' ? 900 : 1300);
+  for (const id of ids) { const n = errs.length; await pg.evaluate(i => location.hash = i, id); await pg.waitForTimeout(250); const s = pg.locator('.over button').first(); if (await s.count()) await s.click(); await pg.waitForTimeout(100); await pg.waitForFunction(() => !document.querySelector('.count')); await pg.waitForTimeout(id === 'tiles' ? 700 : 1100);
     const o = await pg.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]); await pg.screenshot({ path: `${out}/g-${id}.png` });
     for (const k of ['ArrowLeft', 'ArrowDown', 'ArrowUp', ' ', '3']) await pg.keyboard.press(k); await pg.waitForTimeout(100);
     // finish the round directly to check the result screen and saving

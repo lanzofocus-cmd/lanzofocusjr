@@ -12,7 +12,7 @@
     <rect x="80" y="50" width="180" height="262" rx="30" fill="#fff8ec"/><path d="M226 50h4a30 30 0 0 1 30 30v202a30 30 0 0 1-30 30h-4z" fill="#ead9bd"/>
     <rect x="96" y="66" width="148" height="230" rx="18" fill="#141a3a"/>
     ${col.map((c, i) => `<rect x="104" y="${252 - i * 44}" width="132" height="36" rx="9" class="${i < n && i >= seenN ? 'fill' : ''}" style="animation-delay:${(i - seenN) * .18}s" fill="${i < n ? `var(--${c})` : '#28305c'}"/>`).join('')}
-    <circle cx="138" cy="134" r="19" fill="#fff"/><circle cx="202" cy="134" r="19" fill="#fff"/><circle cx="141" cy="${134 + face[1]}" r="9" fill="#141a3a"/><circle cx="199" cy="${134 + face[1]}" r="9" fill="#141a3a"/>
+    <circle cx="138" cy="134" r="19" fill="#fff"/><circle cx="202" cy="134" r="19" fill="#fff"/><g class="pup"><circle cx="140" cy="${134 + face[1]}" r="9" fill="#141a3a"/><circle cx="200" cy="${134 + face[1]}" r="9" fill="#141a3a"/></g><g class="lid" fill="#28305c"><rect x="117" y="113" width="42" height="42"/><rect x="181" y="113" width="42" height="42"/></g>
     ${n === 0 ? '<path d="M117 116h42v16h-42zM181 116h42v16h-42z" fill="#28305c"/>' : ''}
     <path d="${face[0]}" fill="${n > 2 ? '#ff6a4d' : 'none'}" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></g></svg>`;
   };
@@ -30,17 +30,22 @@
     const all = Object.values(S.days), plays = all.reduce((a, d) => a + Object.values(d).reduce((x, y) => x + y, 0), 0);
     $('#stats').innerHTML = [['Day streak', st], ['Days played', all.length], ['Rounds played', plays], ['Games tried', new Set(all.flatMap(d => Object.keys(d))).size + ' of ' + GAMES.length], ['Full charges', Object.keys(S.days).filter(d => cats.every(c => filled(c, d))).length]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
   }
-  let y = 0;
+  /* the battery watches your finger, blinks, and answers when poked */
+  const bat = $('#bat'), SAY = ['Hey, that tickles.', 'Pick a game, any game.', 'Snake? I love snake.', 'Water break?', 'You’ve got this.', 'One more round?', 'Sit up straight. Me too.']; let sayT;
+  addEventListener('pointermove', e => { if (home.hidden || calmMotion) return; const r = bat.getBoundingClientRect(), dx = e.clientX - r.left - r.width / 2, dy = e.clientY - r.top - r.height * .35, d = Math.hypot(dx, dy) || 1, k = Math.min(7, d / 30); bat.querySelectorAll('.pup').forEach(p => p.style.transform = `translate(${dx / d * k}px,${dy / d * k}px)`); }, { passive: true });
+  bat.onclick = () => { beep(330 + rnd(300), .12); anim($('.bob', bat), [{ transform: 'none' }, { transform: 'scale(1.06,.9) translateY(12px)' }, { transform: 'scale(.95,1.08) translateY(-30px)' }, { transform: 'none' }], 520); $('.bubble')?.remove(); const b = el('p', 'bubble'); b.textContent = pick(SAY); bat.append(b); pop(b, 260); clearTimeout(sayT); sayT = setTimeout(() => b.remove(), 2400); };
+  let y = 0, from = null;
   function route() {
     const g = GAMES.find(g => g.id === location.hash.slice(1));
     if (g) { if (!home.hidden) y = scrollY; home.hidden = true; room.hidden = false; scrollTo(0, 0); run(g); }
     else { stop(); room.hidden = true; home.hidden = false; drawHome(); scrollTo(0, y); }
   }
-  home.addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) location.hash = b.dataset.g; });
+  home.addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) { from = $('svg', b); location.hash = b.dataset.g; } });
   $('#rand').onclick = () => location.hash = pick(GAMES).id;
   $('#mute').onclick = () => { S.set.mute = !S.set.mute; save(); drawHome(); tap(); };
   $('#back').onclick = () => location.hash = '';
   $('#again').onclick = () => { const g = live?.g || GAMES.find(g => g.id === location.hash.slice(1)); store.set('game-' + g.id, null); run(g); };
-  addEventListener('hashchange', route); onSync = () => { if (!home.hidden) drawHome(); };
+  /* the cover you tap grows into the game */
+  addEventListener('hashchange', () => { const f = from; from = null; if (!f || calmMotion || !document.startViewTransition) return route(); f.style.viewTransitionName = 'cover'; const s = $('#stage'); document.startViewTransition(() => { f.style.viewTransitionName = ''; route(); s.style.viewTransitionName = 'cover'; }).finished.finally(() => s.style.viewTransitionName = ''); }); onSync = () => { if (!home.hidden) drawHome(); };
   route();
 }

@@ -113,9 +113,10 @@ input[type=text]{width:100%;min-height:48px;border:0;border-radius:12px;padding:
 .wrap button{aspect-ratio:1;border-radius:50%;padding:0;min-height:0;background:radial-gradient(circle at 34% 28%,#fff 0 9%,#c4ebff 22%,#8ed3fa 70%,#6cbdec)}
 .wrap .pop{background:#4aa6dc;box-shadow:inset 0 3px 0 #2f86b8}
 .jarlist{list-style:none;padding:0;margin:0;width:100%;display:grid;gap:6px}.jarlist li{background:var(--cream);border-radius:12px;padding:6px 6px 6px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;user-select:text;-webkit-user-select:text}.jarlist span{overflow-wrap:anywhere}.jarlist small{display:block;font-size:13px}
-:is(.s-think,.s-memory,.s-learn) .box:first-child{grid-column:span 2}
-@media(min-width:561px){.row{grid-template-columns:repeat(4,minmax(0,1fr))}.s-react .row{grid-template-columns:repeat(5,minmax(0,1fr))}.s-calm .row{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(min-width:1001px){.s-think .row,.s-calm .row{grid-template-columns:repeat(6,minmax(0,1fr))}:is(.s-memory,.s-learn) .row{grid-template-columns:repeat(7,minmax(0,1fr))}:is(.s-memory,.s-learn) .box:first-child{grid-column:auto}}
+.s-think .box:first-child{grid-column:span 2}
+@media(max-width:560px){:is(.s-react,.s-memory,.s-learn) .box:first-child{grid-column:span 2}}
+@media(min-width:561px){.row{grid-template-columns:repeat(4,minmax(0,1fr))}.s-react .row{grid-template-columns:repeat(5,minmax(0,1fr))}:is(.s-memory,.s-learn) .row{grid-template-columns:repeat(5,minmax(0,1fr))}:is(.s-memory,.s-learn) .box:first-child{grid-column:span 2}}
+@media(min-width:1001px){.s-think .row,.s-calm .row{grid-template-columns:repeat(8,minmax(0,1fr))}}
 @media(max-width:560px){header{grid-template-columns:minmax(0,1fr)}.bat svg{max-height:230px}.today{padding-bottom:24px}header{padding-top:16px;gap:8px}header h1,#status{text-align:center}.acts{justify-content:center}.row{gap:16px 12px}nav button{padding:8px 12px}}
 @media(prefers-reduced-motion:no-preference){.box svg{transition:transform .15s}.t48 .new{animation:pop .15s}@keyframes pop{from{transform:scale(.6)}}.bat .bob{animation:bob 3s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-4px)}}}
 
@@ -156,3 +157,29 @@ input[type=text]{width:100%;min-height:48px;border:0;border-radius:12px;padding:
 .lets{flex-wrap:nowrap;width:100%}.lets button{flex:1;max-width:48px}.swatch{flex-wrap:nowrap;width:100%}.swatch button{flex:1;max-width:44px}
 #stage{scroll-margin-top:8px}
 .swatch button{border:2px solid var(--ink)}
+/* review, second round */
+.rng{position:absolute;width:12.5%;height:12.5%;border:5px solid;border-radius:50%}.spk{position:absolute;width:9px;height:9px;margin:-4px;border-radius:50%}
+.board.small{width:min(var(--bs),340px)}.panel.mini{min-height:0;padding:16px}
+.accs>div{position:relative;width:132px;font-size:15px}.accs svg{width:100%;display:block;fill:none;stroke-width:9;stroke-linecap:round}.accs .n{position:absolute;inset:0 0 auto;height:132px;display:grid!important;place-items:center;font-size:44px!important}
+.phs{width:min(360px,100%);display:grid;gap:6px}.phs div{display:grid;grid-template-columns:76px 1fr 34px;gap:10px;align-items:center;text-align:left}.phs i{height:12px;border-radius:6px;background:#28305c;overflow:hidden}.phs u{display:block;height:100%;background:var(--calm);border-radius:6px}
+.note.wide{width:100%;--k:#3f74dd}.note{user-select:text;-webkit-user-select:text}
+.keysl{width:100%;display:grid;gap:8px}.keysl h2{font-size:24px}.keysl button{display:flex;gap:12px;align-items:flex-start;text-align:left;padding:12px 14px;font-weight:600;line-height:1.4}.keysl span b{display:block;font-weight:800}
+.acbars{display:flex;gap:8px;align-items:flex-end;justify-content:center;height:100px}.acbars i{display:block;width:22px;background:var(--think);border-radius:5px 5px 0 0;transform-origin:bottom}.acbars b{display:block;font-size:13px;text-align:center}
+.tools.nav{width:var(--bs);flex-wrap:nowrap}.tools.nav button{flex:1;padding-inline:4px}
+@media(prefers-reduced-motion:no-preference){.chess .chk{animation:warn .5s ease-in-out 3}@keyframes warn{50%{background:#ffb09e}}}
+/* third round of games */
+.float{position:fixed;z-index:30;pointer-events:none;font:400 26px "Lilita One",Nunito,sans-serif;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 6px #fff}
+.count{position:absolute;inset:0;z-index:6;display:grid;place-items:center;font:400 110px "Lilita One",Nunito,sans-serif;color:#fff;text-shadow:0 5px 0 #141a3a,0 0 14px #141a3a;pointer-events:none}
+.jam{display:block;background:#5a6288;touch-action:none;overflow:visible}.jam u{position:absolute;right:-9px;top:33.3%;width:10px;height:16.7%;background:var(--calm);border-radius:0 8px 8px 0}.jam button{position:absolute;padding:0;border:4px solid #5a6288;border-radius:14px;background-clip:padding-box!important;display:flex;justify-content:space-between;align-items:center;touch-action:none;transition:left .15s,top .15s}.jam .v{flex-direction:column}.jam i{width:14%;height:58%;background:#141a3a;border-radius:4px;margin:8%}.jam .v i{width:58%;height:14%}
+.sld{display:block}.sld button{position:absolute;left:0;top:0;border:4px solid var(--ink);border-radius:14px;background:var(--cream);font:400 clamp(28px,9vw,46px) "Lilita One",sans-serif;transition:transform .13s ease-out}.sld .home{background:#8fe3b0}
+.hanoi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:100%;background:var(--ink);border-radius:16px;padding:56px 8px 16px}.hanoi button{height:200px;padding:0 0 10px;border-radius:0 0 8px 8px;background:linear-gradient(#5a6396,#5a6396) center/8px 100% no-repeat,linear-gradient(#5a6396,#5a6396) bottom/100% 10px no-repeat;display:flex;flex-direction:column-reverse;align-items:center;gap:2px}.hanoi i{height:25px;border-radius:13px;box-shadow:inset 0 -5px 0 rgba(20,26,58,.2);transition:transform .14s;flex:none}.hanoi .up{transform:translateY(-20px)}
+.sea{grid-template:repeat(8,1fr)/repeat(8,1fr);gap:3px;padding:6px;background:#1a5f9c}.sea>*{background:#3f9fe0;border-radius:6px;position:relative}.sea .miss{background:#2f7fc0}.sea .miss::after{content:"";position:absolute;inset:36%;border-radius:50%;background:#d6efff}.sea .hit,.sea .sunk{background:#ff6a4d}.sea .hit::after{content:"";position:absolute;inset:22%;border-radius:50%;background:#ffc93c}.sea .sunk{background:#141a3a}.sea .sunk::after{content:"";position:absolute;inset:22%;border-radius:50%;background:#ff6a4d}.sea .ship{background:#141a3a}.sea .ship.hit{background:#ff6a4d}.sea.mini{width:min(210px,60%);gap:2px}
+.holes{grid-template:repeat(3,1fr)/repeat(3,1fr);gap:10px;padding:14px;background:#6a4be0}.holes button{background:radial-gradient(ellipse at 50% 88%,#141a3a 0 38%,transparent 39%);overflow:hidden;border-radius:18px;touch-action:none}.holes svg{width:84%;height:92%;align-self:end;margin-bottom:9%}
+.pics{display:grid;gap:8px;width:var(--bs)}.pics>svg{width:100%;border-radius:12px;display:block}.pick{grid-template-columns:repeat(4,minmax(0,1fr))}.pick button{padding:5px}.pick button>svg{width:100%;border-radius:8px;display:block}
+.chimp{grid-template:repeat(6,1fr)/repeat(5,1fr);gap:7px;padding:10px;aspect-ratio:5/5.6}.chimp button{background:none;border-radius:12px;font:400 clamp(20px,7vw,32px) "Lilita One",sans-serif}.chimp .num{background:var(--memory)}.chimp .blank{background:var(--cream)}
+.flag{width:min(230px,70%);border-radius:6px;display:block;box-shadow:0 0 0 2px #59618f}.pickd{background:var(--think)!important}.opb{background:#7fd6ff}
+.mix{width:100%;display:grid;gap:4px}.mix label{display:grid;grid-template-columns:96px 1fr;align-items:center;gap:12px;font-weight:800}.mix input{width:100%;height:44px;margin:0}
+.bat{position:relative;cursor:pointer}.bubble{position:absolute;left:50%;top:2%;margin:0;transform:translateX(-50%);background:var(--cream);color:var(--ink);padding:8px 16px;border-radius:16px;font-weight:800;white-space:nowrap}.pup{transition:transform .12s}.lid{transform:scaleY(0);transform-origin:0 113px}
+@media(prefers-reduced-motion:no-preference){.lid{animation:blink 4.6s infinite}@keyframes blink{0%,94%,100%{transform:scaleY(0)}96.5%{transform:scaleY(1)}}
+@supports(animation-timeline:view()){.box{animation:rise linear both;animation-timeline:view();animation-range:entry 0% entry 90%}@keyframes rise{from{transform:translateY(30px) scale(.88) rotate(-2deg)}}}
+::view-transition-group(cover){animation-duration:.38s;animation-timing-function:cubic-bezier(.3,1.2,.4,1)}::view-transition-old(root),::view-transition-new(root){animation-duration:.25s}}

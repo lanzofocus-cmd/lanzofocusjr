@@ -163,8 +163,9 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   Bearer header; delete it once the AIza key works.
 
 ## Brain battery (game hub, `games/`)
-- 41 small browser games in plain HTML/CSS/JS, no build step. Live as a claude.ai artifact, slug `e388dea6-5826-4f89-b066-c6bdb7b25689`
+- 56 small browser games in plain HTML/CSS/JS, no build step. Live as a claude.ai artifact, slug `e388dea6-5826-4f89-b066-c6bdb7b25689`
   (update with `publish_files`: index.html, style.css, js/*; keep the save format in `js/core.js`, the user's scores live there).
 - Each game is one `game({...})` call; its cover drawing goes in `js/art.js` under the same id. Results wait before popping up (user's rule):
-  the player must see the final position first. Chess review labels are in `js/chess.js`, the engine in `js/chess-engine.js`.
+  the player must see the final position first. Chess review labels are in `js/chess.js`, the engine in `js/chess-engine.js`; `idea`/`explain` in `js/chess.js` write the plain-English reasons, and mistakes are saved
+  with each game (`drill`, `th`) for "My mistakes". Traffic jam levels: `tools/make-jams.js` -> `js/jams.js`.
 - Tests: `node games/tools/test-chess.js`, `node games/tools/smoke.js <dir> <part> <parts>`, `node games/tools/play.js <dir> [ids]`.
