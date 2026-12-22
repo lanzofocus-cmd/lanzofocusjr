@@ -52,8 +52,13 @@ Prices as listed by the providers in December 2026. They change, so check them o
 | Vercel Hobby | $0 | **Non-commercial use only**. Needs no Dockerfile |
 | Supabase staging project | $0 on Free (2-project limit), or about $10 on Pro | See `docs/staging.md` step 1 |
 
-Recommendation for staging: **Railway Hobby ($5/month)** + **Supabase Free ($0)** = **$5/month**,
-with no AI spend because AI execution stays off.
+**Chosen by the owner (December 2026): Render Free ($0) + Supabase Free ($0) = $0/month**, with no AI
+spend because AI execution stays off. Trade-offs accepted: the site sleeps after about 15 minutes
+without visitors (the next visit takes up to a minute to wake it), and the free database pauses
+after about a week without use and has no automatic backups.
+
+Render settings: New → Web Service → this repository, branch `claude/dreamy-goodall-usbjzx`,
+root directory `lanzo-ai-hq`, language Docker, instance type Free, health check path `/api/health`.
 
 ## Deploy steps (only after you approve the host and its cost)
 
