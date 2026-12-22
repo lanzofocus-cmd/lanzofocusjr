@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { signOut, useHQ } from "@/lib/database/client";
 import { Icon } from "@/components/ui/primitives";
+import { IdeaInbox } from "@/components/content/IdeaInbox";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { markRead } from "@/components/notifications/NotificationItem";
 import { setBadge, showLocal } from "@/lib/notifications/client";
@@ -15,6 +16,8 @@ export const NAV = [
   { href: "/employees", label: "Employees", icon: "employees" },
   { href: "/tasks", label: "Tasks", icon: "tasks" },
   { href: "/communications", label: "Communications", icon: "comms" },
+  { href: "/library", label: "Video Library", icon: "library" },
+  { href: "/calendar", label: "Content Calendar", icon: "calendar" },
   { href: "/deliverables", label: "Deliverables", icon: "deliverables" },
   { href: "/approvals", label: "Approvals", icon: "approvals" },
   { href: "/notifications", label: "Notifications", icon: "bell" },
@@ -126,6 +129,7 @@ function Console({ children, path }: { children: ReactNode; path: string }) {
               </span>
             )}
             {snap?.settings.spending_suspended && <span className="rounded-md border border-red-400/40 bg-red-500/10 px-2 py-1 text-[10px] font-bold tracking-widest text-red-200">SPENDING SUSPENDED</span>}
+            <IdeaInbox />
             <NotificationBell />
           </div>
         </header>

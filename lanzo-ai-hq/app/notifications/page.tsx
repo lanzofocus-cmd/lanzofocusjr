@@ -6,6 +6,7 @@ import { NOTIFICATION_CATEGORIES, type NotificationCategory } from "@/lib/databa
 import { CATEGORY_META } from "@/lib/notifications/categories";
 import { NotificationItem, markRead } from "@/components/notifications/NotificationItem";
 import { DeviceNotifications, NotificationPreferences } from "@/components/notifications/NotificationSettings";
+import { BriefSettings } from "@/components/content/BriefSettings";
 
 export default function NotificationsPage() {
   const snap = useHQ((s) => s.snap);
@@ -56,6 +57,7 @@ export default function NotificationsPage() {
         <div className="space-y-6">
           <DeviceNotifications />
           <NotificationPreferences />
+          <BriefSettings />
         </div>
       </div>
     </div>

@@ -4,6 +4,7 @@ import { api, useHQ } from "@/lib/database/client";
 import { Button, Card, Field, PageHeader, inputCls } from "@/components/ui/primitives";
 import type { CompanySettings } from "@/lib/database/schema";
 import { DeviceNotifications, NotificationPreferences } from "@/components/notifications/NotificationSettings";
+import { BriefSettings } from "@/components/content/BriefSettings";
 import { SecurityCard } from "@/components/security/SecurityCard";
 import { wideningChanges } from "@/backend/execution/budget-guard";
 
@@ -94,6 +95,7 @@ export default function Settings() {
           <SecurityCard />
           <DeviceNotifications />
           <NotificationPreferences />
+          <BriefSettings />
           <Card title="Demo data">
             <p className="text-sm text-slate-400">Records marked DEMO are seeded samples so the office has something to show before AI workers exist.</p>
             <div className="mt-4 flex flex-wrap gap-2">

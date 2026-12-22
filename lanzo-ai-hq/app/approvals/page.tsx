@@ -5,6 +5,7 @@ import { api, useHQ } from "@/lib/database/client";
 import { Button, DemoTag, Empty, PageHeader, Pill, inputCls } from "@/components/ui/primitives";
 import type { Approval } from "@/lib/database/schema";
 import { timeAgo } from "@/lib/utilities/status";
+import { SwipeDeck } from "@/components/approvals/SwipeDeck";
 
 const KIND_LABEL: Record<Approval["kind"], string> = { external_publish: "External publishing", external_spend: "External spending", delete_files: "Delete files", permission_change: "Permission change", deliverable_signoff: "Deliverable sign-off", other: "Other" };
 const STATUS_COLOR = { pending: "#fbbf24", approved: "#34d399", rejected: "#f87171", revision_requested: "#fb923c" } as const;
@@ -12,6 +13,7 @@ const STATUS_COLOR = { pending: "#fbbf24", approved: "#34d399", rejected: "#f871
 export default function Approvals() {
   const snap = useHQ((s) => s.snap);
   const [target, setTarget] = useState<string | null>(null);
+  const [swipe, setSwipe] = useState(true);
   const loaded = !!snap;
   useEffect(() => {
     if (!target || !loaded) return;
@@ -25,8 +27,15 @@ export default function Approvals() {
       {/* Deep link from a notification: /approvals?approval=<id> scrolls to and highlights it. */}
       <QueryParam name="approval" onValue={setTarget} />
       <PageHeader title="Approval center" subtitle="Sensitive or irreversible actions wait here for you: external publishing, external spending, deleting files and permission changes. Nothing in this list runs without your decision." />
-      <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-amber-200">Waiting for you ({pending.length})</h2>
-      {pending.length === 0 ? <Empty>No pending requests.</Empty> : <div className="space-y-4">{pending.map((a) => <ApprovalCard key={a.id} a={a} highlight={a.id === target} />)}</div>}
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-200">Waiting for you ({pending.length})</h2>
+        {pending.length > 0 && (
+          <button onClick={() => setSwipe((v) => !v)} className="min-h-9 rounded-full border border-white/10 px-3 text-xs text-slate-300 hover:bg-white/5" data-testid="swipe-toggle">
+            {swipe ? "Show as list" : "Swipe mode"}
+          </button>
+        )}
+      </div>
+      {pending.length === 0 ? <Empty>No pending requests.</Empty> : swipe && !target ? <SwipeDeck approvals={pending} /> : <div className="space-y-4">{pending.map((a) => <ApprovalCard key={a.id} a={a} highlight={a.id === target} />)}</div>}
       <h2 className="mb-3 mt-10 text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">Decided</h2>
       {decided.length === 0 ? <Empty>No decisions yet.</Empty> : <div className="space-y-3">{decided.map((a) => <ApprovalCard key={a.id} a={a} highlight={a.id === target} />)}</div>}
     </div>

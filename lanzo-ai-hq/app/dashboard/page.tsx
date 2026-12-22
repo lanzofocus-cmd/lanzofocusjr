@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useHQ } from "@/lib/database/client";
 import { summarize } from "@/backend/execution/budget";
+import { TodayCards } from "@/components/content/TodayCards";
 import { AgentStatusPill, Button, Card, DemoTag, EstimatedTag, Icon, Modal, PageHeader, Stat, TaskStatusPill } from "@/components/ui/primitives";
 import { BarList } from "@/components/dashboard/charts";
 import { AssignTaskForm } from "@/components/employee-panels/forms";
@@ -54,6 +55,8 @@ export default function Dashboard() {
         <Stat label="Spend today" value={usd(spend.today)} accent="#22d3ee" sub={<span>of ${settings.daily_limit_usd.toFixed(2)} · <EstimatedTag /></span>} />
         <Stat label="Spend this month" value={usd(spend.month)} accent="#22d3ee" sub={<span>of ${settings.monthly_limit_usd.toFixed(2)} · <EstimatedTag /></span>} />
       </div>
+
+      <TodayCards snap={snap} />
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <Card title="Workforce" className="lg:col-span-2" action={<Link href="/employees" className="text-xs text-cyan-300 hover:underline">Directory</Link>} padded={false}>

@@ -5,6 +5,7 @@ import { BarList } from "@/components/dashboard/charts";
 import { agentMetrics } from "@/components/employee-panels/EmployeeProfile";
 import { TASK_STATUSES } from "@/lib/database/schema";
 import { TASK_STATUS_META } from "@/lib/utilities/status";
+import { ChannelStats, latestStats } from "@/components/content/ChannelStats";
 
 export default function Analytics() {
   const snap = useHQ((s) => s.snap);
@@ -13,14 +14,18 @@ export default function Analytics() {
   const success = finished.filter((t) => t.status !== "failed").length;
   const reviewed = snap.deliverables.filter((d) => d.status === "approved" || d.status === "rejected");
   const qcPass = reviewed.filter((d) => d.status === "approved").length;
+  const followers = latestStats(snap.channel_stats).reduce((n, p) => n + (p.last?.followers ?? 0), 0);
   return (
     <div className="mx-auto max-w-7xl">
-      <PageHeader title="Analytics" subtitle="Internal company performance from stored task, deliverable and review records. Content performance (views, engagement) needs a platform analytics integration, which is not connected yet." />
+      <PageHeader title="Analytics" subtitle="Company performance from stored task, deliverable and review records, plus the channel numbers you type in. Automatic TikTok / YouTube import needs your accounts connected, which is not set up yet." />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Tasks finished" value={finished.length} />
         <Stat label="Success rate" value={finished.length ? `${Math.round((success / finished.length) * 100)}%` : "—"} accent="#34d399" />
         <Stat label="QC pass rate" value={reviewed.length ? `${Math.round((qcPass / reviewed.length) * 100)}%` : "—"} accent="#a78bfa" sub={`${reviewed.length} reviewed deliverables`} />
-        <Stat label="Content analytics" value="Not connected" accent="#64748b" sub="Phase 4 integration" />
+        <Stat label="Followers" value={snap.channel_stats.length ? new Intl.NumberFormat("en-US", { notation: "compact" }).format(followers) : "—"} accent="#22d3ee" sub="TikTok + YouTube, typed in" />
+      </div>
+      <div className="mt-6">
+        <ChannelStats />
       </div>
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Card title="Tasks by status">
