@@ -553,7 +553,7 @@ def group_lines(sents):
     return [hook, turn] + rest, cta
 
 
-def bigwords(fn, text, times=None):
+def bigwords(fn, text, times=None, y=1290, cap=180):
     """3D-hook captions in the reference style: one huge outlined word at a time, long words in red."""
     import re as _re
     ws = text.upper().replace("\u2019", "'").split()
@@ -577,7 +577,7 @@ def bigwords(fn, text, times=None):
                 age = t - a * k
             if hit:
                 core = w.strip(".,?!")
-                size = int(min(180, 1180 / max(3, len(core))))
+                size = int(min(cap, 1180 / max(3, len(core))))
                 import math as _m
                 q = min(1.0, age / 0.16)
                 pop = 1 + 0.55 * (1 - q) ** 2 + 0.07 * _m.sin(q * _m.pi * 3) * (1 - q)   # overshoot-and-settle
@@ -591,7 +591,7 @@ def bigwords(fn, text, times=None):
                 ld.text((tw / 2, th / 2 + 10), core, font=f, fill=(0, 0, 0, 255), anchor="mm", stroke_width=24, stroke_fill=(0, 0, 0, 255))
                 ld.text((tw / 2, th / 2), core, font=f, fill=fill, anchor="mm", stroke_width=12, stroke_fill=(10, 14, 30, 255))
                 if tilt: lay = lay.rotate(tilt, resample=_I.BICUBIC, expand=True)
-                d._image.paste(lay, (int(W / 2 - lay.width / 2 + 6 * _m.sin(age * 90) * (1 - q)), int(1290 - lay.height / 2)), lay)
+                d._image.paste(lay, (int(W / 2 - lay.width / 2 + 6 * _m.sin(age * 90) * (1 - q)), int(y - lay.height / 2)), lay)
                 break
             a += x
     scene.__name__ = "hook"
