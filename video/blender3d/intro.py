@@ -776,6 +776,7 @@ def shake(t, events):
 class PartA:
     frames = range(0, int(round(END_A * FPS)))
     cut_times = (0.46, 1.26, HIT - 0.03, REL, 3.2, 3.43, 3.98)
+    jump_times = (3.43,)    # cuts where the pose itself jumps (see pose): no motion blur across them
 
     def __init__(self, avatar, tmp):
         random.seed(7)
@@ -842,7 +843,8 @@ class PartA:
         man = self.man
         F, U = Vector((1, 0, 0)), Vector((0, 0, 1))
         right = Vector((0, -1, 0))
-        dodge = keys(t, [(3.3, 0.0), (3.55, 1.0), (3.9, 1.0), (4.22, 0.0)])
+        close = t < 3.43    # face close-up: only a flinch and the launcher held, so nothing swings across his face
+        dodge = 0.12 * ease(prog(t, 3.3, 0.12)) if close else keys(t, [(3.3, 0.0), (3.55, 1.0), (3.9, 1.0), (4.22, 0.0)])
         rec = pulse(t, FIRE + 0.02, 0.02, 0.35)
         breathe = math.sin(t * 6.5) * 0.004
         man.reset((0.02 + 0.2 * dodge - 0.04 * rec, 0, -0.07 - 0.25 * dodge + breathe), math.radians(90))
@@ -864,7 +866,7 @@ class PartA:
         # launcher: on the right shoulder, recoils, then drops when he dodges
         held = Vector((0.0 - 0.09 * rec, LY, LZ))
         pitch = -4 * rec
-        fall = prog(t, 3.38, 0.65)   # flung up and over, behind him
+        fall = 0.0 if close else prog(t, 3.38, 0.65)   # flung up and over, behind him
         lpos = held + Vector((-0.7 * fall, 1.7 * fall, 2.4 * fall - 2.6 * fall * fall))
         self.launcher.location = lpos
         self.launcher.rotation_euler = (math.radians(120 * fall), math.radians(pitch + 250 * fall), math.radians(-35 * fall))
@@ -873,7 +875,7 @@ class PartA:
         sh_r, sh_l = man.head("Bip01 R UpperArm"), man.head("Bip01 L UpperArm")
         hold_r = lpos + lm @ Vector((0.115, -0.035, -0.212))
         hold_l = lpos + lm @ Vector((0.32, 0.035, -0.205))
-        flail = ease(prog(t, 3.36, 0.2))
+        flail = 0.0 if close else ease(prog(t, 3.36, 0.2))
         stand = ease(prog(t, 3.95, 0.28))
         air_r = sh_r + Vector((0.36 + 0.05 * math.sin(t * 17), -0.26, 0.16 + 0.07 * math.sin(t * 14)))
         air_l = sh_l + Vector((0.4 + 0.05 * math.sin(t * 15 + 1), 0.22, 0.05 + 0.07 * math.sin(t * 16 + 2)))
@@ -1108,6 +1110,16 @@ def bake(part, frames):
                     for fc in bag.fcurves:
                         for k in fc.keyframe_points:
                             k.interpolation = "CONSTANT" if round(k.co.x) + 1 in cuts else "LINEAR"
+                        fc.update()
+    hold = {math.ceil(t * FPS - 1e-6) - 1 for t in getattr(part, "jump_times", ())}
+    for act in bpy.data.actions:
+        for layer in act.layers:
+            for strip in layer.strips:
+                for bag in strip.channelbags:
+                    for fc in bag.fcurves:
+                        for k in fc.keyframe_points:
+                            if round(k.co.x) in hold:
+                                k.interpolation = "CONSTANT"
                         fc.update()
     man.mesh.hide_viewport = False
 
