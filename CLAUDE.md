@@ -8,6 +8,10 @@
 - Older videos used Higgsfield's paid male voice "Marcus" (`text2speech_v2`, variant `elevenlabs`,
   voice_id `6f98d3dd-324f-4845-8c28-c1d1647a06cd`). Only use it if the user asks again.
 
+## Sound
+- Audio is voice + music only. **No added sound effects** (no whooshes, impacts, boings or booms); the user's rule.
+- Videos about the trampoline say "trampoline", never "spring".
+
 ## Music
 - Two tracks: "VYZEE – Slowed" (`video/assets/music.m4a`) and "two faced" by purc (`video/assets/music_twofaced.m4a`,
   the clean song the user sent; never use the earlier copy that had narration on it).
@@ -106,8 +110,7 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
 - Use the user's exact voiceover. If a script ends with a CTA instead of a "Follow LanzoFocus…" line, end the
   SPEC with `("", "follow")`: a silent follow card (default subtitle) after the spoken CTA.
 - CTA lines use the `cta` motif: `dict(kind="comment" | "save" | "share", lbl="SHORT PROMPT")`.
-- Every scene gets a slow camera push-in (`CAMERA_PUSH` in `render.py`) and `build.sh` mixes a soft whoosh at
-  each scene change (`tools_sfx.py`). Renders take ~5 min each.
+- Every scene gets a slow camera push-in (`CAMERA_PUSH` in `render.py`). Renders take ~5 min each.
 - Batch 3 (the 50-script "master instructions" set) lives in `projects/b3_*`, outputs numbered 41–90.
 
 1. `python3 tts/speak.py projects/<name> af_heart 0.92` (voiceover + timings).
