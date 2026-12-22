@@ -12,6 +12,9 @@ import type { HQSnapshot } from "@/lib/database/schema";
 import { drawText, useTextTexture } from "./textures";
 
 export const FLOOR = { w: 50, d: 40, cx: 0, cz: 2 };
+/** The HQ is this floor of a TOTAL_FLOORS tower (the city around it is in Skyline.tsx). */
+export const FLOOR_NUMBER = 50;
+export const TOTAL_FLOORS = 100;
 
 export function Building({ snap, quality }: { snap: HQSnapshot; quality: "low" | "medium" | "high" }) {
   return (
@@ -117,7 +120,7 @@ function WallDisplay({ snap }: { snap: HQSnapshot }) {
   const key = [inProg, queued, done, approvals, active, real.length, snap.worker_online].join("|");
   const tex = useTextTexture(2048, 640, key, (c) => {
     const ctx = c.getContext("2d")!;
-    drawText(c, [{ text: "LANZO AI HQ", size: 120, color: "#ecfeff", weight: 900, letterSpacing: 30, glow: "#22d3ee" }, { text: "AUTONOMOUS CONTENT COMPANY · COMMAND DISPLAY", size: 40, color: "#67e8f9", weight: 600, letterSpacing: 12 }], { align: "center", pad: 40, bg: "rgba(8,47,73,0.6)", border: "#22d3eeaa" });
+    drawText(c, [{ text: "LANZO AI HQ", size: 120, color: "#ecfeff", weight: 900, letterSpacing: 30, glow: "#22d3ee" }, { text: `AUTONOMOUS CONTENT COMPANY · FLOOR ${FLOOR_NUMBER} OF ${TOTAL_FLOORS}`, size: 40, color: "#67e8f9", weight: 600, letterSpacing: 12 }], { align: "center", pad: 40, bg: "rgba(8,47,73,0.6)", border: "#22d3eeaa" });
     const stats: [string, number, string][] = [["ACTIVE EMPLOYEES", active, "#22d3ee"], ["IN PROGRESS", inProg, "#38bdf8"], ["QUEUED", queued, "#a78bfa"], ["COMPLETED", done, "#34d399"], ["APPROVALS", approvals, "#fbbf24"]];
     const colW = c.width / stats.length;
     stats.forEach(([label, v, col], i) => {

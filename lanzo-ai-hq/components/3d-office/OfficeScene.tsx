@@ -10,6 +10,7 @@ import { CameraControls, AdaptiveDpr, PerformanceMonitor } from "@react-three/dr
 import { EffectComposer, Bloom, Vignette } from "@react-three/postprocessing";
 import type { HQSnapshot, OfficeState } from "@/lib/database/schema";
 import { Building, FLOOR } from "./Environment";
+import { Skyline } from "./Skyline";
 import { DepartmentZone } from "@/components/departments/DepartmentZone";
 import { Workstation } from "@/components/workstations/Workstation";
 import { Character } from "@/components/characters/Character";
@@ -47,15 +48,17 @@ export default function OfficeScene(props: Props) {
     <Canvas
       dpr={q === "high" ? [1, 2] : q === "medium" ? [1, 1.5] : 1}
       gl={{ antialias: q !== "low", powerPreference: q === "low" ? "low-power" : "high-performance", alpha: false }}
-      camera={{ position: OVERVIEW.pos.toArray(), fov: 42, near: 0.1, far: 200 }}
+      camera={{ position: OVERVIEW.pos.toArray(), fov: 42, near: 0.5, far: 2600 }}
       onPointerMissed={() => !props.editing && props.onSelect(null)}
       data-testid="office-canvas"
     >
       <color attach="background" args={["#03060d"]} />
-      <fog attach="fog" args={["#03060d", 38, 85]} />
+      {/* Night haze over the city: the office (within ~60 m) stays clear, the skyline fades out. */}
+      <fog attach="fog" args={["#0d1426", 140, q === "low" ? 700 : 1150]} />
       <PerformanceMonitor onDecline={() => setDegraded(true)} />
       <AdaptiveDpr pixelated={false} />
       <Lights quality={q} />
+      <Skyline quality={q} />
       <Suspense fallback={null}>
         <SceneContent {...props} quality={q} />
       </Suspense>
