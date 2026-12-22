@@ -87,8 +87,8 @@ const Chess = (() => {
     s += K[(w >> 4) * 8 + (w & 15)] - K[(7 - (k >> 4)) * 8 + (k & 15)];
     return s * p.t;
   }
-  let stop = 0, nodes = 0;
-  const order = (p, ms, first) => { const b = p.b, w = m => m === first ? 1e6 : (b[to(m)] ? 1e4 + 10 * VAL[Math.abs(b[to(m)])] - VAL[Math.abs(b[from(m)])] : 0) + (promo(m) ? 9e3 + promo(m) : 0);
+  let stop = 0, nodes = 0, hist = new Int32Array(1 << 14), kill = [];
+  const order = (p, ms, ply = 63) => { const b = p.b, k = kill[ply], w = m => (b[to(m)] ? 1e4 + 10 * VAL[Math.abs(b[to(m)])] - VAL[Math.abs(b[from(m)])] : m === k ? 8e3 : Math.min(7e3, hist[m & 16383])) + (promo(m) ? 9e3 + promo(m) : 0);
     return ms.map(m => [w(m), m]).sort((a, b) => b[0] - a[0]).map(a => a[1]); };
   const tick = () => { if ((++nodes & 1023) === 0 && Date.now() > stop) throw 'time'; };
   function quiet(p, a, b) {
@@ -102,13 +102,13 @@ const Chess = (() => {
     if (d <= 0) return quiet(p, a, b);
     tick(); if (p.h >= 100) return 0;
     let any = false;
-    for (const m of order(p, gen(p))) { const u = make(p, m); if (inCheck(p, -p.t)) { undo(p, u); continue; } any = true;
-      let v; try { v = -search(p, d - 1, -b, -a, ply + 1); } finally { undo(p, u); } if (v >= b) return b; if (v > a) a = v; }
+    for (const m of order(p, gen(p), ply)) { const u = make(p, m); if (inCheck(p, -p.t)) { undo(p, u); continue; } any = true;
+      let v; try { v = -search(p, d - 1, -b, -a, ply + 1); } finally { undo(p, u); } if (v >= b) { if (!p.b[to(m)]) { kill[ply] = m; hist[m & 16383] += d * d; } return b; } if (v > a) a = v; }
     return any ? a : chk ? -MATE + ply : 0;
   }
   /* Scores every root move (exact when noise is wanted), best first. */
   function think(p, depth, ms, noise = 0, seen = {}) {
-    stop = Date.now() + ms; nodes = 0; let roots = legal(p).map(m => ({ m, s: 0 })), done = 0;
+    stop = Date.now() + ms; nodes = 0; hist.fill(0); kill = []; let roots = legal(p).map(m => ({ m, s: 0 })), done = 0;
     if (!roots.length) return null;
     roots.sort(() => Math.random() - .5);
     for (let d = 1; d <= depth; d++) {
@@ -121,6 +121,25 @@ const Chess = (() => {
     const top = roots[0].s; let pick = roots[0];
     if (noise) pick = roots.map(r => ({ ...r, n: r.s + Math.random() * noise })).sort((x, y) => y.n - x.n)[0];
     return { move: pick.m, score: pick.s, best: roots[0].m, top, depth: done };
+  }
+  /* Biggest piece the side to move can win outright with one capture: [centipawns, square]. */
+  function loose(p) {
+    let top = [0, -1];
+    for (const m of legal(p)) { const v = VAL[Math.abs(p.b[to(m)])]; if (v < 300) continue; const a = VAL[Math.abs(p.b[from(m)])] || 1e4, u = make(p, m), back = legal(p).some(q => to(q) === to(m)); undo(p, u); const g = v - (back ? a : 0); if (g > top[0]) top = [g, to(m)]; }
+    return top;
+  }
+  /* Judges one played move: the best move and both scores at the same depth, plus what the labels need. */
+  function analyse(p, m, ms) {
+    const t0 = Date.now(), l = legal(p), score = (q, d, a = -MATE * 2, b = MATE * 2) => { const u = make(p, q); try { return -search(p, d - 1, -b, -a, 1); } finally { undo(p, u); } };
+    hist.fill(0); kill = []; stop = t0 + ms * 4; let all = l.map(q => ({ m: q, s: 0 })), depth = 0, bs, best, mine;
+    for (let d = 1; d <= 3; d++) try { const n = all.map(r => ({ m: r.m, s: score(r.m, d) })).sort((x, y) => y.s - x.s); all = n; depth = d; if (Date.now() - t0 > ms) break; } catch (e) { if (e !== 'time') throw e; break; }
+    best = all[0].m; bs = all[0].s; mine = all.find(r => r.m === m).s; const first = best, gap = all[1] ? all[0].s - all[1].s : 0, second = all[1] ? all[1].s : null;
+    stop = t0 + ms;
+    for (let d = 4; d < 9 && Math.abs(bs) < MATE - 100; d++) try { let b = -1, a = -MATE * 2; for (const r of all) { const v = score(r.m, d, a); if (v > a) { a = v; b = r.m; } } const mv = b === m ? a : score(m, d); best = b; bs = Math.max(a, mv); mine = mv; if (mv >= a) best = m; depth = d; const i = all.findIndex(r => r.m === best); all.unshift(all.splice(i, 1)[0]); } catch (e) { if (e !== 'time') throw e; break; }
+    if (mine >= bs) best = m;
+    const took = VAL[Math.abs(p.b[to(m)])]; p.t = -p.t; const ep = p.ep; p.ep = -1; const before = loose(p)[0]; p.ep = ep; p.t = -p.t;
+    const u = make(p, m), after = loose(p); undo(p, u);
+    return { best, bs, ms: mine, gap: best === first ? gap : 0, second, depth, n: l.length, sac: after[0] - took >= 150 && after[0] > before, lost: after[1] };
   }
   /* True when the side to move can force mate in n moves. */
   function mates(p, n) { return legal(p).some(m => forces(p, m, n)); }
@@ -140,6 +159,8 @@ const Chess = (() => {
     return s + (c ? l ? '+' : '#' : '');
   }
   function thin(p) { let n = 0; for (let i = 0; i < 120; i++) if (!(i & 136)) { const a = Math.abs(p.b[i]); if (a === 1 || a > 3 && a < 6) return false; if (a && a < 6) n++; } return n < 2; }
-  return { START, MATE, VAL, load, fen, legal, make, undo, inCheck, think, mates, forces, key, san, thin, from, to, promo, name };
+  return { START, MATE, VAL, load, fen, legal, make, undo, inCheck, think, analyse, loose, mates, forces, key, san, thin, from, to, promo, name };
 })();
 if (typeof module !== 'undefined') module.exports = Chess;
+// In a worker: answer {id, fn, fen, args}.
+if (typeof WorkerGlobalScope !== 'undefined') onmessage = e => { const { id, fn, fen, args } = e.data; postMessage({ id, r: Chess[fn](Chess.load(fen), ...args) }); };

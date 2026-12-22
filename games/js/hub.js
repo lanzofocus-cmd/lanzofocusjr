@@ -1,6 +1,7 @@
 /* Home screen and routing (#game-id). */
 {
   const cats = Object.keys(CATS), room = $('#room'), home = $('#home');
+  let seenN = 0;
   const battery = n => {
     const col = ['think', 'react', 'memory', 'learn', 'calm'], face = n === 0 ? ['M150 176q20-14 40 0', 4] : n < 3 ? ['M150 170h40', 2] : ['M144 164q26 34 52 0z', 0];
     return `<svg viewBox="0 0 340 380" role="img" aria-label="Battery charged ${n} out of 5">
@@ -10,7 +11,7 @@
     <rect x="134" y="26" width="72" height="34" rx="9" fill="#ffc93c"/><path d="M178 26h19a9 9 0 0 1 9 9v25h-28z" fill="#e59c00"/>
     <rect x="80" y="50" width="180" height="262" rx="30" fill="#fff8ec"/><path d="M226 50h4a30 30 0 0 1 30 30v202a30 30 0 0 1-30 30h-4z" fill="#ead9bd"/>
     <rect x="96" y="66" width="148" height="230" rx="18" fill="#141a3a"/>
-    ${col.map((c, i) => `<rect x="104" y="${252 - i * 44}" width="132" height="36" rx="9" fill="${i < n ? `var(--${c})` : '#28305c'}"/>`).join('')}
+    ${col.map((c, i) => `<rect x="104" y="${252 - i * 44}" width="132" height="36" rx="9" class="${i < n && i >= seenN ? 'fill' : ''}" style="animation-delay:${(i - seenN) * .18}s" fill="${i < n ? `var(--${c})` : '#28305c'}"/>`).join('')}
     <circle cx="138" cy="134" r="19" fill="#fff"/><circle cx="202" cy="134" r="19" fill="#fff"/><circle cx="141" cy="${134 + face[1]}" r="9" fill="#141a3a"/><circle cx="199" cy="${134 + face[1]}" r="9" fill="#141a3a"/>
     ${n === 0 ? '<path d="M117 116h42v16h-42zM181 116h42v16h-42z" fill="#28305c"/>' : ''}
     <path d="${face[0]}" fill="${n > 2 ? '#ff6a4d' : 'none'}" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></g></svg>`;
@@ -18,12 +19,12 @@
   const streak = () => { let n = 0; const d = new Date(); if (!S.days[dayKey(d)]) d.setDate(d.getDate() - 1); while (S.days[dayKey(d)]) { n++; d.setDate(d.getDate() - 1); } return n; };
   function drawHome() {
     const n = cats.filter(c => filled(c)).length, t = todays(), nx = t.find(g => !filled(g.cat)), st = streak();
-    $('#bat').innerHTML = battery(n);
+    $('#bat').innerHTML = battery(n); if (n > seenN) { anim($('.bob', $('#bat')), [{ transform: 'none' }, { transform: 'translateY(-26px)' }, { transform: 'none' }, { transform: 'translateY(-9px)' }, { transform: 'none' }], 700, 'ease-out', { delay: 250 }); if (n === 5 && seenN) setTimeout(confetti, 500); } seenN = n;
     $('#status').textContent = (n === 5 ? 'Fully charged for today.' : n ? `${5 - n} more to a full charge.` : 'Play one from each shelf to charge up today.') + (st > 1 ? ` ${st} days in a row.` : '');
     $('#picks').innerHTML = t.map(g => { const d = filled(g.cat); return `<li><button data-g="${g.id}" class="${d ? 'done' : ''}" style="--c:var(--${g.cat})">${art(g.id)}<span>${g.name}</span>${d ? 'Charged' : CATS[g.cat][0]}</button></li>`; }).join('');
     $('#go').textContent = nx ? 'Play ' + nx.name : 'Keep playing'; $('#go').dataset.g = (nx || pick(GAMES)).id;
     $('#mute').textContent = S.set.mute ? 'Sound off' : 'Sound on';
-    $('#shelves').innerHTML = cats.map(c => `<section class="shelf" style="--c:var(--${c})"><div><h2>${CATS[c][0]}</h2><p>${CATS[c][1]}</p><div class="row">${GAMES.filter(g => g.cat === c).map(g => {
+    $('#shelves').innerHTML = cats.map(c => `<section class="shelf s-${c}" style="--c:var(--${c})"><div><h2>${CATS[c][0]}</h2><p>${CATS[c][1]}</p><div class="row">${GAMES.filter(g => g.cat === c).map(g => {
       const m = g.modes ? g.modes.map(m => [m, bestOf(g, m)]).filter(a => a[1] != null).pop() : [null, bestOf(g)], v = m && m[1];
       return `<button class="box" data-g="${g.id}">${art(g.id)}<b>${g.name}</b><small>${v != null ? (g.wins ? v + (v === 1 ? ' win' : ' wins') : 'Best ' + show(g, v)) + (m[0] ? ', ' + m[0].toLowerCase() : '') : g.tag}</small></button>`; }).join('')}</div></div></section>`).join('');
     const all = Object.values(S.days), plays = all.reduce((a, d) => a + Object.values(d).reduce((x, y) => x + y, 0), 0);

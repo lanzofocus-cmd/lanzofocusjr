@@ -13,7 +13,7 @@ const calmMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* ---- saving: this browser first, then the player's private cloud copy ---- */
 const store = { get(k) { try { return JSON.parse(localStorage.getItem('bb:' + k)); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem('bb:' + k) : localStorage.setItem('bb:' + k, JSON.stringify(v)); } catch {} } };
-const blank = { best: {}, hist: {}, days: {}, jar: {}, set: {} };
+const blank = { best: {}, hist: {}, days: {}, jar: {}, games: {}, mood: {}, set: {} };
 const lowKey = k => GAMES.find(g => g.id === k.split(':')[0])?.low;
 function merge(a, b) {
   const o = structuredClone({ ...blank, ...a }); b = { ...blank, ...b };
@@ -21,6 +21,9 @@ function merge(a, b) {
   for (const k in b.hist) o.hist[k] = [...new Map([...(o.hist[k] || []), ...b.hist[k]].map(e => [e.t, e])).values()].sort((x, y) => x.t - y.t).slice(-15);
   for (const d in b.days) { o.days[d] = o.days[d] || {}; for (const g in b.days[d]) o.days[d][g] = Math.max(o.days[d][g] || 0, b.days[d][g]); }
   for (const t in b.jar) if (o.jar[t] !== '') o.jar[t] = b.jar[t];
+  for (const t in b.games) o.games[t] = { ...b.games[t], ...o.games[t] }; // finished chess games, newest 12
+  for (const t of Object.keys(o.games).sort().slice(0, -12)) delete o.games[t];
+  for (const d in b.mood) if (!o.mood[d] || b.mood[d].t > o.mood[d].t) o.mood[d] = b.mood[d];
   return o;
 }
 let S = merge(blank, store.get('save')), cloud = null, timer = 0, busy = false, onSync = () => {};
@@ -47,20 +50,34 @@ function beep(f = 440, d = .09, type = 'triangle', v = .13) {
 }
 const ding = () => { beep(660, .08); setTimeout(() => beep(990, .12), 70); }, buzz = () => beep(140, .18, 'square', .06), tap = () => beep(420, .05);
 
+/* ---- motion ---- */
+const anim = (e, frames, ms = 250, easing = 'ease-out', more = {}) => e && !calmMotion && e.animate ? e.animate(frames, { duration: ms, easing, ...more }) : null;
+const pop = (e, ms = 260, o) => anim(e, [{ transform: 'scale(.5)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], ms, 'ease-out', o);
+const shake = e => anim(e, [0, -8, 8, -6, 6, -3, 0].map(x => ({ transform: `translateX(${x}px)` })), 340);
+const flip = (e, o) => anim(e, [{ transform: 'rotateX(90deg)' }, { transform: 'rotateX(0)' }], 260, 'ease-out', { fill: 'backwards', ...o });
+function countUp(e, to, ms = 800, f = v => v) { if (calmMotion || !(to > 0)) return e.textContent = f(to); const t0 = performance.now(), s = t => { const k = Math.min(1, (t - t0) / ms); e.textContent = f(k === 1 ? to : Math.round(to * (1 - (1 - k) ** 3))); if (k < 1 && e.isConnected) requestAnimationFrame(s); }; e.textContent = f(0); requestAnimationFrame(s); }
+/* little bursts for the canvas games */
+function sparks(x) { let l = []; return { add(X, Y, col, n = 12, v = 160) { if (!calmMotion) for (let i = 0; i < n; i++) { const a = Math.random() * 6.3, s = v * (.3 + Math.random()); l.push({ x: X, y: Y, a: Math.cos(a) * s, b: Math.sin(a) * s, t: 0, k: .35 + Math.random() * .4, col, r: 2 + Math.random() * 3.5 }); } }, draw(d) { l = l.filter(p => (p.t += d) < p.k); for (const p of l) { p.b += 420 * d; p.x += p.a * d; p.y += p.b * d; x.globalAlpha = 1 - p.t / p.k; x.fillStyle = p.col; x.fillRect(p.x - p.r, p.y - p.r, p.r * 2, p.r * 2); } x.globalAlpha = 1; } }; }
+function confetti() {
+  if (calmMotion) return; const v = el('canvas', 'confetti'), w = v.width = innerWidth, h = v.height = innerHeight, x = v.getContext('2d'), C = ['#ffc93c', '#ff6a4d', '#7fd6ff', '#ff9ecb', '#8fe3b0', '#fff8ec']; document.body.append(v);
+  const P = range(110).map(i => ({ x: w * (i % 2 ? .1 : .9), y: h * .75, a: (i % 2 ? 1 : -1) * Math.random() * w * .8, b: -h * (.6 + Math.random() * .75), r: Math.random() * 6, s: 5 + Math.random() * 6, c: pick(C) })); let last = 0, t = 0;
+  const f = n => { const d = last ? Math.min(.04, (n - last) / 1e3) : 0; last = n; t += d; x.clearRect(0, 0, w, h); for (const p of P) { p.b += h * 1.3 * d; p.a *= 1 - d; p.x += p.a * d; p.y += p.b * d; p.r += d * 7; x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.fillRect(-p.s / 2, -p.s / 2 * Math.cos(p.r * 1.7), p.s, p.s * Math.cos(p.r * 1.7)); x.restore(); } t < 3 ? requestAnimationFrame(f) : v.remove(); }; requestAnimationFrame(f);
+}
+
 /* ---- game runner ---- */
 let live = null;
 const bestOf = (g, m = '') => S.best[g.id + (m ? ':' + m : '')];
 const show = (g, v) => g.fmt ? g.fmt(v) : v + (g.unit ? (g.unit === '%' ? '' : ' ') + g.unit : '');
 function logPlay(g) { const d = S.days[dayKey()] = S.days[dayKey()] || {}; d[g.id] = (d[g.id] || 0) + 1; save(); }
 function stop() { if (live) { live.alive = false; live.off.forEach(f => f()); live = null; } }
-function run(g) {
-  stop();
+function run(g, arg) {
+  stop(); $('.confetti')?.remove();
   const stage = $('#stage'), mode = g.modes ? (g.modes.includes(S.set['m-' + g.id]) ? S.set['m-' + g.id] : g.modes[g.def || 0]) : '';
   stage.innerHTML = ''; $('#hud').innerHTML = ''; $('#gname').textContent = g.name; $('#how').textContent = g.how;
   $('#room').style.setProperty('--c', `var(--${g.cat})`);
   $('#modes').innerHTML = (g.modes || []).map(m => `<button class="${m === mode ? 'on' : ''}" aria-pressed="${m === mode}">${m}</button>`).join('');
   [...$('#modes').children].forEach(b => b.onclick = () => { if (b.textContent === mode) return; S.set['m-' + g.id] = b.textContent; save(); run(g); });
-  const c = live = { alive: true, off: [], el: stage, mode, g,
+  const c = live = { arg, alive: true, off: [], el: stage, mode, g,
     guard: f => (...a) => c.alive && f(...a),
     on(t, ev, f, o) { const h = c.guard(f); t.addEventListener(ev, h, o); c.off.push(() => t.removeEventListener(ev, h, o)); },
     after(ms, f) { const i = setTimeout(c.guard(f), ms); c.off.push(() => clearTimeout(i)); return i; },
@@ -81,18 +98,21 @@ function run(g) {
     },
     swipe(t, f) { let s; c.on(t, 'pointerdown', e => s = [e.clientX, e.clientY]); const m = e => { if (!s) return; const dx = e.clientX - s[0], dy = e.clientY - s[1]; if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return; s = null; f(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'R' : 'L') : dy > 0 ? 'D' : 'U'); }; c.on(t, 'pointermove', m); c.on(window, 'pointerup', () => s = null); },
     arrows(f) { c.on(document, 'keydown', e => { const k = { ArrowLeft: 'L', a: 'L', ArrowRight: 'R', d: 'R', ArrowUp: 'U', w: 'U', ArrowDown: 'D', s: 'D' }[e.key]; if (k && !e.ctrlKey && !e.metaKey) { e.preventDefault(); f(k); } }); },
-    over(html, btns) { const o = el('div', 'over'), d = el('div', '', html); d.setAttribute('role', 'dialog'); btns.forEach(([t, f, big]) => { const b = el('button', big ? 'big' : ''); b.textContent = t; b.onclick = f; d.append(b); }); o.append(d); stage.append(o); $('button', d).focus({ preventScroll: true }); return o; },
+    over(html, btns) { const o = el('div', 'over'), d = el('div', '', html); d.setAttribute('role', 'dialog'); btns.filter(Boolean).forEach(([t, f, big]) => { const b = el('button', big ? 'big' : ''); b.textContent = t; b.onclick = f; d.append(b); }); o.append(d); stage.append(o); $('button', d).focus({ preventScroll: true }); return o; },
     ready(f) { const b = bestOf(g, mode); const o = c.over(`<h2>${g.name}</h2><p>${g.how}</p>${b != null ? `<p>Your best: ${show(g, b)}</p>` : ''}`, [['Start', c.guard(() => { o.remove(); document.activeElement?.blur(); tap(); f(); }), 1]]); },
     /* end the round. score null = played, nothing to rank; wins add up */
-    end(score, line = '', title = 'Round over') {
+    end(score, line = '', title = 'Round over', opt = {}) { // opt.below: card under the board; opt.first: extra main button
       if (!c.alive || c.done) return; c.done = true; c.alive = false; c.off.forEach(f => f()); c.off = [];
-      const k = g.id + (mode ? ':' + mode : ''); let rec = false;
-      if (g.wins) { if (score) { S.best[k] = (S.best[k] || 0) + 1; ding(); } }
-      else if (score != null) { const o = S.best[k]; rec = o == null || (g.low ? score < o : score > o); if (rec) { S.best[k] = score; ding(); } S.hist[k] = [...(S.hist[k] || []), { t: Date.now(), s: score }].slice(-15); }
+      const k = g.id + (mode ? ':' + mode : ''); let rec = false, party = false;
+      if (g.wins) { if (score) { S.best[k] = (S.best[k] || 0) + 1; ding(); party = true; } }
+      else if (score != null) { const o = S.best[k]; rec = o == null || (g.low ? score < o : score > o); if (rec) S.best[k] = score; rec = rec && (g.low || score > 0); if (rec) { ding(); party = true; } S.hist[k] = [...(S.hist[k] || []), { t: Date.now(), s: score }].slice(-15); }
       logPlay(g);
       const h = (g.wins ? [] : S.hist[k] || []).slice(-10).map(e => e.s), mx = Math.max(1, ...h), nx = nextPick(g);
-      c.over(`<h2>${rec ? 'New best' : title}</h2>${score != null && !g.wins ? `<div class="n">${show(g, score)}</div>` : ''}<p>${line}</p>${g.wins ? `<p>Wins so far: ${S.best[k] || 0}</p>` : ''}${h.length > 2 ? `<div class="bars" aria-hidden="true">${h.map(v => `<i style="height:${Math.max(6, v / mx * 100)}%"></i>`).join('')}</div><p>Your last ${h.length} rounds${g.low ? ' (shorter is better)' : ''}</p>` : ''}`,
-        [['Play again', () => run(g), 1], [nx ? 'Next: ' + nx.name : 'All games', () => location.hash = nx ? nx.id : '']]);
+      setTimeout(() => { if (live !== c) return; // moved on already
+      const o = c.over(`<h2>${rec ? 'New best' : title}</h2>${score != null && !g.wins ? `<div class="n">${show(g, score)}</div>` : ''}<p>${line}</p>${g.wins ? `<p>Wins so far: ${S.best[k] || 0}</p>` : ''}${h.length > 2 ? `<div class="bars" aria-hidden="true">${h.map(v => `<i style="height:${Math.max(6, v / mx * 100)}%"></i>`).join('')}</div><p>Your last ${h.length} rounds${g.low ? ' (shorter is better)' : ''}</p>` : ''}`,
+        [opt.first && [...opt.first, 1], ['Play again', () => run(g), !opt.first], [nx ? 'Next: ' + nx.name : 'All games', () => location.hash = nx ? nx.id : ''], !opt.below && ['See the board', () => { o.hidden = true; const b = el('button', 'back', 'Show result'); b.onclick = () => { b.remove(); o.hidden = false; }; stage.append(b); b.focus({ preventScroll: true }); }]]);
+      if (opt.below) { o.classList.add('below'); $('.tools', stage)?.remove(); $('.moves', stage)?.after(o); o.scrollIntoView({ block: 'nearest', behavior: calmMotion ? 'auto' : 'smooth' }); }
+      anim(o.firstChild, [{ opacity: 0, transform: 'translateY(40px) scale(.94)' }, { opacity: 1, transform: 'none' }], 420, 'cubic-bezier(.2,1.3,.4,1)'); if (score > 0 && !g.wins && !g.fmt) countUp($('.n', o), score, 700, v => show(g, v)); $('.bars', o)?.querySelectorAll('i').forEach((b, i) => anim(b, [{ transform: 'scaleY(0)' }, { transform: 'none' }], 300, 'ease-out', { delay: 200 + i * 40, fill: 'backwards' })); if (party) confetti(); }, opt.below ? 0 : 650);
     } };
   g.start(c);
 }
