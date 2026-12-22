@@ -43,8 +43,10 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   each scene change (`tools_sfx.py`). Renders take ~5 min each.
 - Batch 3 (the 50-script "master instructions" set) lives in `projects/b3_*`, outputs numbered 41–90.
 - Changing the watermark on finished videos: `python3 tools_rewatermark.py in.mp4 out.mp4` swaps
-  `@lanzofocusjr` for the current `WATERMARK` without re-rendering (it un-blends the old text exactly and
-  refuses a file that no longer has it). All videos were re-watermarked to `@lanzofocus` on 22 Dec 2026.
+  `@lanzofocusjr` for the current `WATERMARK` without re-rendering, ~40 s per video. It un-blends the old text,
+  rebuilds the removed letters from their surroundings so no ghost is left, and refuses a file that no longer has
+  the old text. On 22 Dec 2026 videos 91-152 were swapped this way and 1-90 (plus the three earliest) were
+  re-rendered at their original commits with the new watermark and their original music.
 
 1. `python3 tts/speak.py projects/<name> af_heart 0.92` (voiceover + timings).
    (For an externally made voiceover instead: save it as `voiceover.mp3`, then
