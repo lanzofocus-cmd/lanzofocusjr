@@ -7,8 +7,11 @@
  *                          With it, the server certificate is verified; without it the connection
  *                          is still encrypted but not verified (acceptable for staging only;
  *                          scripts/predeploy-check.mjs requires it for production).
+ * A pasted link is cleaned up first (normalizeDbUrl): quotes and stray spaces are removed, and
+ * password characters such as # / ? % are encoded, so the password can be typed as it is.
  */
 import pg from "pg";
+import { normalizeDbUrl } from "./db-url";
 
 const PARSERS: Record<number, (v: string) => unknown> = {
   1700: (v) => Number(v), // numeric
@@ -22,7 +25,7 @@ const types = {
 };
 
 export function poolConfig(url: string, env: Record<string, string | undefined> = process.env): pg.PoolConfig {
-  const u = new URL(url);
+  const u = new URL(normalizeDbUrl(url));
   const local = u.hostname === "localhost" || u.hostname === "127.0.0.1";
   // Strip sslmode from the URL: node-postgres would otherwise override the ssl object below.
   u.searchParams.delete("sslmode");

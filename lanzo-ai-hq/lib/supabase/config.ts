@@ -13,6 +13,7 @@
  * chosen explicitly with HQ_STORE=supabase (which also requires SUPABASE_DB_URL), so adding
  * keys early can never break the running app.
  */
+import { dbUrlParts, isDbUrl } from "@/lib/database/db-url";
 
 export const SUPABASE_ENV = {
   url: "NEXT_PUBLIC_SUPABASE_URL",
@@ -45,7 +46,7 @@ export function selectedStore(): "local" | "supabase" {
 export function assertNoSecretsInPublicEnv(env: Record<string, string | undefined> = process.env): void {
   const leaks = Object.entries(env)
     .filter(([k, v]) => k.startsWith("NEXT_PUBLIC_") && typeof v === "string")
-    .filter(([k, v]) => /^sb_secret_/.test(v!) || /^sk-ant-/.test(v!) || /^postgres(ql)?:\/\/[^/\s]*:[^@\s]+@/i.test(v!) || /service_role/i.test(k) || /SECRET|PRIVATE|PASSWORD|BOOTSTRAP|ANTHROPIC|DB_URL|DATABASE/i.test(k) || isLegacyServiceRoleJwt(v!))
+    .filter(([k, v]) => /^sb_secret_/.test(v!) || /^sk-ant-/.test(v!) || Boolean(dbUrlParts(v)?.password) || /service_role/i.test(k) || /SECRET|PRIVATE|PASSWORD|BOOTSTRAP|ANTHROPIC|DB_URL|DATABASE/i.test(k) || isLegacyServiceRoleJwt(v!))
     .map(([k]) => k);
   if (leaks.length) {
     throw new Error(`Secret value in a browser-exposed variable: ${leaks.join(", ")}. Rename it without the NEXT_PUBLIC_ prefix and rotate the key.`);
@@ -75,7 +76,7 @@ export function supabaseEnvReport() {
     secret_key_set: Boolean(secret),
     secret_key_valid: secret ? secret.startsWith("sb_secret_") : false,
     db_url_set: Boolean(process.env.SUPABASE_DB_URL),
-    db_url_valid: process.env.SUPABASE_DB_URL ? /^postgres(ql)?:\/\//.test(process.env.SUPABASE_DB_URL) : false,
+    db_url_valid: process.env.SUPABASE_DB_URL ? isDbUrl(process.env.SUPABASE_DB_URL) : false,
     db_ca_cert_set: Boolean(process.env.SUPABASE_DB_CA_CERT),
   };
 }

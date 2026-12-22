@@ -28,7 +28,7 @@ You need:
 |---|---|
 | `STAGING_PROJECT_REF` | Staging project > Project Settings > General > **Project ID** (20 letters) |
 | `PRODUCTION_PROJECT_REF` | Your **existing** project > Project Settings > General > Project ID |
-| `STAGING_DATABASE_URL` | Staging project > **Connect** (top bar) > **Session pooler** > URI. Replace `[YOUR-PASSWORD]` with the password from step 1 |
+| `STAGING_DATABASE_URL` | Staging project > **Connect** (top bar) > **Session pooler** > URI. Replace `[YOUR-PASSWORD]`, **brackets included**, with the password from step 1. Type the password as it is: symbols such as `#` `/` `?` `@` are handled for you |
 | `STAGING_DB_CA_CERT` (optional, recommended) | Staging project > Database settings > SSL Configuration > **Download certificate**, then paste the file's text |
 
 Use the **Session pooler**, not "Direct connection". The direct address is IPv6-only, and
@@ -60,6 +60,19 @@ npm run staging:smoke      # the app's data layer against staging (adds the demo
 
 Each command prints `Target: staging project <ref>` first. If it says **Refusing**, nothing was
 changed. That message means a secret points at the wrong project.
+
+If it says **Stopped**, nothing was changed either; the message says what to fix, in plain words,
+and never shows your password:
+
+| Message starts with | What to do |
+|---|---|
+| `STAGING_PROJECT_REF equals PRODUCTION_PROJECT_REF` | One of the two ID secrets holds the wrong ID. Re-enter both (each project's Project ID). |
+| `STAGING_DATABASE_URL is not a Supabase connection string` | The rest of the message names the problem (for example "it is a web address"). Copy the Session pooler link again and save it. |
+| `... still has the placeholder` / `... starts with [ or ends with ]` | Replace `[YOUR-PASSWORD]` completely, brackets too, with the password. |
+| `The database password ... was not accepted` | Reset the staging database password in Supabase (Database > Settings), using only letters and numbers, and save the link again with it. |
+| `The database did not answer` | Open the staging project in Supabase; if it says **Paused**, click **Restore**. |
+
+After changing a secret, restart the codespace (or GitHub's **reload**) so the terminal sees it.
 
 ## 5. Use the app on the staging database
 

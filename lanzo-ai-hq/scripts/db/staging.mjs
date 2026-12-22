@@ -25,42 +25,34 @@ import { runSecurityChecks } from "./security-checks.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const jiti = createJiti(import.meta.url, { alias: { "@": root, "server-only": path.join(root, "scripts", "empty.mjs") } });
+// The app's own link handling, so this tool reads a connection string exactly the way the app does.
+const { dbUrlParts, describeDbUrl, normalizeDbUrl, supabaseProjectRef } = await jiti.import(path.join(root, "lib", "database", "db-url.ts"));
 
 const REF = /^[a-z0-9]{20}$/;
 
 /** Supabase project ref from a connection string: pooler user `postgres.<ref>` or host `db.<ref>.supabase.co`. */
-export function projectRefFromUrl(url) {
-  let u;
-  try {
-    u = new URL(url);
-  } catch {
-    return null;
-  }
-  if (!/^postgres(ql)?:$/.test(u.protocol)) return null;
-  const host = u.hostname.toLowerCase();
-  const user = decodeURIComponent(u.username);
-  const direct = host.match(/^db\.([a-z0-9]{20})\.supabase\.co$/);
-  if (direct) return direct[1];
-  if (/\.pooler\.supabase\.com$/.test(host)) {
-    const m = user.match(/^[a-z_]+\.([a-z0-9]{20})$/);
-    if (m) return m[1];
-  }
-  return null;
-}
+export const projectRefFromUrl = (url) => supabaseProjectRef(url);
+
+/** A problem with the variables themselves (not with the database): its message is already plain words. */
+class SetupError extends Error {}
 
 /** Validates the three variables. Returns { url, ref } or throws with a message that names no secret. */
 export function stagingTarget(env = process.env) {
   const url = env.STAGING_DATABASE_URL, staging = env.STAGING_PROJECT_REF?.trim(), production = env.PRODUCTION_PROJECT_REF?.trim();
   const missing = ["STAGING_DATABASE_URL", "STAGING_PROJECT_REF", "PRODUCTION_PROJECT_REF"].filter((k) => !env[k]?.trim());
-  if (missing.length) throw new Error(`Missing ${missing.join(", ")}. Add them as Codespaces secrets (or environment variables) and restart the terminal.`);
-  if (!REF.test(staging) || !REF.test(production)) throw new Error("STAGING_PROJECT_REF and PRODUCTION_PROJECT_REF must each be a 20-character project ref.");
-  if (staging === production) throw new Error("STAGING_PROJECT_REF equals PRODUCTION_PROJECT_REF. Refusing: staging must be a separate project.");
+  if (missing.length) throw new SetupError(`Missing ${missing.join(", ")}. Add them as Codespaces secrets (or environment variables) and restart the terminal.`);
+  if (!REF.test(staging) || !REF.test(production)) throw new SetupError("STAGING_PROJECT_REF and PRODUCTION_PROJECT_REF must each be a 20-character project ref.");
+  if (staging === production) throw new SetupError("STAGING_PROJECT_REF equals PRODUCTION_PROJECT_REF. Refusing: staging must be a separate project.");
   // Self-test only: a local Postgres (never a Supabase project) can stand in for staging.
   if (env.HQ_STAGING_SELFTEST === "1" && /^postgres(ql)?:\/\/[^@/]*@?(localhost|127\.0\.0\.1)[:/]/.test(url)) return { url, ref: "local-selftest" };
   const ref = projectRefFromUrl(url);
-  if (!ref) throw new Error("STAGING_DATABASE_URL is not a Supabase connection string (expected the Session pooler or direct connection string).");
-  if (ref === production) throw new Error("STAGING_DATABASE_URL points at the PRODUCTION project. Refusing. Nothing was changed.");
-  if (ref !== staging) throw new Error(`STAGING_DATABASE_URL points at project ${ref}, not the staging project ${staging}. Refusing.`);
+  if (!ref) throw new SetupError(`STAGING_DATABASE_URL is not a Supabase connection string. ${describeDbUrl(url)}`);
+  if (ref === production) throw new SetupError("STAGING_DATABASE_URL points at the PRODUCTION project. Refusing. Nothing was changed.");
+  if (ref !== staging) throw new SetupError(`STAGING_DATABASE_URL points at project ${ref}, not the staging project ${staging}. Refusing.`);
+  const password = dbUrlParts(url)?.password ?? "";
+  if (!password) throw new SetupError("STAGING_DATABASE_URL has no password in it. It should look like postgresql://postgres.<project ID>:<your password>@...pooler.supabase.com:5432/postgres.");
+  if (/YOUR[-_ ]?(DATABASE[-_ ]?)?PASSWORD/i.test(password)) throw new SetupError("STAGING_DATABASE_URL still has Supabase's placeholder in it (the words YOUR-PASSWORD in [ ] brackets). Replace all of it, brackets included, with your staging database password.");
+  if (/^\[|\]$/.test(password)) throw new SetupError("The password in STAGING_DATABASE_URL starts with [ or ends with ]: those brackets belong to Supabase's placeholder. Save the link again with the password alone, no brackets. (If your password really has them, change it in Supabase to one with only letters and numbers.)");
   if (env.SUPABASE_DB_URL && projectRefFromUrl(env.SUPABASE_DB_URL) === production && env.HQ_STORE === "supabase") {
     // Not an error for this tool, but worth knowing.
     console.warn("Note: SUPABASE_DB_URL in this shell points at production. This tool ignores it.");
@@ -68,15 +60,45 @@ export function stagingTarget(env = process.env) {
   return { url, ref };
 }
 
+const decode = (s) => {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+};
+
+/** Removes the connection string and its password, in every form it can take, from a message. */
 export const redact = (msg, url) => {
   let out = String(msg);
+  const raw = String(url ?? "");
+  const norm = normalizeDbUrl(raw);
+  const links = new Set([raw, raw.trim(), norm]);
+  const secrets = new Set();
+  const typed = dbUrlParts(raw)?.password;
+  if (typed) secrets.add(typed).add(decode(typed));
   try {
-    const u = new URL(url);
-    if (u.password) out = out.split(decodeURIComponent(u.password)).join("***").split(u.password).join("***");
-    out = out.split(url).join("<staging connection string>");
+    const u = new URL(norm);
+    links.add(u.toString());
+    if (u.password) secrets.add(u.password).add(decode(u.password));
   } catch {}
+  const longestFirst = (set) => [...set].filter(Boolean).sort((a, b) => b.length - a.length);
+  for (const s of longestFirst(links)) out = out.split(s).join("<staging connection string>");
+  for (const s of longestFirst(secrets)) out = out.split(s).join("***");
   return out;
 };
+
+/** A plain-words reason for a failed connection, or null. Never includes the password. */
+export function explainDbError(msg) {
+  const m = String(msg);
+  if (/password authentication failed|SASL|SCRAM/i.test(m)) return "The database password in STAGING_DATABASE_URL was not accepted. In Supabase, open the staging project > Database > Settings > Reset database password, choose one with only letters and numbers, then save the link again with that password.";
+  if (/tenant or user not found/i.test(m)) return "Supabase's pooler does not know the project in this link. Copy the Session pooler link from the staging project's Connect window again.";
+  if (/ENOTFOUND|EAI_AGAIN|getaddrinfo/i.test(m)) return "The server name in the link cannot be found (probably a typo). Copy the Session pooler link again.";
+  if (/ENETUNREACH|EHOSTUNREACH|EADDRNOTAVAIL/i.test(m)) return "This network cannot reach that address. Use the Session pooler link, not Direct connection.";
+  if (/timeout|ETIMEDOUT|ECONNREFUSED|ECONNRESET|terminated/i.test(m)) return "The database did not answer. In Supabase, check that the staging project says Healthy (if it says Paused, click Restore), then try again.";
+  if (/certificate|self[- ]signed|SSL|TLS/i.test(m)) return "The secure connection could not be set up. If you saved STAGING_DB_CA_CERT, it may be the wrong certificate: delete that secret and try again.";
+  return null;
+}
 
 async function connect(url) {
   const { poolConfig } = await jiti.import(path.join(root, "lib", "database", "pg.ts"));
@@ -156,7 +178,11 @@ async function main() {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch((e) => {
-    console.error("Stopped: " + redact(e.message, process.env.STAGING_DATABASE_URL ?? ""));
+    const url = process.env.STAGING_DATABASE_URL ?? "";
+    const detail = redact(e?.message ?? e, url);
+    const plain = e instanceof SetupError ? null : explainDbError(detail);
+    console.error("Stopped: " + (plain ?? detail));
+    if (plain) console.error(`(technical detail: ${detail})`);
     process.exit(1);
   });
 }
