@@ -8,7 +8,7 @@ OUTPUT = "336_The_One_Who_Needs_To_Come_Back_Is_You_9x16.mp4"
 MUSIC = "viral"
 INTRO = 0.3
 SILENT_SECONDS = 0.8
-DROP_LINE = 6
+DROP_LINE = 2   # the song's drop hits as the stick-figure story starts (like the reference)
 LN = [
     "What happens when you fire a rocket at a trampoline? It comes right back.",
     "But what really needs to come back, is you. Yeah, you. Don't scroll.",
@@ -25,7 +25,7 @@ RAW = " ".join(LN) + " Follow LanzoFocus for more."
 DIR = os.path.dirname(os.path.abspath(__file__))
 CFG = dict(dir=DIR, stunt="v01clean", params={}, slam="", lines=LN)
 LINES, SCENES, SPEC, HOOK, FOLLOW_SUB, _ = make(RAW, CFG, INTRO)
-PAUSES = {0: 0.25, 1: 0.3, 2: 0.3, 3: 0.3, 4: 0.3, 5: 0.35, 6: 0.3, 7: 0.3, 8: 0.25}
+PAUSES = {0: 0.25, 1: 0.75, 2: 0.3, 3: 0.3, 4: 0.3, 5: 0.35, 6: 0.3, 7: 0.3, 8: 0.25}
 import stickkit as K, wordtimes as _wt
 from infokit import RED, SOFT
 from render import WHITE
@@ -45,4 +45,6 @@ _S = [
 ]
 for _i, (_f, _c) in enumerate(_S):
     SCENES[1 + _i] = K.scene(_f, LINES[1 + _i], _c, times=_w[1 + _i])
+# the cut snaps back to the drop, 0.35 s earlier than usual: keep the word timing on the voice
+SCENES[2] = (lambda f: (lambda d, t, dur: f(d, max(0.0, t - 0.35), dur)))(SCENES[2])
 SPEC = [(l, sc, a) for (l, _s, a), sc in zip(SPEC, SCENES)]

@@ -621,7 +621,7 @@ def main():
             zoom *= 1 + (0.022 if big else 0.009) * kick
             if drop > 0 and T >= drop:
                 flash = 0.6 * math.exp(-(T - drop) / 0.2)
-            elif T < 0.5:  # the hook opens on the song's drop too
+            elif T < 0.5 and bj.get("open_flash", True):  # the hook opens on the song's drop too
                 flash = 0.35 * math.exp(-T / 0.15)
         if zoom > 1.0005:  # slow camera push-in towards the frame centre
             inv = 1 / zoom

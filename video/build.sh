@@ -14,8 +14,13 @@ if [ "$FORMAT" = "9:16" ]; then export LF_VERTICAL=1; fi
 mkdir -p output
 TMP=$(mktemp -d)
 MUVOL=0.6
-if [ "$MUSIC" = "viral" ]; then   # the user's trending sound, played from its start
-  TRACK=assets/music_viral.m4a; LOOP=""; FADEIN=0.02; MUVOL=0.45
+if [ "$MUSIC" = "viral" ]; then   # the user's trending sound: its drop lands where line DROP_LINE takes over
+  DROP=$(python3 -c "
+import json,ast;t=ast.parse(open('$PROJ/scenes.py').read())
+i=[n.value.value for n in t.body if isinstance(n,ast.Assign) and getattr(n.targets[0],'id','')=='DROP_LINE'][0]
+print(round(json.load(open('$PROJ/timings.json'))['segments'][i][0]-0.5,3))")
+  python3 tools_viral.py viral "$PROJ/timings.json" "$DROP" "$TMP/music.wav" "$TMP/beats.json"
+  TRACK="$TMP/music.wav"; LOOP=""; FADEIN=0.02; MUVOL=0.4
 elif [ -n "$MUSIC" ]; then
   DROP=$(python3 -c "
 import sys,json,importlib.util as u;sys.path.insert(0,'.')
@@ -47,7 +52,14 @@ ffmpeg -v error -y -i "$TMP/silent.mp4" -i "$PROJ/voiceover.mp3" $LOOP -i "$TRAC
 [2:a]aresample=44100,aformat=channel_layouts=stereo,atrim=0:$END,volume=$MUVOL,afade=t=in:d=$FADEIN,afade=t=out:st=$FADE:d=2.5[mu];\
 [mu][sc]sidechaincompress=threshold=0.04:ratio=2.5:attack=20:release=400[duck];\
 [3:a]aresample=44100,aformat=channel_layouts=stereo,volume=0.6,atrim=0:$END[hx];\
-[vo][duck][hx]amix=inputs=3:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11[a]" \
-  -map 0:v -map "[a]" -c:v copy -c:a aac -b:a 192k -t "$END" -movflags +faststart "output/$OUTNAME"
+[vo][duck][hx]amix=inputs=3:normalize=0[a]" \
+  -map "[a]" -t "$END" "$TMP/mix.wav"
+NORM="loudnorm=I=-14:TP=-1.5:LRA=11"
+if [ "$MUSIC" = "viral" ]; then   # one fixed gain + limiter, so the drop keeps its jump in loudness
+  I=$(ffmpeg -nostats -i "$TMP/mix.wav" -af ebur128 -f null - 2>&1 | awk '/^ +I:/{v=$2} END{print v}')
+  NORM="volume=$(python3 -c "print(-14-($I))")dB,alimiter=limit=0.84:level=false"
+fi
+ffmpeg -v error -y -i "$TMP/silent.mp4" -i "$TMP/mix.wav" -af "$NORM" -ar 44100 \
+  -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k -t "$END" -movflags +faststart "output/$OUTNAME"
 rm -rf "$TMP"
 echo "output/$OUTNAME"
