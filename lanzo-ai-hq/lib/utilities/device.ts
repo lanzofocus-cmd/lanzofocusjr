@@ -29,14 +29,18 @@ export function hasWebGL(): boolean {
   }
 }
 
-/** Few cores, little memory or the OS "reduce motion" / data-saver preference. */
+/**
+ * Few cores, little memory or the data-saver preference. Desktops are judged on memory and data
+ * saver only: Safari under-reports CPU cores, which wrongly capped Macs to medium quality.
+ */
 export function lowPower(): boolean {
   const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
+  const desktop = deviceClass() === "desktop";
   return (
-    (nav.hardwareConcurrency ?? 8) <= 4 ||
+    (!desktop && (nav.hardwareConcurrency ?? 8) <= 4) ||
     (nav.deviceMemory ?? 8) <= 3 ||
     nav.connection?.saveData === true ||
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    (!desktop && window.matchMedia("(prefers-reduced-motion: reduce)").matches)
   );
 }
 

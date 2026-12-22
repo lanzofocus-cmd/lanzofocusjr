@@ -59,10 +59,8 @@ function Windows() {
   const { mullion } = furniture();
   const left = FLOOR.cx - FLOOR.w / 2, right = FLOOR.cx + FLOOR.w / 2, front = FLOOR.cz + FLOOR.d / 2;
   const posts: [number, number][] = [];
-  for (let x = left; x <= right + 0.01; x += 2.5) posts.push([x, BACK]);
   for (let z = BACK + 2.5; z <= front + 0.01; z += 2.5) posts.push([left, z], [right, z]);
   const sides: { pos: [number, number, number]; rot: number; len: number }[] = [
-    { pos: [FLOOR.cx, 0, BACK], rot: 0, len: FLOOR.w },
     { pos: [left, 0, FLOOR.cz], rot: Math.PI / 2, len: FLOOR.d },
     { pos: [right, 0, FLOOR.cz], rot: Math.PI / 2, len: FLOOR.d },
   ];
@@ -86,11 +84,35 @@ function Windows() {
           <boxGeometry args={[0.08, WALL_H, 0.08]} />
         </mesh>
       ))}
+      {/* The camera side is a cutaway (as in building games): a waist-high glass railing keeps
+          the floor enclosed without blocking the view. */}
+      <group position={[FLOOR.cx, 0, front]}>
+        <mesh position={[0, 0.55, 0]} material={glass}>
+          <planeGeometry args={[FLOOR.w, 1.1]} />
+        </mesh>
+        <mesh position={[0, 1.12, 0]} material={mullion}>
+          <boxGeometry args={[FLOOR.w, 0.06, 0.1]} />
+        </mesh>
+        <mesh position={[0, 0.06, 0]} material={mullion}>
+          <boxGeometry args={[FLOOR.w, 0.12, 0.14]} />
+        </mesh>
+        {Array.from({ length: 11 }, (_, i) => left + i * 5).map((x) => (
+          <mesh key={x} position={[x, 0.56, 0]} material={mullion}>
+            <boxGeometry args={[0.06, 1.12, 0.06]} />
+          </mesh>
+        ))}
+        {/* cut ends of the side walls */}
+        {[left, right].map((x) => (
+          <mesh key={x} position={[x, WALL_H / 2, 0]} material={mullion}>
+            <boxGeometry args={[0.12, WALL_H, 0.12]} />
+          </mesh>
+        ))}
+      </group>
     </group>
   );
 }
 
-/** The building core: a plaster wall with two elevators and a floor indicator. */
+/** The back wall (the building core) across the full width, with two elevators and a floor indicator. */
 function Core() {
   const { plaster, steel } = furniture();
   const sign = useTextTexture(256, 128, "floor-sign", (c) =>
@@ -99,7 +121,11 @@ function Core() {
   return (
     <group position={[0, 0, CORE_Z]}>
       <mesh position={[0, WALL_H / 2, 0]} material={plaster}>
-        <boxGeometry args={[30, WALL_H, 0.6]} />
+        <boxGeometry args={[FLOOR.w, WALL_H, 0.6]} />
+      </mesh>
+      <mesh position={[0, 0.06, 0.31]}>
+        <boxGeometry args={[FLOOR.w, 0.12, 0.02]} />
+        <meshStandardMaterial color="#3b3530" roughness={0.6} />
       </mesh>
       {[-12.4, 12.4].map((x) => (
         <group key={x} position={[x, 0, 0.31]}>

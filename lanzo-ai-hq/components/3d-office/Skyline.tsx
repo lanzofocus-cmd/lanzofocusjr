@@ -22,7 +22,10 @@ export const GROUND_Y = -(FLOOR_NUMBER - 1) * STOREY - 4;
 export const SUN_DIR = new THREE.Vector3(-0.8, 0.55, -0.35).normalize();
 const SUN_COLOR = new THREE.Color(1.0, 0.78, 0.55);
 /** No other building closer than this to the HQ, so the camera can never fly into one. */
-const CLEAR_RADIUS = 120;
+const CLEAR_RADIUS = 150;
+/** Inside this radius every building stays below our floor, so the windows look DOWN on the
+ *  city instead of facing walls of nearby towers (which read as "more floors" of our tower). */
+const LOW_RADIUS = 380;
 
 type Quality = "low" | "medium" | "high";
 
@@ -33,6 +36,8 @@ export function Skyline({ quality }: { quality: Quality }) {
       <Streets />
       <City quality={quality} />
       <OurTower />
+      <Airliner />
+      <Helicopter />
     </group>
   );
 }
@@ -165,8 +170,9 @@ function OurTower() {
       <mesh position={[0, -0.8 - h / 2, 0]} material={mat}>
         <boxGeometry args={[w, h, d]} />
       </mesh>
-      {/* the office's own floor slab, with a light line around its edge */}
-      <mesh position={[0, -0.4, 0]}>
+      {/* the office's own floor slab. Its top stays 5 cm below the floor surface: at the same
+          height the two would fight for the same pixels and the floor would flicker. */}
+      <mesh position={[0, -0.45, 0]}>
         <boxGeometry args={[w + 0.4, 0.8, d + 0.4]} />
         <meshStandardMaterial color="#7c848c" metalness={0.3} roughness={0.6} />
       </mesh>
@@ -211,9 +217,9 @@ function useCity(quality: Quality): Building[] {
           const z = bz - inner / 2 + d / 2 + rand() * Math.max(0, inner - d);
           if (Math.hypot(x, z) < CLEAR_RADIUS + Math.max(w, d) / 2) continue;
           // Most buildings are below us (we look down on their roofs); some rise above floor 50.
-          const tall = rand() < 0.14;
-          const nearBoost = 1 - Math.min(1, dist / radius) * 0.5;
-          const h = tall ? 220 + rand() * 200 : (30 + rand() * rand() * 190) * nearBoost + 20;
+          const near = Math.hypot(x, z) < LOW_RADIUS;
+          const tall = !near && rand() < 0.16;
+          const h = tall ? 220 + rand() * 200 : near ? 25 + rand() * rand() * 150 : 30 + rand() * rand() * 190;
           const tint = palette[Math.floor(rand() * palette.length)].clone().multiplyScalar(0.88 + rand() * 0.24);
           out.push({ x, z, w, d, h, tint });
         }
@@ -394,5 +400,130 @@ function SkyDome() {
     <mesh material={mat} renderOrder={-1}>
       <sphereGeometry args={[1800, 48, 24]} />
     </mesh>
+  );
+}
+
+/* ------------------------------------------------------------------ air traffic */
+
+/** Where a flyer is at time t on its cycle: a straight pass across the sky, then a pause. */
+function flightPath(t: number, o: { cycle: number; fly: number; length: number; minDist: number; maxDist: number; height: [number, number]; seed: number }) {
+  const n = Math.floor(t / o.cycle);
+  const local = t - n * o.cycle;
+  if (local > o.fly) return null;
+  const r = mulberry32(o.seed + n * 7919);
+  const heading = r() * Math.PI * 2;
+  const dist = o.minDist + r() * (o.maxDist - o.minDist); // closest distance to our tower
+  const y = o.height[0] + r() * (o.height[1] - o.height[0]);
+  const dir = new THREE.Vector3(Math.cos(heading), 0, Math.sin(heading));
+  const side = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(dist);
+  const k = local / o.fly - 0.5;
+  return { pos: side.addScaledVector(dir, k * o.length).setY(y), dir, local };
+}
+
+const white = new THREE.MeshStandardMaterial({ color: "#eef1f4", roughness: 0.4, metalness: 0.3 });
+const grey = new THREE.MeshStandardMaterial({ color: "#9aa3ad", roughness: 0.5, metalness: 0.4 });
+const dark = new THREE.MeshStandardMaterial({ color: "#23272d", roughness: 0.5, metalness: 0.3 });
+
+/** A passenger jet crossing high over the city every ~45 s, with blinking navigation lights. */
+function Airliner() {
+  const ref = useRef<THREE.Group>(null);
+  const strobe = useRef<THREE.MeshBasicMaterial>(null);
+  useFrame(({ clock }) => {
+    const g = ref.current;
+    if (!g) return;
+    const p = flightPath(clock.elapsedTime + 12, { cycle: 45, fly: 32, length: 2200, minDist: 320, maxDist: 650, height: [250, 330], seed: 101 });
+    g.visible = !!p;
+    if (!p) return;
+    g.position.copy(p.pos);
+    g.rotation.set(0, Math.atan2(p.dir.x, p.dir.z), 0);
+    if (strobe.current) strobe.current.color.setScalar(clock.elapsedTime % 1.2 < 0.08 ? 3 : 0.05);
+  });
+  return (
+    <group ref={ref} visible={false}>
+      <mesh rotation={[Math.PI / 2, 0, 0]} material={white}>
+        <capsuleGeometry args={[2, 30, 6, 12]} />
+      </mesh>
+      <mesh position={[0, -0.6, 1]} material={grey}>
+        <boxGeometry args={[34, 0.5, 5]} />
+      </mesh>
+      {[-7, 7].map((x) => (
+        <mesh key={x} position={[x, -1.6, 2.5]} rotation={[Math.PI / 2, 0, 0]} material={dark}>
+          <cylinderGeometry args={[0.9, 1, 4, 12]} />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.2, -15]} material={grey}>
+        <boxGeometry args={[12, 0.4, 3]} />
+      </mesh>
+      <mesh position={[0, 3.5, -15]} material={white}>
+        <boxGeometry args={[0.5, 6.5, 4]} />
+      </mesh>
+      <mesh position={[-17, -0.5, 1]}>
+        <sphereGeometry args={[0.5, 8, 6]} />
+        <meshBasicMaterial color="#ff2a2a" toneMapped={false} />
+      </mesh>
+      <mesh position={[17, -0.5, 1]}>
+        <sphereGeometry args={[0.5, 8, 6]} />
+        <meshBasicMaterial color="#2aff6a" toneMapped={false} />
+      </mesh>
+      <mesh position={[0, -2.1, 0]}>
+        <sphereGeometry args={[0.6, 8, 6]} />
+        <meshBasicMaterial ref={strobe} color="#ffffff" toneMapped={false} />
+      </mesh>
+    </group>
+  );
+}
+
+/** A helicopter passing lower and closer every ~70 s, its rotor spinning. */
+function Helicopter() {
+  const ref = useRef<THREE.Group>(null);
+  const rotor = useRef<THREE.Group>(null);
+  const tail = useRef<THREE.Mesh>(null);
+  useFrame(({ clock }, dt) => {
+    const g = ref.current;
+    if (!g) return;
+    const p = flightPath(clock.elapsedTime + 40, { cycle: 70, fly: 38, length: 900, minDist: 170, maxDist: 280, height: [40, 75], seed: 202 });
+    g.visible = !!p;
+    if (!p) return;
+    g.position.copy(p.pos);
+    g.position.y += Math.sin(clock.elapsedTime * 0.8) * 1.2;
+    g.rotation.set(0.12, Math.atan2(p.dir.x, p.dir.z), 0, "YXZ"); // nose down a little, as in forward flight
+    if (rotor.current) rotor.current.rotation.y += dt * 28;
+    if (tail.current) tail.current.rotation.x += dt * 40;
+  });
+  const body = useMemo(() => new THREE.MeshStandardMaterial({ color: "#c0392b", roughness: 0.35, metalness: 0.4 }), []);
+  return (
+    <group ref={ref} visible={false} scale={1.6}>
+      <mesh scale={[1, 1, 1.5]} material={body}>
+        <sphereGeometry args={[1.4, 16, 12]} />
+      </mesh>
+      <mesh position={[0, 0.3, 1.2]} scale={[0.9, 0.7, 0.8]}>
+        <sphereGeometry args={[1.2, 16, 12]} />
+        <meshStandardMaterial color="#26323d" roughness={0.1} metalness={0.6} />
+      </mesh>
+      <mesh position={[0, 0.4, -4]} rotation={[Math.PI / 2, 0, 0]} material={body}>
+        <cylinderGeometry args={[0.18, 0.4, 5, 8]} />
+      </mesh>
+      <mesh position={[0, 1, -6.3]} material={body}>
+        <boxGeometry args={[0.15, 1.6, 0.8]} />
+      </mesh>
+      <mesh ref={tail} position={[0.25, 1, -6.4]} material={dark}>
+        <boxGeometry args={[0.05, 1.6, 0.18]} />
+      </mesh>
+      {[-0.8, 0.8].map((x) => (
+        <mesh key={x} position={[x, -1.55, 0]} material={dark}>
+          <boxGeometry args={[0.12, 0.12, 3.6]} />
+        </mesh>
+      ))}
+      <mesh position={[0, 1.55, 0]} material={dark}>
+        <cylinderGeometry args={[0.15, 0.15, 0.5, 8]} />
+      </mesh>
+      <group ref={rotor} position={[0, 1.85, 0]}>
+        {[0, Math.PI / 2].map((a) => (
+          <mesh key={a} rotation={[0, a, 0]} material={dark}>
+            <boxGeometry args={[11, 0.06, 0.35]} />
+          </mesh>
+        ))}
+      </group>
+    </group>
   );
 }

@@ -5,7 +5,7 @@
  */
 import * as THREE from "three";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { Canvas, useThree, type ThreeEvent } from "@react-three/fiber";
+import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { CameraControls, AdaptiveDpr, PerformanceMonitor } from "@react-three/drei";
 import { EffectComposer, Bloom, Vignette } from "@react-three/postprocessing";
 import type { HQSnapshot, OfficeState } from "@/lib/database/schema";
@@ -56,7 +56,8 @@ export default function OfficeScene(props: Props) {
       <color attach="background" args={["#d9a985"]} />
       {/* Late-afternoon haze over the city: the office (within ~60 m) stays clear, the skyline fades out. */}
       <fog attach="fog" args={["#d4ab8d", 180, q === "low" ? 850 : 1500]} />
-      <PerformanceMonitor onDecline={() => setDegraded(true)} />
+      {/* Step down only after a sustained drop, not a single slow moment while the scene loads. */}
+      <PerformanceMonitor bounds={() => [30, 55]} onDecline={() => setDegraded(true)} />
       <AdaptiveDpr pixelated={false} />
       <Lights quality={q} />
       <Skyline quality={q} />
@@ -76,7 +77,7 @@ export default function OfficeScene(props: Props) {
 /** Late-afternoon sun through the windows (with real shadows above "low"), sky fill and warm interior lights. */
 function Lights({ quality }: { quality: string }) {
   const sun = useMemo(() => SUN_DIR.clone().multiplyScalar(70), []);
-  const map = quality === "high" ? 2048 : 1024;
+  const map = quality === "high" ? 4096 : 2048;
   return (
     <>
       <hemisphereLight args={["#ffe9d2", "#6d5c4c", 0.6]} />
@@ -203,6 +204,21 @@ function SceneContent({ snap, layout, selectedId, focus, focusNonce, editing, sh
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusNonce]);
 
+  // Keep the camera inside the tower: never through the side or back walls, never under the
+  // floor. The open camera side (a cutaway) may extend out in front, as in building games.
+  useEffect(() => {
+    controls.current?.setBoundary(new THREE.Box3(new THREE.Vector3(FLOOR.cx - FLOOR.w / 2 + 1, 0, FLOOR.cz - FLOOR.d / 2 + 1), new THREE.Vector3(FLOOR.cx + FLOOR.w / 2 - 1, 6, FLOOR.cz + FLOOR.d / 2)));
+  }, []);
+  useFrame(() => {
+    const c = controls.current;
+    if (!c) return;
+    const p = c.camera.position;
+    const x = THREE.MathUtils.clamp(p.x, FLOOR.cx - FLOOR.w / 2 + 0.6, FLOOR.cx + FLOOR.w / 2 - 0.6);
+    const z = Math.max(p.z, FLOOR.cz - FLOOR.d / 2 + 1.2);
+    const y = Math.max(p.y, 0.6);
+    if (x !== p.x || y !== p.y || z !== p.z) c.setPosition(x, y, z, false);
+  });
+
   useEffect(() => {
     if (controls.current) controls.current.enabled = !dragId;
   }, [dragId]);
@@ -230,7 +246,7 @@ function SceneContent({ snap, layout, selectedId, focus, focusNonce, editing, sh
         ref={controls}
         makeDefault
         minDistance={4}
-        maxDistance={70}
+        maxDistance={58}
         maxPolarAngle={Math.PI * 0.46}
         smoothTime={0.6}
         dollyToCursor
