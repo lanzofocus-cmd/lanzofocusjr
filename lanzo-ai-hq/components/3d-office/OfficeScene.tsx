@@ -10,7 +10,7 @@ import { CameraControls, AdaptiveDpr, PerformanceMonitor } from "@react-three/dr
 import { EffectComposer, Bloom, Vignette } from "@react-three/postprocessing";
 import type { HQSnapshot, OfficeState } from "@/lib/database/schema";
 import { Building, FLOOR } from "./Environment";
-import { Skyline } from "./Skyline";
+import { Skyline, SUN_DIR } from "./Skyline";
 import { DepartmentZone } from "@/components/departments/DepartmentZone";
 import { Workstation } from "@/components/workstations/Workstation";
 import { Character } from "@/components/characters/Character";
@@ -47,14 +47,15 @@ export default function OfficeScene(props: Props) {
   return (
     <Canvas
       dpr={q === "high" ? [1, 2] : q === "medium" ? [1, 1.5] : 1}
+      shadows={q !== "low"}
       gl={{ antialias: q !== "low", powerPreference: q === "low" ? "low-power" : "high-performance", alpha: false }}
       camera={{ position: OVERVIEW.pos.toArray(), fov: 42, near: 0.5, far: 2600 }}
       onPointerMissed={() => !props.editing && props.onSelect(null)}
       data-testid="office-canvas"
     >
-      <color attach="background" args={["#03060d"]} />
-      {/* Night haze over the city: the office (within ~60 m) stays clear, the skyline fades out. */}
-      <fog attach="fog" args={["#0d1426", 140, q === "low" ? 700 : 1150]} />
+      <color attach="background" args={["#d9a985"]} />
+      {/* Late-afternoon haze over the city: the office (within ~60 m) stays clear, the skyline fades out. */}
+      <fog attach="fog" args={["#d4ab8d", 180, q === "low" ? 850 : 1500]} />
       <PerformanceMonitor onDecline={() => setDegraded(true)} />
       <AdaptiveDpr pixelated={false} />
       <Lights quality={q} />
@@ -63,32 +64,64 @@ export default function OfficeScene(props: Props) {
         <SceneContent {...props} quality={q} />
       </Suspense>
       {q !== "low" && (
-        <EffectComposer multisampling={0}>
-          <Bloom mipmapBlur intensity={q === "high" ? 0.9 : 0.6} luminanceThreshold={0.55} luminanceSmoothing={0.2} />
-          <Vignette eskil={false} offset={0.25} darkness={0.7} />
+        <EffectComposer multisampling={q === "high" ? 4 : 0}>
+          <Bloom mipmapBlur intensity={0.3} luminanceThreshold={0.9} luminanceSmoothing={0.15} />
+          <Vignette eskil={false} offset={0.3} darkness={0.45} />
         </EffectComposer>
       )}
     </Canvas>
   );
 }
 
+/** Late-afternoon sun through the windows (with real shadows above "low"), sky fill and warm interior lights. */
 function Lights({ quality }: { quality: string }) {
+  const sun = useMemo(() => SUN_DIR.clone().multiplyScalar(70), []);
+  const map = quality === "high" ? 2048 : 1024;
   return (
     <>
-      <ambientLight intensity={0.35} color="#7dd3fc" />
-      <hemisphereLight args={["#1e3a8a", "#020617", 0.6]} />
-      <directionalLight position={[10, 20, 10]} intensity={0.9} color="#bae6fd" />
+      <hemisphereLight args={["#ffe9d2", "#6d5c4c", 0.6]} />
+      <ambientLight intensity={0.15} color="#ffffff" />
+      <directionalLight
+        position={sun.toArray()}
+        intensity={3.4}
+        color="#ffc995"
+        castShadow={quality !== "low"}
+        shadow-mapSize-width={map}
+        shadow-mapSize-height={map}
+        shadow-camera-left={-34}
+        shadow-camera-right={34}
+        shadow-camera-top={34}
+        shadow-camera-bottom={-34}
+        shadow-camera-near={10}
+        shadow-camera-far={160}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.03}
+      />
+      <directionalLight position={[40, 30, 50]} intensity={0.35} color="#b9d3ff" />
       {quality !== "low" && (
         <>
-          <pointLight position={[-13, 4, 1]} color="#a78bfa" intensity={4} distance={14} />
-          <pointLight position={[0, 4, 1]} color="#f472b6" intensity={3.5} distance={12} />
-          <pointLight position={[13, 4, 1]} color="#fbbf24" intensity={3.5} distance={12} />
-          <pointLight position={[0, 4, 11]} color="#34d399" intensity={3.5} distance={14} />
-          <pointLight position={[0, 4, -9]} color="#38bdf8" intensity={3.5} distance={12} />
+          <pointLight position={[-13, 3.6, 1]} color="#ffdcb4" intensity={4} distance={16} />
+          <pointLight position={[0, 3.6, 1]} color="#ffdcb4" intensity={4} distance={16} />
+          <pointLight position={[13, 3.6, 1]} color="#ffdcb4" intensity={4} distance={16} />
+          <pointLight position={[0, 3.6, 11]} color="#ffdcb4" intensity={4} distance={18} />
         </>
       )}
     </>
   );
+}
+
+/** Lets solid meshes in the office cast and receive shadows (glass and decals do not). */
+function useShadowCasting(root: React.RefObject<THREE.Group | null>, enabled: boolean) {
+  useEffect(() => {
+    root.current?.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const mat = m.material as THREE.Material;
+      const solid = !mat.transparent && !(mat as THREE.MeshBasicMaterial).isMeshBasicMaterial;
+      m.castShadow = enabled && solid && m.name !== "floor";
+      m.receiveShadow = enabled && solid;
+    });
+  });
 }
 
 function SceneContent({ snap, layout, selectedId, focus, focusNonce, editing, showLabels, onSelect, onMoveDesk, onSelectDesk, quality }: Props & { quality: "low" | "medium" | "high" }) {
@@ -96,6 +129,8 @@ function SceneContent({ snap, layout, selectedId, focus, focusNonce, editing, sh
   const charRefs = useRef(new Map<string, THREE.Object3D>());
   const [dragId, setDragId] = useState<string | null>(null);
   const { gl, camera, size } = useThree();
+  const shadowRoot = useRef<THREE.Group>(null);
+  useShadowCasting(shadowRoot, quality !== "low");
 
   // Test/automation hook: project a desk's floor position to screen pixels (used by e2e tests).
   useEffect(() => {
@@ -200,6 +235,7 @@ function SceneContent({ snap, layout, selectedId, focus, focusNonce, editing, sh
         smoothTime={0.6}
         dollyToCursor
       />
+      <group ref={shadowRoot}>
       <Building snap={snap} quality={quality} />
 
       {snap.departments.map((d) => {
@@ -263,6 +299,7 @@ function SceneContent({ snap, layout, selectedId, focus, focusNonce, editing, sh
           </group>
         );
       })}
+      </group>
     </>
   );
 }

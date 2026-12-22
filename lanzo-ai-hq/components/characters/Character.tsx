@@ -1,6 +1,7 @@
 "use client";
 /**
- * A stylised AI employee built from primitives (no model download, tiny GPU cost).
+ * An office worker built from primitives (no model download, tiny GPU cost): skin, hair,
+ * a shirt in the employee's colour, trousers, shoes and an ID badge.
  *
  * The animation is a pure function of the employee's stored status:
  *   idle          breathing, glancing around
@@ -8,9 +9,9 @@
  *   working       typing at the desk, screen-facing
  *   communicating walks to the recipient of its latest message and back
  *   waiting       foot tapping, looking around
- *   reviewing     holds a holographic tablet
+ *   reviewing     holds a tablet
  *   completed     a short celebration, then relaxed idle
- *   error         slumped, flickering red visor
+ *   error         slumped, head down
  */
 import * as THREE from "three";
 import { useMemo, useRef } from "react";
@@ -37,7 +38,11 @@ type Props = {
   registerRef?: (id: string, obj: THREE.Object3D | null) => void;
 };
 
-const skin = new THREE.MeshStandardMaterial({ color: "#c7d2fe", roughness: 0.35, metalness: 0.3 });
+const SKIN = ["#f1c9a5", "#e0ac83", "#c68a62", "#a86f4c", "#7d4f34", "#5a3825"];
+const HAIR = ["#1c1410", "#3a2618", "#5e3b22", "#8a5a33", "#b98a57", "#2b2b2b", "#d8c29a"];
+const TROUSERS = ["#2b3140", "#3b3f46", "#4a4237", "#1f2329", "#55606e"];
+const shoeMat = new THREE.MeshStandardMaterial({ color: "#1a1714", roughness: 0.5 });
+const eyeMat = new THREE.MeshStandardMaterial({ color: "#1b1b1f", roughness: 0.2 });
 
 export function Character({ agent, home, heading, walkTarget, selected, isDemoStatus, showLabel, hidden = false, onSelect, registerRef }: Props) {
   const root = useRef<THREE.Group>(null);
@@ -47,16 +52,25 @@ export function Character({ agent, home, heading, walkTarget, selected, isDemoSt
   const armR = useRef<THREE.Group>(null);
   const legL = useRef<THREE.Group>(null);
   const legR = useRef<THREE.Group>(null);
-  const visor = useRef<THREE.MeshBasicMaterial>(null);
   const ring = useRef<THREE.Mesh>(null);
   const orbs = useRef<THREE.Group>(null);
   const tablet = useRef<THREE.Group>(null);
   const walk = useRef({ phase: 0, t: 0, pos: home.clone(), facing: heading, celebrated: 0 });
 
-  const suit = useMemo(() => new THREE.MeshStandardMaterial({ color: "#1e293b", roughness: 0.45, metalness: 0.55, emissive: agent.color, emissiveIntensity: 0.08 }), [agent.color]);
-  const accent = useMemo(() => new THREE.MeshBasicMaterial({ color: agent.color, toneMapped: false }), [agent.color]);
   const statusColor = AGENT_STATUS_META[agent.status].color;
   const phaseSeed = useMemo(() => [...agent.id].reduce((a, c) => a + c.charCodeAt(0), 0) % 100, [agent.id]);
+  // Looks are a fixed function of the employee id, so each person always looks the same.
+  const look = useMemo(() => {
+    const h = [...agent.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+    return {
+      skin: new THREE.MeshStandardMaterial({ color: SKIN[h % SKIN.length], roughness: 0.6 }),
+      hair: new THREE.MeshStandardMaterial({ color: HAIR[(h >>> 3) % HAIR.length], roughness: 0.85 }),
+      shirt: new THREE.MeshStandardMaterial({ color: new THREE.Color(agent.color).lerp(new THREE.Color("#e9e4dc"), 0.35), roughness: 0.85 }),
+      trousers: new THREE.MeshStandardMaterial({ color: TROUSERS[(h >>> 6) % TROUSERS.length], roughness: 0.8 }),
+      badge: new THREE.MeshStandardMaterial({ color: agent.color, roughness: 0.4 }),
+      longHair: ((h >>> 9) & 1) === 1,
+    };
+  }, [agent.id, agent.color]);
 
   useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime + phaseSeed;
@@ -141,10 +155,6 @@ export function Character({ agent, home, heading, walkTarget, selected, isDemoSt
     legL.current.rotation.x = THREE.MathUtils.lerp(legL.current.rotation.x, pose.lL, k);
     legR.current.rotation.x = THREE.MathUtils.lerp(legR.current.rotation.x, pose.lR, k);
 
-    if (visor.current) {
-      const base = st === "error" ? (Math.sin(t * 22) > 0.3 ? 1 : 0.25) : st === "idle" ? 0.55 : 0.85 + Math.sin(t * 4) * 0.15;
-      visor.current.color.set(st === "error" ? "#f87171" : agent.color).multiplyScalar(base);
-    }
     if (ring.current) {
       const s = 1 + (st === "idle" ? 0 : Math.sin(t * 3) * 0.06) + (selected ? 0.15 : 0);
       ring.current.scale.setScalar(s);
@@ -181,68 +191,87 @@ export function Character({ agent, home, heading, walkTarget, selected, isDemoSt
       {/* shadow + status ring */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0]}>
         <planeGeometry args={[1.1, 1.1]} />
-        <meshBasicMaterial map={blobTexture()} color="#000" transparent opacity={0.6} depthWrite={false} />
+        <meshBasicMaterial map={blobTexture()} color="#000" transparent opacity={0.35} depthWrite={false} />
       </mesh>
       <mesh ref={ring} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
-        <ringGeometry args={[0.36, 0.42, 48]} />
-        <meshBasicMaterial color={statusColor} transparent opacity={selected ? 1 : 0.75} toneMapped={false} />
+        <ringGeometry args={[0.38, 0.42, 48]} />
+        <meshBasicMaterial color={statusColor} transparent opacity={selected ? 0.95 : 0.55} />
       </mesh>
 
       <group ref={body}>
-        {/* legs */}
+        {/* legs: trousers and shoes */}
         {[
-          [legL, -0.11],
-          [legR, 0.11],
+          [legL, -0.1],
+          [legR, 0.1],
         ].map(([ref, x]) => (
-          <group key={x as number} ref={ref as React.RefObject<THREE.Group>} position={[x as number, 0.82, 0]}>
-            <mesh position={[0, -0.4, 0]} material={suit}>
-              <capsuleGeometry args={[0.075, 0.62, 4, 10]} />
+          <group key={x as number} ref={ref as React.RefObject<THREE.Group>} position={[x as number, 0.86, 0]}>
+            <mesh position={[0, -0.4, 0]} material={look.trousers}>
+              <capsuleGeometry args={[0.07, 0.66, 4, 10]} />
+            </mesh>
+            <mesh position={[0, -0.82, 0.05]} material={shoeMat}>
+              <boxGeometry args={[0.11, 0.08, 0.26]} />
             </mesh>
           </group>
         ))}
-        {/* torso */}
-        <mesh position={[0, 1.18, 0]} material={suit}>
-          <capsuleGeometry args={[0.21, 0.42, 6, 14]} />
+        {/* hips and torso */}
+        <mesh position={[0, 0.92, 0]} material={look.trousers}>
+          <capsuleGeometry args={[0.17, 0.08, 4, 12]} />
         </mesh>
-        {/* chest light */}
-        <mesh position={[0, 1.28, 0.205]} material={accent}>
-          <boxGeometry args={[0.16, 0.025, 0.01]} />
+        <mesh position={[0, 1.2, 0]} scale={[1, 1, 0.75]} material={look.shirt}>
+          <capsuleGeometry args={[0.2, 0.38, 6, 14]} />
         </mesh>
-        <mesh position={[0, 0.98, 0]} material={accent}>
-          <torusGeometry args={[0.215, 0.012, 6, 32]} />
+        {/* ID badge */}
+        <mesh position={[0.09, 1.26, 0.155]} material={look.badge}>
+          <boxGeometry args={[0.06, 0.08, 0.01]} />
         </mesh>
-        {/* arms */}
+        {/* arms: sleeves and hands */}
         {[
-          [armL, -0.29],
-          [armR, 0.29],
+          [armL, -0.27],
+          [armR, 0.27],
         ].map(([ref, x]) => (
-          <group key={x as number} ref={ref as React.RefObject<THREE.Group>} position={[x as number, 1.45, 0]}>
-            <mesh position={[0, -0.3, 0]} material={suit}>
-              <capsuleGeometry args={[0.06, 0.48, 4, 10]} />
+          <group key={x as number} ref={ref as React.RefObject<THREE.Group>} position={[x as number, 1.44, 0]}>
+            <mesh position={[0, -0.27, 0]} material={look.shirt}>
+              <capsuleGeometry args={[0.058, 0.44, 4, 10]} />
             </mesh>
-            <mesh position={[0, -0.6, 0]} material={skin}>
-              <sphereGeometry args={[0.065, 12, 10]} />
+            <mesh position={[0, -0.57, 0]} material={look.skin}>
+              <sphereGeometry args={[0.055, 12, 10]} />
             </mesh>
           </group>
         ))}
-        {/* head */}
-        <group ref={head} position={[0, 1.66, 0]}>
-          <mesh position={[0, 0.12, 0]} material={skin}>
-            <sphereGeometry args={[0.17, 24, 18]} />
+        {/* head: neck, face, eyes, hair */}
+        <group ref={head} position={[0, 1.62, 0]}>
+          <mesh position={[0, 0, 0]} material={look.skin}>
+            <cylinderGeometry args={[0.05, 0.06, 0.12, 10]} />
           </mesh>
-          <mesh position={[0, 0.14, 0.11]} scale={[1, 0.35, 0.6]}>
-            <sphereGeometry args={[0.15, 20, 12]} />
-            <meshBasicMaterial ref={visor} color={agent.color} toneMapped={false} />
+          <mesh position={[0, 0.16, 0]} scale={[0.92, 1.08, 0.98]} material={look.skin}>
+            <sphereGeometry args={[0.13, 24, 18]} />
           </mesh>
-          <mesh position={[0, 0, 0]} material={suit}>
-            <cylinderGeometry args={[0.07, 0.08, 0.1, 10]} />
+          {[-0.045, 0.045].map((ex) => (
+            <mesh key={ex} position={[ex, 0.17, 0.118]} material={eyeMat}>
+              <sphereGeometry args={[0.015, 8, 6]} />
+            </mesh>
+          ))}
+          <mesh position={[0, 0.115, 0.125]} material={look.skin}>
+            <sphereGeometry args={[0.018, 8, 6]} />
           </mesh>
+          <mesh position={[0, 0.2, -0.012]} scale={[1, 0.85, 1.03]} material={look.hair}>
+            <sphereGeometry args={[0.135, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
+          </mesh>
+          {look.longHair && (
+            <mesh position={[0, 0.1, -0.06]} material={look.hair}>
+              <capsuleGeometry args={[0.11, 0.14, 4, 12]} />
+            </mesh>
+          )}
         </group>
-        {/* reviewing: holo tablet */}
-        <group ref={tablet} position={[0, 1.05, 0.42]} rotation={[-0.9, 0, 0]} visible={false}>
+        {/* reviewing: a tablet */}
+        <group ref={tablet} position={[0, 1.05, 0.38]} rotation={[-0.9, 0, 0]} visible={false}>
           <mesh>
-            <planeGeometry args={[0.42, 0.3]} />
-            <meshBasicMaterial color={agent.color} transparent opacity={0.45} side={THREE.DoubleSide} toneMapped={false} />
+            <boxGeometry args={[0.3, 0.22, 0.012]} />
+            <meshStandardMaterial color="#1d1f23" roughness={0.3} />
+          </mesh>
+          <mesh position={[0, 0, 0.007]}>
+            <planeGeometry args={[0.27, 0.19]} />
+            <meshBasicMaterial color="#cfe3f5" toneMapped={false} />
           </mesh>
         </group>
         {/* thinking: orbiting particles */}
@@ -250,7 +279,7 @@ export function Character({ agent, home, heading, walkTarget, selected, isDemoSt
           {[0, 1, 2, 3].map((i) => (
             <mesh key={i} position={[Math.cos((i / 4) * Math.PI * 2) * 0.3, Math.sin(i * 1.3) * 0.05, Math.sin((i / 4) * Math.PI * 2) * 0.3]}>
               <sphereGeometry args={[0.035, 8, 8]} />
-              <meshBasicMaterial color="#c4b5fd" toneMapped={false} />
+              <meshStandardMaterial color="#f8fafc" roughness={0.4} />
             </mesh>
           ))}
         </group>

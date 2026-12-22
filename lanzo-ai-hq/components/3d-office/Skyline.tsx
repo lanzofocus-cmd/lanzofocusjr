@@ -1,12 +1,13 @@
 "use client";
 /**
- * The world outside: the HQ is floor 50 of a 100-floor tower in a city at night.
+ * The world outside: the HQ is floor 50 of a 100-floor tower in a city at golden hour.
  *
- * Only what is BELOW the office floor of our own tower is drawn (its lit floors down to the
- * street), so nothing ever sits above the camera. Around it: a city of instanced towers whose
- * windows are drawn procedurally in the shader (one draw call, no textures), streets with moving
- * car lights far below, blinking aviation lights, a sky dome with a glowing horizon, and stars.
- * Everything is deterministic (seeded) so the skyline looks the same on every visit.
+ * Only what is BELOW the office floor of our own tower is drawn (its floors down to the
+ * street), so nothing ever sits above the camera. Around it: a city of instanced towers lit by
+ * the low sun, with windows drawn procedurally in the shader (one draw call, no textures) that
+ * reflect the sky, a few already lit inside; streets with traffic and parks far below; blinking
+ * aviation lights; and a sunset sky dome with the sun in it. Everything is seeded, so the
+ * skyline looks the same on every visit.
  */
 import * as THREE from "three";
 import { useEffect, useMemo, useRef } from "react";
@@ -17,6 +18,9 @@ import { FLOOR, FLOOR_NUMBER } from "./Environment";
 const STOREY = 4;
 /** Street level, relative to our office floor (y = 0). */
 export const GROUND_Y = -(FLOOR_NUMBER - 1) * STOREY - 4;
+/** Direction TOWARDS the sun (late afternoon, low in the west). Shared with the office lights. */
+export const SUN_DIR = new THREE.Vector3(-0.8, 0.55, -0.35).normalize();
+const SUN_COLOR = new THREE.Color(1.0, 0.78, 0.55);
 /** No other building closer than this to the HQ, so the camera can never fly into one. */
 const CLEAR_RADIUS = 120;
 
@@ -26,7 +30,6 @@ export function Skyline({ quality }: { quality: Quality }) {
   return (
     <group>
       <SkyDome />
-      {quality !== "low" && <Stars />}
       <Streets />
       <City quality={quality} />
       <OurTower />
@@ -48,6 +51,7 @@ function mulberry32(seed: number) {
 }
 
 const FACADE_VERT = /* glsl */ `
+  uniform vec3 uBase;
   varying vec3 vWorld;
   varying vec3 vNormalW;
   varying vec3 vTint;
@@ -60,7 +64,7 @@ const FACADE_VERT = /* glsl */ `
     vec4 wp = m * vec4(position, 1.0);
     vWorld = wp.xyz;
     vNormalW = normalize(mat3(m) * normal);
-    vTint = vec3(1.0);
+    vTint = uBase;
     #ifdef USE_INSTANCING_COLOR
       vTint = instanceColor;
     #endif
@@ -70,52 +74,76 @@ const FACADE_VERT = /* glsl */ `
   }
 `;
 
-// Windows: a 3.2 m x 4 m grid in world space on every wall; each window is lit or dark by a hash
-// of its cell. Far away the grid would shimmer, so it fades to its average brightness there.
+const SKY_GLSL = /* glsl */ `
+  uniform vec3 uSunDir;
+  uniform vec3 uSunCol;
+  vec3 skyColor(vec3 d) {
+    float y = d.y;
+    vec3 horizon = vec3(0.98, 0.68, 0.46);
+    vec3 mid = vec3(0.62, 0.66, 0.78);
+    vec3 zenith = vec3(0.24, 0.40, 0.66);
+    vec3 col = mix(horizon, mid, smoothstep(0.0, 0.22, y));
+    col = mix(col, zenith, smoothstep(0.2, 0.75, y));
+    float s = max(dot(d, uSunDir), 0.0);
+    col += uSunCol * (pow(s, 6.0) * 0.35 + pow(s, 64.0) * 0.6);
+    return col;
+  }
+`;
+
+// Facades: base material lit by the sun and the sky; a 3.2 m x 4 m window grid in world space.
+// Windows reflect the sky (and glint towards the sun); a few are lit warm inside. Far away the
+// grid would shimmer, so it fades to its average there.
 const FACADE_FRAG = /* glsl */ `
   uniform float uTime;
-  uniform vec3 uGlass;
-  uniform vec3 uLit;
   uniform float uDensity;
   varying vec3 vWorld;
   varying vec3 vNormalW;
   varying vec3 vTint;
+  ${SKY_GLSL}
   #include <fog_pars_fragment>
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   void main() {
     vec3 n = normalize(vNormalW);
+    vec3 v = normalize(vWorld - cameraPosition);
+    float sun = max(dot(n, uSunDir), 0.0);
+    vec3 ambient = vec3(0.36, 0.38, 0.46) * (0.75 + 0.25 * n.y);
+    vec3 wall = vTint * (ambient + uSunCol * sun * 0.95);
     vec3 col;
     if (abs(n.y) > 0.5) {
-      col = uGlass * 0.55; // roofs
+      col = wall * 0.9;
     } else {
       float u = abs(n.x) > 0.5 ? vWorld.z : vWorld.x;
       vec2 cell = vec2(u / 3.2, vWorld.y / ${STOREY.toFixed(1)});
       vec2 id = floor(cell);
       vec2 f = fract(cell);
-      float win = step(0.12, f.x) * step(f.x, 0.88) * step(0.2, f.y) * step(f.y, 0.85);
+      float win = step(0.1, f.x) * step(f.x, 0.9) * step(0.18, f.y) * step(f.y, 0.88);
       float seed = vTint.r * 13.0 + vTint.b * 7.0 + n.x * 3.1 + n.z * 1.7;
-      float on = step(1.0 - uDensity, hash(id + seed));
-      float flicker = 0.9 + 0.1 * sin(uTime * 0.7 + hash(id * 1.3) * 60.0);
-      vec3 lit = uLit * vTint * (0.55 + 0.6 * hash(id * 1.7 + 3.0)) * flicker;
-      vec3 detail = uGlass + win * mix(uGlass * 0.5, lit, on);
-      vec3 average = uGlass + 0.53 * uDensity * uLit * vTint * 0.8;
+      vec3 r = reflect(v, n);
+      vec3 sky = skyColor(normalize(vec3(r.x, abs(r.y), r.z)));
+      float glint = pow(max(dot(r, uSunDir), 0.0), 40.0);
+      vec3 glass = mix(vec3(0.06, 0.08, 0.1), sky, 0.5 + 0.12 * hash(id + seed)) + uSunCol * glint * 1.4;
+      float on = step(1.0 - uDensity, hash(id * 1.3 + seed));
+      vec3 lit = vec3(1.0, 0.8, 0.55) * (0.6 + 0.3 * hash(id * 1.7 + 3.0));
+      vec3 pane = mix(glass, lit, on * 0.85);
+      vec3 detail = mix(wall, pane, win);
+      vec3 average = mix(wall, mix(vec3(0.06, 0.08, 0.1), sky, 0.5), 0.55);
       float far = clamp(length(fwidth(cell)) * 1.6 - 0.3, 0.0, 1.0);
       col = mix(detail, average, far);
-      col += vec3(0.015, 0.04, 0.06) * (1.0 - step(0.07, f.y)) * (1.0 - far); // floor slab lines
+      col *= 1.0 - 0.25 * (1.0 - step(0.06, f.y)) * (1.0 - far); // floor slab lines
     }
     gl_FragColor = vec4(col, 1.0);
     #include <fog_fragment>
   }
 `;
 
-function facadeMaterial(opts: { glass: string; lit: string; density: number }) {
+function facadeMaterial(opts: { base?: string; density: number }) {
   return new THREE.ShaderMaterial({
     vertexShader: FACADE_VERT,
     fragmentShader: FACADE_FRAG,
     fog: true,
     uniforms: THREE.UniformsUtils.merge([
       THREE.UniformsLib.fog,
-      { uTime: { value: 0 }, uGlass: { value: new THREE.Color(opts.glass) }, uLit: { value: new THREE.Color(opts.lit) }, uDensity: { value: opts.density } },
+      { uTime: { value: 0 }, uBase: { value: new THREE.Color(opts.base ?? "#ffffff") }, uDensity: { value: opts.density }, uSunDir: { value: SUN_DIR.clone() }, uSunCol: { value: SUN_COLOR.clone() } },
     ]),
   });
 }
@@ -128,7 +156,7 @@ function useTime(mat: THREE.ShaderMaterial) {
 
 /** The 49 floors below the office, down to the street, plus the office's floor slab. */
 function OurTower() {
-  const mat = useMemo(() => facadeMaterial({ glass: "#060c18", lit: "#bfe9ff", density: 0.55 }), []);
+  const mat = useMemo(() => facadeMaterial({ base: "#8e9aa6", density: 0.12 }), []);
   useTime(mat);
   useEffect(() => () => mat.dispose(), [mat]);
   const w = FLOOR.w + 0.6, d = FLOOR.d + 0.6, h = -GROUND_Y - 0.8;
@@ -140,7 +168,7 @@ function OurTower() {
       {/* the office's own floor slab, with a light line around its edge */}
       <mesh position={[0, -0.4, 0]}>
         <boxGeometry args={[w + 0.4, 0.8, d + 0.4]} />
-        <meshStandardMaterial color="#0a1020" metalness={0.7} roughness={0.35} />
+        <meshStandardMaterial color="#7c848c" metalness={0.3} roughness={0.6} />
       </mesh>
       {[
         [0, (d + 0.4) / 2, w + 0.4, 0.05],
@@ -150,7 +178,7 @@ function OurTower() {
       ].map(([x, z, sx, sz], i) => (
         <mesh key={i} position={[x, -0.15, z]}>
           <boxGeometry args={[sx + 0.02, 0.06, sz + 0.02]} />
-          <meshBasicMaterial color="#22d3ee" toneMapped={false} />
+          <meshStandardMaterial color="#2a2d31" roughness={0.5} metalness={0.6} />
         </mesh>
       ))}
     </group>
@@ -166,7 +194,7 @@ function useCity(quality: Quality): Building[] {
     const rand = mulberry32(5050);
     const radius = quality === "high" ? 760 : quality === "medium" ? 560 : 380;
     const BLOCK = 72, ROAD = 18;
-    const warm = new THREE.Color("#ffd9a8"), cool = new THREE.Color("#a8dcff"), white = new THREE.Color("#f1f5ff");
+    const palette = ["#b9ad9b", "#8f969e", "#6f8296", "#4c5560", "#c4a582", "#d6d2c9", "#7b6a5c"].map((c) => new THREE.Color(c));
     const out: Building[] = [];
     const n = Math.ceil(radius / BLOCK);
     for (let gx = -n; gx <= n; gx++) {
@@ -186,8 +214,7 @@ function useCity(quality: Quality): Building[] {
           const tall = rand() < 0.14;
           const nearBoost = 1 - Math.min(1, dist / radius) * 0.5;
           const h = tall ? 220 + rand() * 200 : (30 + rand() * rand() * 190) * nearBoost + 20;
-          const pick = rand();
-          const tint = (pick < 0.45 ? warm : pick < 0.8 ? cool : white).clone().multiplyScalar(0.85 + rand() * 0.3);
+          const tint = palette[Math.floor(rand() * palette.length)].clone().multiplyScalar(0.88 + rand() * 0.24);
           out.push({ x, z, w, d, h, tint });
         }
       }
@@ -198,7 +225,7 @@ function useCity(quality: Quality): Building[] {
 
 function City({ quality }: { quality: Quality }) {
   const buildings = useCity(quality);
-  const mat = useMemo(() => facadeMaterial({ glass: "#050914", lit: "#ffffff", density: 0.42 }), []);
+  const mat = useMemo(() => facadeMaterial({ density: 0.14 }), []);
   useTime(mat);
   const geo = useMemo(() => new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), []);
   useEffect(() => () => (mat.dispose(), geo.dispose()), [mat, geo]);
@@ -260,24 +287,51 @@ function Beacons({ tops }: { tops: Building[] }) {
 
 /* ------------------------------------------------------------------ streets */
 
+// Streets far below: asphalt with lane markings, pavements, some blocks are parks, and cars
+// (small coloured boxes) moving both ways along every road.
 const STREET_FRAG = /* glsl */ `
   uniform float uTime;
   varying vec3 vWorld;
   #include <fog_pars_fragment>
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  vec3 carColor(float h) {
+    if (h < 0.3) return vec3(0.85);
+    if (h < 0.5) return vec3(0.12);
+    if (h < 0.65) return vec3(0.55, 0.57, 0.6);
+    if (h < 0.78) return vec3(0.6, 0.1, 0.08);
+    if (h < 0.9) return vec3(0.15, 0.25, 0.5);
+    return vec3(0.9, 0.75, 0.2);
+  }
   void main() {
     float B = 72.0;
     vec2 p = vWorld.xz + B * 0.5;
     vec2 m = mod(p, B);
+    vec2 block = floor(p / B);
     float onRoadX = step(m.x, 18.0);
     float onRoadZ = step(m.y, 18.0);
     float road = max(onRoadX, onRoadZ);
-    vec3 col = vec3(0.012, 0.016, 0.03);
-    col += road * vec3(0.10, 0.06, 0.025);
-    // car lights: dots moving along both directions of every street
-    float carsZ = onRoadX * step(0.86, fract((vWorld.z + uTime * 14.0 * (m.x < 9.0 ? 1.0 : -1.0)) / 23.0)) * step(abs(mod(m.x, 9.0) - 4.5), 1.4);
-    float carsX = onRoadZ * step(0.86, fract((vWorld.x + uTime * 12.0 * (m.y < 9.0 ? 1.0 : -1.0)) / 27.0)) * step(abs(mod(m.y, 9.0) - 4.5), 1.4);
-    col += carsZ * (m.x < 9.0 ? vec3(1.0, 0.85, 0.6) : vec3(1.0, 0.18, 0.12));
-    col += carsX * (m.y < 9.0 ? vec3(1.0, 0.85, 0.6) : vec3(1.0, 0.18, 0.12));
+    float park = step(0.82, hash(block));
+    vec3 ground = mix(vec3(0.46, 0.44, 0.41), vec3(0.30, 0.42, 0.24), park);
+    vec3 col = ground;
+    // pavement ring around each block
+    float pave = (1.0 - road) * (1.0 - step(21.0, min(m.x, m.y)));
+    col = mix(col, vec3(0.6, 0.58, 0.55), pave);
+    vec3 asphalt = vec3(0.17, 0.17, 0.18);
+    col = mix(col, asphalt, road);
+    // centre lines (dashed)
+    float dashZ = onRoadX * (1.0 - onRoadZ) * step(abs(m.x - 9.0), 0.15) * step(0.5, fract(vWorld.z / 6.0));
+    float dashX = onRoadZ * (1.0 - onRoadX) * step(abs(m.y - 9.0), 0.15) * step(0.5, fract(vWorld.x / 6.0));
+    col = mix(col, vec3(0.85, 0.8, 0.6), max(dashZ, dashX));
+    // cars
+    float dirZ = m.x < 9.0 ? 1.0 : -1.0;
+    float sZ = (vWorld.z + uTime * 12.0 * dirZ) / 19.0;
+    float carZ = onRoadX * (1.0 - onRoadZ) * step(0.8, fract(sZ)) * step(abs(mod(m.x, 9.0) - 4.5), 1.0) * step(0.45, hash(vec2(floor(sZ), block.x * 3.0 + dirZ)));
+    float dirX = m.y < 9.0 ? 1.0 : -1.0;
+    float sX = (vWorld.x + uTime * 11.0 * dirX) / 23.0;
+    float carX = onRoadZ * (1.0 - onRoadX) * step(0.82, fract(sX)) * step(abs(mod(m.y, 9.0) - 4.5), 1.0) * step(0.45, hash(vec2(floor(sX), block.y * 5.0 + dirX)));
+    col = mix(col, carColor(hash(vec2(floor(sZ), m.x > 9.0 ? 1.0 : 0.0) + block)), carZ);
+    col = mix(col, carColor(hash(vec2(floor(sX), m.y > 9.0 ? 2.0 : 3.0) + block)), carX);
+    col *= vec3(1.0, 0.93, 0.85); // warm late-afternoon light
     gl_FragColor = vec4(col, 1.0);
     #include <fog_fragment>
   }
@@ -290,7 +344,7 @@ function Streets() {
         vertexShader: FACADE_VERT,
         fragmentShader: STREET_FRAG,
         fog: true,
-        uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 } }]),
+        uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 }, uBase: { value: new THREE.Color("#ffffff") } }]),
       }),
     [],
   );
@@ -312,6 +366,7 @@ function SkyDome() {
         side: THREE.BackSide,
         depthWrite: false,
         fog: false,
+        uniforms: { uSunDir: { value: SUN_DIR.clone() }, uSunCol: { value: SUN_COLOR.clone() } },
         vertexShader: /* glsl */ `
           varying vec3 vDir;
           void main() {
@@ -321,16 +376,13 @@ function SkyDome() {
         `,
         fragmentShader: /* glsl */ `
           varying vec3 vDir;
+          ${SKY_GLSL}
           void main() {
-            float y = vDir.y;
-            vec3 zenith = vec3(0.006, 0.01, 0.03);
-            vec3 high = vec3(0.02, 0.05, 0.12);
-            vec3 horizon = vec3(0.16, 0.10, 0.26);
-            vec3 glow = vec3(0.35, 0.16, 0.28);
-            vec3 col = mix(horizon, high, smoothstep(0.02, 0.25, y));
-            col = mix(col, zenith, smoothstep(0.25, 0.8, y));
-            col += glow * exp(-abs(y) * 22.0) * 0.6;   // city glow on the horizon
-            col = mix(col, vec3(0.03, 0.035, 0.06), smoothstep(0.0, -0.12, y)); // haze below
+            vec3 d = normalize(vDir);
+            vec3 col = skyColor(vec3(d.x, max(d.y, 0.0), d.z));
+            float s = dot(d, uSunDir);
+            col = mix(col, vec3(1.0, 0.95, 0.82) * 1.6, smoothstep(0.9991, 0.9995, s)); // the sun
+            col = mix(col, vec3(0.78, 0.62, 0.52), smoothstep(0.0, -0.08, d.y));      // haze below
             gl_FragColor = vec4(col, 1.0);
           }
         `,
@@ -340,26 +392,7 @@ function SkyDome() {
   useEffect(() => () => mat.dispose(), [mat]);
   return (
     <mesh material={mat} renderOrder={-1}>
-      <sphereGeometry args={[1800, 32, 16]} />
+      <sphereGeometry args={[1800, 48, 24]} />
     </mesh>
-  );
-}
-
-function Stars() {
-  const geo = useMemo(() => {
-    const rand = mulberry32(42);
-    const pts: number[] = [];
-    for (let i = 0; i < 700; i++) {
-      const u = rand() * Math.PI * 2, y = 0.15 + rand() * 0.85;
-      const r = Math.sqrt(1 - y * y);
-      pts.push(Math.cos(u) * r * 1700, y * 1700, Math.sin(u) * r * 1700);
-    }
-    return new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
-  }, []);
-  useEffect(() => () => geo.dispose(), [geo]);
-  return (
-    <points geometry={geo}>
-      <pointsMaterial color="#cbd5e1" size={1.6} sizeAttenuation={false} fog={false} transparent opacity={0.8} depthWrite={false} />
-    </points>
   );
 }
