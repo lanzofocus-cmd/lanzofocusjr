@@ -441,7 +441,7 @@ T.gridrocket = (P) => {
     // man
     const tk = Math.max(0, t - 1.75); let mz = t < 9.0 ? .5 * (1 - Math.exp(-tk * 40)) * Math.exp(-tk * 3.2) : 0, my = 0, tilt = t < 9.0 ? -.12 * Math.exp(-tk * 4) * (t > 1.75 ? 1 : 0) : 0, spin = 0;
     if (t >= 9.0) { let y = 0, vy = 5.2, z = 0, vz = 11, e2 = 0; const dt = 1 / 240; while (e2 < t - 9.0) { vy -= 9.8 * dt; y += vy * dt; z += vz * dt; if (y < 0) { y = 0; vy = Math.abs(vy) * .35; vz *= .8 } e2 += dt } mz = z; my = y; spin = Math.min(t - 9.0, 1.2) * 5.5 }
-    f.position.set(-1.2, my, mz); f.rotation.x = spin + tilt; const fire = false; lau.position.z = -.55 + (t < 9 ? f.position.z : 0); lau.visible = t < 6.9;
+    { const a = spin + tilt; f.position.set(-1.2, my + (t >= 9 ? 1 - Math.cos(a) : 0), mz - (t >= 9 ? Math.sin(a) : 0)); f.rotation.x = a; } const fire = false; lau.position.z = -.55 + (t < 9 ? f.position.z : 0); lau.visible = t < 6.9;
     f.rotation.y = t < 6.9 ? Math.PI : Math.PI + .12 * Math.sin(t * 2) * (t < 9 ? 1 : 0); f.userData.update(t, t < 6.9 ? 'aim' : (t < 9 ? 'shake' : 'limp'), { recoil: t > 1.75 ? Math.exp(-(t - 1.75) * 5) : 0 });
     // rockets
     const pa = pathA(t), da = pathA(t + .03).sub(pathA(t - .03)).normalize(); const showA = t >= 1.7 && t < 4.95; place(rA, pa, da.lengthSq() ? da : new V3(0, 0, -1), trailA, flameA, t, showA); if (showA) trail(trailA, pathA, t, 1.7);
