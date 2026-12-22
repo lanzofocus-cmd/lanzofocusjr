@@ -11,6 +11,12 @@ OUTNAME=$(python3 -c "import ast,sys;t=ast.parse(open('$PROJ/scenes.py').read())
 MUSIC=$(python3 -c "import ast;t=ast.parse(open('$PROJ/scenes.py').read());print(([n.value.value for n in t.body if isinstance(n,ast.Assign) and isinstance(n.targets[0],ast.Name) and n.targets[0].id=='MUSIC']+[''])[0])")
 FORMAT=$(python3 -c "import ast;t=ast.parse(open('$PROJ/scenes.py').read());print(([n.value.value for n in t.body if isinstance(n,ast.Assign) and isinstance(n.targets[0],ast.Name) and n.targets[0].id=='FORMAT']+[''])[0])")
 if [ "$FORMAT" = "9:16" ]; then export LF_VERTICAL=1; fi
+# optional MOTION = "<story>" in scenes.py: motion/<story>.js draws full frames into <project>/motion/frames
+MOTION=$(python3 -c "import ast;t=ast.parse(open('$PROJ/scenes.py').read());print(([n.value.value for n in t.body if isinstance(n,ast.Assign) and isinstance(n.targets[0],ast.Name) and n.targets[0].id=='MOTION']+[''])[0])")
+if [ -n "$MOTION" ]; then
+  python3 motion/prep.py "$PROJ"
+  NODE_PATH=$(npm root -g) node motion/render.js "$PROJ" "$MOTION"
+fi
 mkdir -p output
 TMP=$(mktemp -d)
 MUVOL=0.6

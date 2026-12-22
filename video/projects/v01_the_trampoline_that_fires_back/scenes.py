@@ -1,11 +1,13 @@
-"""Video 336: bounce back. Rocket-and-trampoline cold hook, then the glowing stick figure story (style of the user's TikTok reference).
-No names, no studies: it talks to "you"."""
+"""Video 336: bounce back. The intro (rocket-and-trampoline hook, then "come back is you"), and from the beat drop an
+animated story in the style of the user's battery-explainer reference (motion/v01.js). No names, no studies: it talks to "you"."""
 import os, json
+from PIL import Image
 from vkit import make
 FORMAT = "9:16"
 TITLE = ('THE ONE WHO NEEDS', "TO COME BACK IS YOU")
 OUTPUT = "336_The_One_Who_Needs_To_Come_Back_Is_You_9x16.mp4"
 MUSIC = "viral"
+MOTION = "v01"   # everything from the drop on: motion/v01.js (build.sh renders its frames)
 INTRO = 0.3
 SILENT_SECONDS = 0.8
 DROP_LINE = 2   # the song's drop hits as the stick-figure story starts (like the reference)
@@ -41,24 +43,18 @@ LINES, SCENES, SPEC, HOOK, FOLLOW_SUB, _ = make(RAW, CFG, INTRO)
 DROP_LEAD = 0.75   # the drop plays alone this long before the voice comes back
 PAUSES = {0: 0.25, 1: 1.1, 2: 0.3, 3: 0.3, 4: 0.3, 5: 0.35, 6: 0.3, 7: 0.3, 8: 0.25}
 import stickkit as K, wordtimes as _wt
-from infokit import RED, SOFT
+from infokit import RED
 from render import WHITE
-G = K.GOLD
 _tm = json.load(open(os.path.join(DIR, "timings.json")))
 _w = _wt.line_word_times(DIR, LINES, _tm["segments"], _tm["intro"]) or [None] * len(LINES)
-_S = [
-    (K.sc_you, [(0, "", "", WHITE), (0, "but what really needs to", "COME BACK,", WHITE), (8, "", "IS YOU.", RED), (10, "", "YEAH, YOU.", WHITE), (12, "", "DON'T SCROLL.", RED)]),
-    (K.sc_plans, [(0, "you used to wake up with", "PLANS.", WHITE), (8, "now you just", "GET THROUGH THE DAY.", RED)]),
-    (K.sc_read, [(0, "you used to", "TEXT FIRST.", WHITE), (5, "now you leave people", "ON READ.", RED)]),
-    (K.sc_say, [(0, "you used to say", "", WHITE), (4, "you used to say", '"WATCH ME."', G), (6, "now you say", "", RED), (9, "now you say", '"MAYBE LATER."', RED)]),
-    (K.sc_sink, [(0, "one bad week", "", WHITE), (4, "became a", "BAD MONTH.", WHITE), (7, "and you started thinking", "", WHITE), (11, "", '"THIS IS JUST WHO I AM."', RED)]),
-    (K.sc_not, [(0, "", "IT'S", WHITE), (1, "", "IT'S NOT.", G)]),
-    (K.sc_tramp, [(0, "a trampoline", "GOES DOWN", WHITE), (4, "before it", "SENDS YOU UP.", G), (9, "", "THE DEEPER YOU SINK,", WHITE), (13, "", "THE HARDER IT THROWS YOU BACK.", G)]),
-    (K.sc_monday, [(0, "so don't wait for", "", WHITE), (5, "", "GET UP.", WHITE), (7, "", "REPLY.", WHITE), (11, "", "OPEN THAT BOOK.", G)]),
-    (K.sc_bounce, [(0, "that's your", "FIRST BOUNCE.", G)]),
-]
-for _i, (_f, _c) in enumerate(_S):
-    SCENES[1 + _i] = K.scene(_f, LINES[1 + _i], _c, times=_w[1 + _i])
-# the cut snaps back to the drop, 0.35 s earlier than usual: keep the word timing on the voice
-SCENES[2] = (lambda f: (lambda d, t, dur: f(d, max(0.0, t - (DROP_LEAD - 0.15)), dur)))(SCENES[2])
+SCENES[1] = K.scene(K.sc_you, LINES[1], [(0, "", "", WHITE), (0, "but what really needs to", "COME BACK,", WHITE), (8, "", "IS YOU.", RED),
+                                          (10, "", "YEAH, YOU.", WHITE), (12, "", "DON'T SCROLL.", RED)], times=_w[1])
+
+
+def _motion(d, T, dur):   # a full frame rendered by motion/render.js, picked by video time
+    d._image.paste(Image.open(os.path.join(DIR, "motion", "frames", "%05d.jpg" % round(T * 30))).convert("RGBA"), (0, 0))
+
+
+_motion.raw = True   # render.py passes video time and adds no fade, push-in or glow of its own
+SCENES[2:] = [_motion] * (len(SCENES) - 2)
 SPEC = [(l, sc, a) for (l, _s, a), sc in zip(SPEC, SCENES)]

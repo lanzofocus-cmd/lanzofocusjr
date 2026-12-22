@@ -600,10 +600,11 @@ def main():
         T = fi / FPS
         layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         d = ImageDraw.Draw(layer)
-        zoom = 1.0
+        zoom, raw = 1.0, False
         for name, st, en, fn in windows:
             if st <= T < en:
-                fn(d, T - st, en - st)
+                raw = getattr(fn, "raw", False)   # pre-rendered full frames (motion/render.js): video time, no extra styling
+                fn(d, T if raw else T - st, en - st)
                 fade_in = 1.0 if name == "hook" or (punch and abs(st - drop) < .01) else ramp(T - st, 0, 0.25)  # the hook is visible from frame 0
                 nxt = [w for w in windows if w[1] >= en - 1e-6][:1]
                 seam = name == "hook" and nxt and nxt[0][0] == "hook"  # cold open -> hook is one continuous shot
@@ -615,6 +616,8 @@ def main():
                 break
         else:
             fade = 0
+        if raw:
+            fade, zoom = 1.0, 1.0
         kick, flash = 0.0, 0.0
         if beats:
             past = [b for b in beats if b <= T]
@@ -642,12 +645,12 @@ def main():
         if fade < 1:
             layer.putalpha(layer.getchannel("A").point(lambda v, f=fade: int(v * f)))
         # glow: blurred copy of the white content added underneath
-        small = layer.resize((W // 4, H // 4), Image.BILINEAR).filter(ImageFilter.GaussianBlur(6))
-        glow = small.resize((W, H), Image.BILINEAR)
         frame = bg.copy().convert("RGBA")
-        ga = glow.getchannel("A").point(lambda v, g=0.9 + 0.5 * kick: min(255, int(v * g)))
-        glow.putalpha(ga)
-        frame.alpha_composite(glow)
+        if not raw:
+            small = layer.resize((W // 4, H // 4), Image.BILINEAR).filter(ImageFilter.GaussianBlur(6))
+            glow = small.resize((W, H), Image.BILINEAR)
+            glow.putalpha(glow.getchannel("A").point(lambda v, g=0.9 + 0.5 * kick: min(255, int(v * g))))
+            frame.alpha_composite(glow)
         frame.alpha_composite(layer)
         if flash > 0.01:
             frame = Image.blend(frame, Image.new("RGBA", (W, H), (255, 255, 255, 255)), min(0.6, flash) * 0.5)

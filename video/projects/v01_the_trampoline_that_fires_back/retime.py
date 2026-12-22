@@ -21,8 +21,10 @@ json.dump([{"template": "v01clean", "params": {"anchors": anchors, "grid": 1}, "
 sfx = [["thump", fire, .8], ["whoosh", fire + .05, .45], ["boing", hit + .2, .75], ["boing", launch, .55], ["whoosh", back, .55], ["boom", boom, .75]]
 for i in (2, 3, 4):
     sfx.append(["pop", at("now", i), .45])
-for i, k in ((5, "month"), (8, "get"), (8, "reply"), (8, "open")):
-    sfx.append(["pop", at(k, i), .4])
-sfx += [["boing", at("harder", 7), .6], ["ding", seg[9][0] + .2, .3]]
+sfx += [["pop", at("month", 5), .45], ["thump", at("who", 5), .8],   # the stamp
+        ["boom", at("not", 6), .6], ["boing", at("throws", 7), .75]]    # the card rips, the launch
+for k, dt in (("get", .34), ("message", .08), ("book", .1)):           # the ticks on the to-do cards
+    sfx.append(["ding", at(k, 8) + dt, .3])
+sfx += [["ding", at("bounce", 9), .35], ["pop", at("more", 10), .4]]
 json.dump(sfx, open(P + "/sfx.json", "w"))
 print("hook", tot, "drop line starts", seg[2][0], anchors)

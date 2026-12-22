@@ -14,8 +14,15 @@
 - Open with a spoken hook almost immediately; keep wording simple and end on a question the viewer asks themselves.
 - Videos about the trampoline say "trampoline", never "spring".
 
-## Story style (user's TikTok reference)
-- Short rocket/trampoline hook (~4 s), then a glowing stick figure on black (`video/stickkit.py`), big word-synced headlines.
+## Story style
+- Intro (structure from the user's TikTok reference): rocket/trampoline 3D hook, then "come back is you" on black, up to the
+  beat drop. When the user asks to change the animation, they mean the part after the intro: leave the intro as it is.
+- From the drop: the animation style of the user's battery-explainer video, in `video/motion/` (`MOTION = "<story>"` in
+  scenes.py; `build.sh` renders it): warm near-black, glowing line art, one red accent (gold for the comeback), counting
+  numbers, gauges, chat screens, sliding camera, small captions, a "YOU" battery and a little glowing "you" character.
+  All drawn: the user rejected ultra-realistic (AI-generated) photos.
+- `motion/<story>.js` is written per video: one panel per phrase, every move tied to a word time (`cue(line, word)`).
+  Preview frames: `NODE_PATH=$(npm root -g) node motion/render.js projects/<p> <story> 9.2,12.5` (after `motion/prep.py`).
 - Talk to "you" ("You used to... Now you..."). No names, no studies, nothing nerdy. Male voice `am_michael` for this style.
 
 ## Music
