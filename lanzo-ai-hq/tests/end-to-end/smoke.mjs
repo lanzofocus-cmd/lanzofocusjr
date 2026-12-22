@@ -107,7 +107,7 @@ try {
 
   await hq("/api/demo", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "reset" }) });
 
-  for (const p of ["/dashboard", "/monitor", "/notifications", "/employees", "/tasks", "/communications", "/deliverables", "/approvals", "/analytics", "/costs", "/company", "/settings", "/employees/agent-researcher"]) {
+  for (const p of ["/dashboard", "/monitor", "/notifications", "/employees", "/tasks", "/communications", "/deliverables", "/approvals", "/analytics", "/costs", "/company", "/settings", "/employees/agent-researcher", "/library", "/calendar"]) {
     await step(`page ${p} renders`, async () => {
       await page.goto(URL + p);
       await page.locator("h1").first().waitFor({ timeout: 15000 });
@@ -181,6 +181,24 @@ try {
   await step("invalid input is rejected with 422", async () => {
     const r = await hq("/api/tasks", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "", idempotency_key: "x" }) });
     assert.equal(r.status, 422);
+  });
+
+  await step("idea inbox sends an idea to the Manager and the library", async () => {
+    await page.goto(URL + "/library");
+    await page.getByTestId("idea-button").click();
+    await page.getByTestId("idea-text").fill("E2E idea: rest is a skill");
+    await page.getByTestId("idea-send").click();
+    await page.getByText("E2E idea: rest is a skill").first().waitFor();
+    const s = await api("/api/state");
+    const v = s.videos.find((x) => x.title === "E2E idea: rest is a skill");
+    assert.equal(v.status, "idea");
+    assert.equal(s.tasks.find((t) => t.id === v.task_id).assigned_agent_id, "agent-manager");
+  });
+
+  await step("tick a video as posted in the library", async () => {
+    await page.goto(URL + "/library");
+    await page.locator('[data-video="video-demo-2"]').getByTestId("posted-tick").check();
+    await page.waitForFunction(async () => (await (await fetch("/api/state")).json()).data.videos.find((v) => v.id === "video-demo-2").status === "posted");
   });
 
   await step("decide an approval", async () => {

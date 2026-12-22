@@ -13,7 +13,9 @@ const STATUS_COLOR = { pending: "#fbbf24", approved: "#34d399", rejected: "#f871
 export default function Approvals() {
   const snap = useHQ((s) => s.snap);
   const [target, setTarget] = useState<string | null>(null);
-  const [swipe, setSwipe] = useState(true);
+  // Swipe cards by default on touch screens (phones, iPads); the full list on desktop.
+  const [swipe, setSwipe] = useState(false);
+  useEffect(() => setSwipe(window.matchMedia("(pointer: coarse)").matches), []);
   const loaded = !!snap;
   useEffect(() => {
     if (!target || !loaded) return;

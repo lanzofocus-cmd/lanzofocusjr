@@ -89,7 +89,7 @@ NEXT_PUBLIC_SUPABASE_URL=... NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=... SUPABASE_S
 1. You create a **staging** Supabase project and add its connection string as a Codespaces
    secret (`docs/staging.md`).
 2. `npm run staging:migrate` applies the 5 migrations to staging only. `npm run staging:test`
-   then runs the 40 RLS and permission checks. They cover: anonymous visitors see nothing; a
+   then runs the 42 RLS and permission checks. They cover: anonymous visitors see nothing; a
    signed-in non-member sees nothing; the CEO reads everything but cannot write server-only tables
    or call budget functions; viewers are read-only; raising limits or resuming spending from a
    browser session is refused; finished tasks never change.

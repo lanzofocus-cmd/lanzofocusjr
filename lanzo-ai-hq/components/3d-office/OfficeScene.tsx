@@ -10,7 +10,8 @@ import { CameraControls, AdaptiveDpr, PerformanceMonitor } from "@react-three/dr
 import { EffectComposer, Bloom, Vignette } from "@react-three/postprocessing";
 import type { HQSnapshot, OfficeState } from "@/lib/database/schema";
 import { Building, FLOOR } from "./Environment";
-import { Skyline, SUN_DIR } from "./Skyline";
+import { Skyline } from "./Skyline";
+import { applyDaylight, daylightAt, hazeColor, localHours } from "./daylight";
 import { DepartmentZone } from "@/components/departments/DepartmentZone";
 import { Workstation } from "@/components/workstations/Workstation";
 import { Character } from "@/components/characters/Character";
@@ -30,6 +31,10 @@ type Props = {
   onSelectDesk: (id: string) => void;
   /** Quality after device capping (lib/utilities/device.ts). */
   quality: "low" | "medium" | "high";
+  /** Local hour to show (0-24) instead of the live clock, or null/undefined for live. */
+  hours?: number | null;
+  /** Agent id whose desk gets the employee-of-the-week trophy. */
+  trophyFor?: string | null;
 };
 
 const OVERVIEW = { pos: new THREE.Vector3(0, 19, 26), target: new THREE.Vector3(0, 0, -2.5) };
@@ -54,12 +59,12 @@ export default function OfficeScene(props: Props) {
       data-testid="office-canvas"
     >
       <color attach="background" args={["#d9a985"]} />
-      {/* Late-afternoon haze over the city: the office (within ~60 m) stays clear, the skyline fades out. */}
+      {/* Haze over the city: the office (within ~60 m) stays clear, the skyline fades out. Its colour follows the time of day. */}
       <fog attach="fog" args={["#d4ab8d", 180, q === "low" ? 850 : 1500]} />
       {/* Step down only after a sustained drop, not a single slow moment while the scene loads. */}
       <PerformanceMonitor bounds={() => [30, 55]} onDecline={() => setDegraded(true)} />
       <AdaptiveDpr pixelated={false} />
-      <Lights quality={q} />
+      <Lights quality={q} timeZone={props.snap.settings.timezone} hours={props.hours} />
       <Skyline quality={q} />
       <Suspense fallback={null}>
         <SceneContent {...props} quality={q} />
@@ -74,16 +79,51 @@ export default function OfficeScene(props: Props) {
   );
 }
 
-/** Late-afternoon sun through the windows (with real shadows above "low"), sky fill and warm interior lights. */
-function Lights({ quality }: { quality: string }) {
-  const sun = useMemo(() => SUN_DIR.clone().multiplyScalar(70), []);
+/**
+ * Sun (or moon) through the windows with real shadows above "low", sky fill and the office's own
+ * ceiling lights, all following the local time of day (daylight.ts). Updates twice a minute.
+ */
+function Lights({ quality, timeZone, hours }: { quality: string; timeZone: string; hours?: number | null }) {
   const map = quality === "high" ? 4096 : 2048;
+  const sun = useRef<THREE.DirectionalLight>(null);
+  const hemi = useRef<THREE.HemisphereLight>(null);
+  const fill = useRef<THREE.DirectionalLight>(null);
+  const amb = useRef<THREE.AmbientLight>(null);
+  const lamps = useRef<(THREE.PointLight | null)[]>([]);
+  const last = useRef(-1);
+  const { scene } = useThree();
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    if (last.current >= 0 && t - last.current < 30 && hours == null) return;
+    if (last.current >= 0 && t - last.current < 0.5) return;
+    last.current = t;
+    const d = daylightAt(hours ?? localHours(new Date(), timeZone));
+    applyDaylight(d);
+    const day = 1 - d.night;
+    if (sun.current) {
+      sun.current.position.copy(d.dir).multiplyScalar(70);
+      sun.current.color.copy(d.sunColor);
+      sun.current.intensity = 0.35 + 3.05 * day;
+    }
+    if (hemi.current) {
+      hemi.current.color.set("#ffe9d2").lerp(new THREE.Color("#5b6c96"), d.night);
+      hemi.current.groundColor.set("#6d5c4c").lerp(new THREE.Color("#2a2420"), d.night);
+      hemi.current.intensity = 0.4 + 0.2 * day;
+    }
+    if (fill.current) fill.current.intensity = 0.1 + 0.25 * day;
+    if (amb.current) amb.current.intensity = quality === "low" ? 0.15 + 0.35 * d.night : 0.15;
+    for (const l of lamps.current) if (l) l.intensity = 4 + 2.5 * d.night;
+    const haze = hazeColor(d);
+    if (scene.fog instanceof THREE.Fog) scene.fog.color.copy(haze);
+    if (scene.background instanceof THREE.Color) scene.background.copy(haze);
+  });
   return (
     <>
-      <hemisphereLight args={["#ffe9d2", "#6d5c4c", 0.6]} />
-      <ambientLight intensity={0.15} color="#ffffff" />
+      <hemisphereLight ref={hemi} args={["#ffe9d2", "#6d5c4c", 0.6]} />
+      <ambientLight ref={amb} intensity={0.15} color="#ffffff" />
       <directionalLight
-        position={sun.toArray()}
+        ref={sun}
+        position={[-56, 38, -24]}
         intensity={3.4}
         color="#ffc995"
         castShadow={quality !== "low"}
@@ -98,15 +138,14 @@ function Lights({ quality }: { quality: string }) {
         shadow-bias={-0.0004}
         shadow-normalBias={0.03}
       />
-      <directionalLight position={[40, 30, 50]} intensity={0.35} color="#b9d3ff" />
-      {quality !== "low" && (
-        <>
-          <pointLight position={[-13, 3.6, 1]} color="#ffdcb4" intensity={4} distance={16} />
-          <pointLight position={[0, 3.6, 1]} color="#ffdcb4" intensity={4} distance={16} />
-          <pointLight position={[13, 3.6, 1]} color="#ffdcb4" intensity={4} distance={16} />
-          <pointLight position={[0, 3.6, 11]} color="#ffdcb4" intensity={4} distance={18} />
-        </>
-      )}
+      <directionalLight ref={fill} position={[40, 30, 50]} intensity={0.35} color="#b9d3ff" />
+      {quality !== "low" &&
+        [
+          [-13, 3.6, 1, 16],
+          [0, 3.6, 1, 16],
+          [13, 3.6, 1, 16],
+          [0, 3.6, 11, 18],
+        ].map(([x, y, z, dist], i) => <pointLight key={i} ref={(l) => void (lamps.current[i] = l)} position={[x, y, z]} color="#ffdcb4" intensity={4} distance={dist} />)}
     </>
   );
 }
@@ -125,7 +164,7 @@ function useShadowCasting(root: React.RefObject<THREE.Group | null>, enabled: bo
   });
 }
 
-function SceneContent({ snap, layout, selectedId, focus, focusNonce, editing, showLabels, onSelect, onMoveDesk, onSelectDesk, quality }: Props & { quality: "low" | "medium" | "high" }) {
+function SceneContent({ snap, layout, selectedId, focus, focusNonce, editing, showLabels, onSelect, onMoveDesk, onSelectDesk, quality, trophyFor }: Props & { quality: "low" | "medium" | "high" }) {
   const controls = useRef<CameraControls>(null);
   const charRefs = useRef(new Map<string, THREE.Object3D>());
   const [dragId, setDragId] = useState<string | null>(null);
@@ -279,6 +318,7 @@ function SceneContent({ snap, layout, selectedId, focus, focusNonce, editing, sh
               position={[ws.x, 0, ws.z]}
               rotation={ws.rot}
               selected={selectedId === a.id}
+              trophy={trophyFor === a.id}
               editing={editing}
               dragging={dragId === a.id}
               onPointerDown={

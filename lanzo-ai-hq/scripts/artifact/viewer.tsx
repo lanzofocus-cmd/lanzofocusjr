@@ -10,6 +10,9 @@ import OfficeScene, { type Focus } from "@/components/3d-office/OfficeScene";
 import type { HQSnapshot } from "@/lib/database/schema";
 import { AGENT_STATUS_META } from "@/lib/utilities/status";
 import { deviceClass, effectiveQuality, lowPower } from "@/lib/utilities/device";
+import { employeeOfWeek } from "@/lib/utilities/content";
+
+const TIMES = { live: null, morning: 7.6, noon: 12.5, sunset: 16.9, night: 21.5 } as const;
 
 declare const __SNAPSHOT__: HQSnapshot;
 const snap = __SNAPSHOT__;
@@ -18,6 +21,8 @@ function App() {
   const [selectedId, setSelected] = useState<string | null>(null);
   const [focus, setFocus] = useState<Focus>({ kind: "overview" });
   const [nonce, setNonce] = useState(0);
+  const [time, setTime] = useState<keyof typeof TIMES>("live");
+  const trophy = useMemo(() => employeeOfWeek(snap), []);
   useEffect(() => document.getElementById("loading")?.remove(), []);
   const quality = useMemo(() => effectiveQuality(snap.settings.graphics_quality, "auto", deviceClass(), lowPower()), []);
   const go = (f: Focus) => {
@@ -47,11 +52,20 @@ function App() {
           onMoveDesk={() => {}}
           onSelectDesk={() => {}}
           quality={quality}
+          hours={TIMES[time]}
+          trophyFor={trophy?.agentId ?? null}
         />
       </div>
       <header>
         <h1>LANZO HQ <span>· floor 50 of 100</span></h1>
         <nav>
+          <select aria-label="Time of day" value={time} onChange={(e) => setTime(e.target.value as keyof typeof TIMES)}>
+            <option value="live">Live time</option>
+            <option value="morning">Morning</option>
+            <option value="noon">Midday</option>
+            <option value="sunset">Sunset</option>
+            <option value="night">Night</option>
+          </select>
           <button className={focus.kind === "overview" ? "on" : ""} onClick={() => { setSelected(null); go({ kind: "overview" }); }}>Overview</button>
           {snap.departments.map((d) => (
             <button key={d.id} className={focus.kind === "dept" && focus.id === d.id ? "on" : ""} style={{ borderColor: d.color }} onClick={() => { setSelected(null); go({ kind: "dept", id: d.id }); }}>

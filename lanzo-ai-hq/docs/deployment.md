@@ -19,7 +19,7 @@ with paid AI execution off**.
     than `STAGING_PROJECT_REF`;
   - `SUPABASE_DB_CA_CERT` is missing (TLS to the database must be verified);
   - `HQ_PUBLIC_ORIGIN` is not `https://…`, or `HQ_TRUST_PROXY` is not `1`;
-  - with `--live`: a table is missing or any of the 40 database security checks fails.
+  - with `--live`: a table is missing or any of the 42 database security checks fails.
 
   It **warns** until the owner password is set. The first sign-in with the setup credential sets
   it, so sign in immediately after the first deploy.
@@ -35,6 +35,7 @@ with paid AI execution off**.
 | `HQ_TRUST_PROXY` | `1` |
 | `HQ_BOOTSTRAP_PASSWORD` | setup credential (**secret**). Delete it after your first sign-in |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (**secret**), `VAPID_SUBJECT` | optional, for phone push |
+| `HQ_CRON_TOKEN` | optional (**secret**, 24+ random characters): lets a free scheduler such as cron-job.org call `POST /api/brief/tick` with header `x-cron-token` every 15 minutes, so the morning brief arrives (and the free host wakes up) even when the app is closed |
 | `STAGING_PROJECT_REF`, `PRODUCTION_PROJECT_REF` | only where you run the pre-deploy check |
 
 Never set on the web host: `ANTHROPIC_API_KEY`, `HQ_AI_EXECUTION`. The web app does not need
@@ -61,6 +62,9 @@ Render settings: New → Web Service → this repository, branch `claude/dreamy-
 root directory `lanzo-ai-hq`, language Docker, instance type Free, health check path `/api/health`.
 
 ## Deploy steps (only after you approve the host and its cost)
+
+0. Apply new migrations to staging first: `npm run staging:migrate` in the codespace (the content
+   studio added `20261222000000_content_studio.sql`: videos, channel stats, morning brief).
 
 1. Create the service from this repository's `lanzo-ai-hq` folder. The host detects the Dockerfile.
 2. Add the variables above in the host's settings (encrypted variables, never in the repository).

@@ -1,7 +1,7 @@
 "use client";
 /** Office page: the 3D scene plus the HUD (camera presets, layout editor, profile drawer, feed). */
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, useHQ } from "@/lib/database/client";
 import type { OfficeState } from "@/lib/database/schema";
 import type { Focus } from "./OfficeScene";
@@ -9,12 +9,23 @@ import { EmployeeProfile } from "@/components/employee-panels/EmployeeProfile";
 import { Button, DemoTag, Icon } from "@/components/ui/primitives";
 import { AGENT_STATUS_META, timeAgo } from "@/lib/utilities/status";
 import { FloorPlan } from "./FloorPlan";
+import { startAmbience } from "./ambience";
+import { daylightAt, localHours } from "./daylight";
+import { employeeOfWeek } from "@/lib/utilities/content";
 import { deviceClass, effectiveQuality, graphicsChoice, hasWebGL, lowPower, setGraphicsChoice, type DeviceClass, type GraphicsChoice } from "@/lib/utilities/device";
 
 const OfficeScene = dynamic(() => import("./OfficeScene"), {
   ssr: false,
   loading: () => <Loading />,
 });
+
+const TIME_PRESETS = {
+  morning: { label: "Morning", h: 7.6 },
+  noon: { label: "Midday", h: 12.5 },
+  sunset: { label: "Sunset", h: 16.9 },
+  night: { label: "Night", h: 21.5 },
+} as const;
+type TimeMode = "live" | keyof typeof TIME_PRESETS;
 
 function Loading() {
   return (
@@ -41,6 +52,33 @@ export function OfficeView() {
   const [dev, setDev] = useState<{ cls: DeviceClass; webgl: boolean; weak: boolean } | null>(null);
   const [view, setView] = useState<"3d" | "2d">("3d");
   const [gfx, setGfx] = useState<GraphicsChoice>("auto");
+  const [timeMode, setTimeMode] = useState<TimeMode>("live");
+  const [sound, setSound] = useState(false);
+  const [clock, setClock] = useState("");
+  const ambience = useRef<ReturnType<typeof startAmbience>>(null);
+  const tz = snap?.settings.timezone ?? "Asia/Manila";
+  const working = snap?.agents.filter((a) => !["idle", "completed", "error"].includes(a.status)).length ?? 0;
+  useEffect(() => {
+    const tick = () => setClock(new Date().toLocaleTimeString("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }));
+    tick();
+    const t = setInterval(tick, 30_000);
+    return () => clearInterval(t);
+  }, [tz]);
+  useEffect(() => {
+    const h = timeMode === "live" ? localHours(new Date(), tz) : TIME_PRESETS[timeMode].h;
+    ambience.current?.setActivity(working, daylightAt(h).night);
+  }, [working, timeMode, tz, sound]);
+  useEffect(() => () => ambience.current?.stop(), []);
+  const toggleSound = () => {
+    if (ambience.current) {
+      ambience.current.stop();
+      ambience.current = null;
+      setSound(false);
+    } else {
+      ambience.current = startAmbience();
+      setSound(!!ambience.current);
+    }
+  };
 
   const go = useCallback((f: Focus) => {
     setFocus(f);
@@ -82,6 +120,7 @@ export function OfficeView() {
   }, [snap]);
 
   if (!snap || !dev) return <Loading />;
+  const trophy = employeeOfWeek(snap);
   const quality = effectiveQuality(snap.settings.graphics_quality, gfx, dev.cls, dev.weak);
   const is3d = view === "3d" && dev.webgl;
 
@@ -118,6 +157,8 @@ export function OfficeView() {
       ) : (
       <OfficeScene
         quality={quality}
+        hours={timeMode === "live" ? null : TIME_PRESETS[timeMode].h}
+        trophyFor={trophy?.agentId ?? null}
         snap={snap}
         layout={layout}
         selectedId={selected}
@@ -176,6 +217,17 @@ export function OfficeView() {
                 <option value="medium">Medium</option>
                 <option value="low">Low</option>
               </select>
+            )}
+            {is3d && (
+              <select aria-label="Time of day" title="Time of day in the office" className="glass rounded-lg px-2 py-1 text-xs text-slate-200 outline-none" value={timeMode} onChange={(e) => setTimeMode(e.target.value as TimeMode)} data-testid="time-of-day">
+                <option value="live">Live ({clock})</option>
+                {Object.entries(TIME_PRESETS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+              </select>
+            )}
+            {is3d && (
+              <Button size="sm" variant="subtle" onClick={toggleSound} aria-pressed={sound} aria-label={sound ? "Turn office sound off" : "Turn office sound on"} title="Office sound" data-testid="sound-toggle">
+                <Icon name={sound ? "sound" : "mute"} className="h-3.5 w-3.5" />
+              </Button>
             )}
             {is3d && <Button size="sm" variant="subtle" onClick={() => setLabels((l) => !l)} aria-pressed={labels}>
               Labels {labels ? "on" : "off"}

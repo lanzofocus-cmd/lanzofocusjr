@@ -25,9 +25,36 @@ type Props = {
   dragging: boolean;
   onPointerDown?: (e: ThreeEvent<PointerEvent>) => void;
   onClick?: (e: ThreeEvent<MouseEvent>) => void;
+  /** Employee of the week: a gold trophy on the desk. */
+  trophy?: boolean;
 };
 
-export function Workstation({ agent, task, position, rotation, selected, editing, dragging, onPointerDown, onClick }: Props) {
+const gold = new THREE.MeshStandardMaterial({ color: "#e6b422", metalness: 1, roughness: 0.22, emissive: "#3a2a00", emissiveIntensity: 0.4 });
+const plinth = new THREE.MeshStandardMaterial({ color: "#1d1f24", roughness: 0.45, metalness: 0.2 });
+
+/** Small gold cup on a black plinth. */
+function Trophy() {
+  return (
+    <group position={[-0.98, 0.77, -0.32]} scale={1.15} name="trophy">
+      <mesh position={[0, 0.03, 0]} material={plinth}>
+        <boxGeometry args={[0.11, 0.06, 0.11]} />
+      </mesh>
+      <mesh position={[0, 0.1, 0]} material={gold}>
+        <cylinderGeometry args={[0.012, 0.02, 0.08, 12]} />
+      </mesh>
+      <mesh position={[0, 0.18, 0]} material={gold}>
+        <cylinderGeometry args={[0.055, 0.025, 0.1, 20, 1, true]} />
+      </mesh>
+      {[-1, 1].map((sx) => (
+        <mesh key={sx} position={[sx * 0.055, 0.185, 0]} rotation={[0, 0, sx * 0.25]} material={gold}>
+          <torusGeometry args={[0.025, 0.006, 8, 16, Math.PI * 1.2]} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+export function Workstation({ agent, task, position, rotation, selected, editing, dragging, onPointerDown, onClick, trophy }: Props) {
   const m = furniture();
   const status = AGENT_STATUS_META[agent.status];
   const screenMat = useRef<THREE.MeshBasicMaterial>(null);
@@ -119,6 +146,7 @@ export function Workstation({ agent, task, position, rotation, selected, editing
         <meshStandardMaterial color={agent.color} roughness={0.8} />
       </mesh>
       <Plant position={[0.95, 0.77, -0.3]} scale={0.32} />
+      {trophy && <Trophy />}
 
       <OfficeChair position={[0, 0, 1.35]} />
     </group>

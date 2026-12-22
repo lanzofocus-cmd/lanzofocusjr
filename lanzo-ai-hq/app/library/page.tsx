@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, useHQ } from "@/lib/database/client";
 import { Button, DemoTag, Empty, Icon, PageHeader, Pill } from "@/components/ui/primitives";
 import { VideoForm } from "@/components/content/VideoForm";
@@ -46,7 +46,9 @@ export default function Library() {
 
 function VideoCard({ v, onEdit }: { v: Video; onEdit: () => void }) {
   const meta = VIDEO_STATUS_META[v.status];
-  const isPosted = v.status === "posted";
+  // Ticks at once; the server's answer then confirms it (or puts it back on an error).
+  const [isPosted, setPosted] = useState(v.status === "posted");
+  useEffect(() => setPosted(v.status === "posted"), [v.status]);
   return (
     <div className="glass flex flex-col overflow-hidden rounded-2xl" data-video={v.id}>
       <button onClick={onEdit} className="relative aspect-video w-full overflow-hidden bg-gradient-to-br from-slate-800 to-slate-950 text-left" aria-label={`Edit ${v.title}`}>
@@ -78,7 +80,11 @@ function VideoCard({ v, onEdit }: { v: Video; onEdit: () => void }) {
             type="checkbox"
             className="h-5 w-5 accent-emerald-400"
             checked={isPosted}
-            onChange={(e) => api(`/api/videos/${v.id}`, "PATCH", { status: e.target.checked ? "posted" : "ready" }, e.target.checked ? "Marked as posted" : "Marked as not posted")}
+            onChange={async (e) => {
+              const on = e.target.checked;
+              setPosted(on);
+              if (!(await api(`/api/videos/${v.id}`, "PATCH", { status: on ? "posted" : "ready" }, on ? "Marked as posted" : "Marked as not posted"))) setPosted(!on);
+            }}
             data-testid="posted-tick"
           />
           Posted
