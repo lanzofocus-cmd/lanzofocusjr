@@ -13,7 +13,7 @@ import math
 import os
 import random
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from render import W, H, WHITE, font, clamp, ramp, lerp, col, CAMERA_PUSH
 from story import Cam, sstep, pulse, mix, glow, tpoly, overlay, figure, final_card, paste, windows, limb, particles, _on_layer
@@ -21,8 +21,9 @@ from kit import s_follow
 
 TITLE = ("THE STORY SAYS", "YOU QUIT")
 OUTPUT = "152_The_Story_Says_You_Quit_16x9.mp4"
+INTRO = 0.0    # no title card: the film opens cold on day 47, then rewinds to the empty page
 LINES = [
-    "",
+    "You stop.",
     "This is the story of you.",
     "And in this story…",
     "you quit.",
@@ -44,8 +45,8 @@ LINES = [
     "",
     "",
 ]
-SILENT = {0: 1.3, 8: 5.0, 14: 6.0, 18: 4.6, 19: 4.2, 20: 1.6}
-GAPS = {1: 0.35, 2: 0.6, 3: 0.9, 4: 0.3, 5: 0.8, 6: 0.6, 7: 0.9, 9: 0.35, 10: 0.5, 11: 0.75, 12: 0.75, 13: 0.8,
+SILENT = {8: 5.0, 14: 6.0, 18: 4.6, 19: 4.2, 20: 1.6}
+GAPS = {0: 2.35, 1: 0.35, 2: 0.6, 3: 0.9, 4: 0.3, 5: 0.8, 6: 0.6, 7: 0.9, 9: 0.35, 10: 0.5, 11: 0.75, 12: 0.75, 13: 0.8,
         15: 0.6, 16: 0.8, 17: 0.5}
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -1223,23 +1224,29 @@ SHAKES = [(LAND_T["TIRED"], 7), (LAND_T["STOP"], 18), (T_TIRED_OFF, 6), (T_CRASH
           (LAND_T["NOT GOOD ENOUGH"], 13), (LAND_T["AHEAD OF YOU"], 13), (LAND_T["TOO LATE"], 14), (T_DING, 5)]
 
 
-def cam_at(G):
-    cx, cy, z = pchip(_KT, _KX, G), pchip(_KT, _KY, G), math.exp(pchip(_KT, _KZ, G))
+def shake_off(G, z):
+    dx = dy = 0.0
     for gs, amp in SHAKES:
         dt = G - gs
         if 0 <= dt < 0.7:
             e = amp * math.exp(-dt * 8)
-            cx += math.sin(dt * 71) * e / z
-            cy += math.cos(dt * 63) * e / z
-    return Cam(cx, cy, z)
+            dx += math.sin(dt * 71) * e / z
+            dy += math.cos(dt * 63) * e / z
+    return dx, dy
+
+
+def cam_at(G):
+    cx, cy, z = pchip(_KT, _KX, G), pchip(_KT, _KY, G), math.exp(pchip(_KT, _KZ, G))
+    dx, dy = shake_off(G, z)
+    return Cam(cx + dx, cy + dy, z)
 
 
 # ---------------------------------------------------------------- the frame
-def world(d, G, zp):
+def world(d, G, zp, cam=None):
     if G >= WIN[19][0]:
         epilogue(d, G, zp)
         return
-    cam = cam_at(G)
+    cam = cam_at(G) if cam is None else Cam(cam.cx, cam.cy, cam.z)
     cam.z /= zp
     g = ramp(G, T_DING + 0.15, 1.2)
     motes(d, cam, G, 0.45, g)
@@ -1343,7 +1350,100 @@ def epilogue(d, G, zp):
               size=92, y=H / 2 + 160, glow_col=(255, 190, 90))
 
 
+# ---------------------------------------------------------------- the hook: cold open on day 47, then rewind
+CO_END = 1.85        # the cold open ends just after STOP slams down in front of you
+RW_END = 2.85        # the rewind lands on the empty page; the story starts from there
+
+
+def co_G(t):
+    """Story time shown by the cold open at film time t: line 0 ("You stop.") plays over line 7's moment."""
+    s0, e0 = S(0), E(0)
+    if t <= e0:
+        return S(7) + (t - s0) * (E(7) - S(7)) / max(0.1, e0 - s0)
+    return E(7) + (t - e0)
+
+
+def co_time(G):
+    """Inverse of co_G: the film time at which the cold open shows story time G."""
+    s0, e0 = S(0), E(0)
+    if G <= E(7):
+        return s0 + (G - S(7)) * (e0 - s0) / max(0.1, E(7) - S(7))
+    return e0 + (G - E(7))
+
+
+def hook_G(t):
+    if t < CO_END:
+        return co_G(t)
+    if t < RW_END:
+        return lerp(co_G(CO_END), RW_END, sstep((t - CO_END) / (RW_END - CO_END)))
+    return t
+
+
+def rw_time(G):
+    """Film time at which the rewind passes story time G (for the sound design)."""
+    hi = co_G(CO_END)
+    y = clamp((hi - G) / (hi - RW_END))
+    u = 0.5 - math.sin(math.asin(1 - 2 * y) / 3)      # inverse smoothstep
+    return CO_END + u * (RW_END - CO_END)
+
+
+def co_cam(t):
+    """Tight on the page as YOU STOP. is typed, then down with the falling word to the tiny figure it lands in front of."""
+    t_tear, t_land = co_time(TEAR_T["STOP"]), co_time(LAND_T["STOP"])
+    a = (-40.0, Y_NEW - 40.0, 1.70 + 0.1 * sstep(clamp(t / t_tear)))      # the page, pushing in
+    b = (-380.0, -330.0, 1.14 + 0.025 * clamp((t - t_land) / 0.6))       # you and the wall
+    k = sstep(clamp((t - (t_tear - 0.05)) / (t_land - t_tear)))
+    cx, cy = lerp(a[0], b[0], k), lerp(a[1], b[1], k)
+    z = math.exp(lerp(math.log(a[2]), math.log(b[2]), k))
+    dx, dy = shake_off(co_G(t), z)
+    return Cam(cx + dx, cy + dy, z)
+
+
+def vhs(d, t, k):
+    """Tape-rewind look: desaturated picture, jumping bands, tracking lines and the rewind icon."""
+    if k <= 0.01:
+        return
+    im = d._image
+    rr = random.Random(int(t * 30) * 7 + 3)
+    rgb = im.convert("RGB")
+    out = Image.blend(rgb, ImageOps.grayscale(rgb).convert("RGB"), 0.7 * k)
+    out.putalpha(im.getchannel("A"))
+    for _ in range(6):
+        y0, h = rr.randrange(0, H - 70), rr.randrange(6, 70)
+        out.paste(out.crop((0, y0, W, y0 + h)), (int(rr.uniform(-1, 1) * 80 * k), y0))
+    im.paste(out, (0, 0))
+    for _ in range(3):
+        y, h = rr.randrange(0, H), rr.randrange(2, 7)
+        tpoly(d, [(0, y), (W, y), (W, y + h), (0, y + h)], (255, 255, 255, int(255 * 0.22 * k)))
+    a = k * (0.8 + 0.2 * (int(t * 8) % 2))
+    for i in range(2):
+        x0 = 96 + i * 50
+        tpoly(d, [(x0, 104), (x0 + 48, 76), (x0 + 48, 132)], (255, 255, 255, int(255 * a)))
+
+
+def s_hook(d, t, dur):
+    zp = 1 + CAMERA_PUSH * clamp(t / max(0.1, dur))
+    G = hook_G(t)
+    if t < CO_END:
+        world(d, G, zp, cam=co_cam(t))
+    elif t < RW_END:
+        k = sstep(clamp((t - CO_END) / 0.35))
+        c1, c2 = co_cam(CO_END), cam_at(G)
+        cam = Cam(lerp(c1.cx, c2.cx, k), lerp(c1.cy, c2.cy, k), math.exp(lerp(math.log(c1.z), math.log(c2.z), k)))
+        world(d, G, zp, cam=cam)
+        u = (t - CO_END) / (RW_END - CO_END)
+        vhs(d, t, min(1.0, u / 0.08, (1 - u) / 0.12))
+    else:
+        world(d, t, zp)
+
+
+s_hook.seamless = True
+
+
 def _scene(i):
+    if i == 0:
+        return s_hook
+
     def fn(d, t, dur):
         zp = 1 + CAMERA_PUSH * clamp(t / max(0.1, dur))
         world(d, WIN[i][0] + t, zp)

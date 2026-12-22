@@ -20,7 +20,6 @@ sys.path.insert(0, os.path.dirname(HERE))
 proj = sys.argv[1]
 voice = sys.argv[2] if len(sys.argv) > 2 else "af_heart"
 speed = float(sys.argv[3]) if len(sys.argv) > 3 else 0.92
-INTRO = 3.0
 
 spec = importlib.util.spec_from_file_location("scenes", os.path.join(proj, "scenes.py"))
 mod = importlib.util.module_from_spec(spec)
@@ -28,6 +27,7 @@ spec.loader.exec_module(mod)
 lines = getattr(mod, "SPOKEN", mod.LINES)
 gaps = getattr(mod, "GAPS", {})  # optional {line index: pause after it, seconds}
 silent = getattr(mod, "SILENT", {})  # optional {line index: length of a silent (animation-only) scene}
+INTRO = getattr(mod, "INTRO", 3.0)  # title card length; 0 = no title card (the video opens on scene 0)
 
 k = Kokoro(os.path.join(HERE, "kokoro-v1.0.onnx"), os.path.join(HERE, "voices-v1.0.bin"))
 lang = "en-gb" if voice.startswith("b") else "en-us"

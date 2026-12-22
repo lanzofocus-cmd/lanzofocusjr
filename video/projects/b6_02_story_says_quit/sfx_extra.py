@@ -114,16 +114,65 @@ def flutter(length=2.6, gain=0.14):
     return X.faded(X.norm(s, 1), 0.3, 0.8, gain)
 
 
+def cut(sig, length, fade=0.03):
+    """Truncate a sound at `length` seconds with a quick fade (the tape stops)."""
+    n = int(length * SR)
+    if n >= len(sig):
+        return sig
+    sig = sig[:n].copy()
+    f = min(n, int(fade * SR))
+    if f > 0:
+        sig[n - f:] *= np.linspace(1, 0, f)
+    return sig
+
+
+def whirr(length=1.0, gain=0.3):
+    """Tape rewinding: a warbling squeal and hiss that follow the rewind speed (smoothstep: slow, fast, slow)."""
+    t = _t(length)
+    u = t / length
+    sp = 6 * u * (1 - u) / 1.5
+    f = 420 + 2300 * sp
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    garble = 0.55 + 0.45 * np.sin(2 * np.pi * (11 + 26 * sp) * t)
+    tone = (np.sin(ph) * 0.5 + np.sin(ph * 2.02) * 0.22 + np.sin(ph * 3.1) * 0.1) * garble
+    hiss = X.hp(X.noise(length), 2) * (0.25 + 0.75 * sp)
+    s = (tone + hiss * 0.5) * np.clip(sp + 0.12, 0, 1)
+    return X.faded(X.norm(s, 1), 0.03, 0.05, gain)
+
+
 def extra(out, tim, SR_, rng):
     np.random.seed(5)
     m = X.Mixer(out)
     S, E, WIN = Z.S, Z.E, Z.WIN
 
-    # ---- the paper drops in from above
-    t_drop = WIN[0][0] + 0.22
-    m.add(X.whoosh(0.55, 0.22), t_drop - 0.05)
-    m.add(rustle(0.35, 0.3), t_drop + 0.42)
-    m.add(X.thud(0.35, 1.8, 0.35), t_drop + 0.45)
+    # ---- the hook: cold open on day 47 ("You stop."), everything cut off by the rewind
+    CO, RW = Z.CO_END, Z.RW_END
+    r_stop = Z.ROWS[6]
+    for j, ch in enumerate(r_stop["txt"]):
+        if ch != " ":
+            m.add(key(rng.uniform(0.44, 0.52), rng.uniform(0.8, 0.92), hard=True), Z.co_time(Z.char_time(r_stop, j)))
+    t0, t1 = Z.co_time(Z.TEAR_T["STOP"]), Z.co_time(Z.LAND_T["STOP"])
+    m.add(rip(0.3, 0.62, seed=21), t0 - 0.04, pan=0.1)
+    m.add(X.whoosh(t1 - t0 + 0.05, 0.22), t0 + 0.02, pan=-0.1)
+    for sig, at in ((X.low_hit(0.75, 2.6), t1), (X.thud(0.7, 0.7, 0.8), t1), (X.thunder(0.45, 2.4), t1 + 0.02),
+                    (X.clank(0.2, 0.45, 1.0), t1 + 0.01)):
+        m.add(cut(sig, CO - at), at)
+    for k in range(5):
+        m.add(X.step(0.12, rng.uniform(1.5, 2.2)), t1 + 0.08 + k * rng.uniform(0.05, 0.09), pan=rng.uniform(-0.6, 0.6))
+    # the rewind: button, whirr, the story un-typing at speed, the words flying back up into the page
+    m.add(key(0.42, 0.55, hard=True), CO - 0.03)
+    m.add(X.tick(0.3, 0.5), CO - 0.02)
+    m.add(whirr(RW - CO, 0.42), CO)
+    hi = Z.co_G(CO)
+    for (tk, kind) in Z.key_events():
+        if RW < tk < hi and kind != "feed":
+            m.add(X.tick(0.06, rng.uniform(1.1, 1.6)), Z.rw_time(tk), pan=rng.uniform(-0.3, 0.3))
+    for name in ("STOP", "TIRED"):
+        a_, b_ = Z.rw_time(Z.LAND_T[name]), Z.rw_time(Z.TEAR_T[name])
+        m.add(X.whoosh(max(0.08, b_ - a_ + 0.05), 0.12), a_)
+        m.add(rip(0.22, 0.3 if name == "STOP" else 0.2, seed=30 + len(name))[::-1].copy(), b_ - 0.2)
+    m.add(X.thud(0.32, 1.7, 0.3), RW)          # the tape stops
+    m.add(X.tick(0.22, 0.7), RW + 0.01)
 
     # ---- every keystroke and line feed
     for (tk, kind) in Z.key_events():

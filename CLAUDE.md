@@ -58,6 +58,8 @@ Cinematic short-story videos with their own world, characters, palette and camer
 - Story sound design: `projects/<name>/sfx_extra.py` defines `extra(out, tim, SR, rng)` (helpers in `story_sfx.py`);
   optional `SFX_VOLUME` (build.sh mix level) and `WHOOSH_LEVEL`. `tools_sfx.py` picks it up automatically.
 - `scenes.py` may set `SPOKEN` (text sent to TTS, e.g. without leading "…") and `GAPS = {line index: pause}`.
+- `scenes.py` may set `INTRO = 0.0` to drop the 3 s title card and open cold on scene 0 (`tts/speak.py` reads it;
+  re-run it after changing). Video 152 does this: its hook is a cold open on day 47 that rewinds to the start.
 - A scene function with `.seamless = True` continues the previous shot (no dip to black between them).
 
 ## Story animations (batch 5, `projects/b5_*`, outputs 101–150)
