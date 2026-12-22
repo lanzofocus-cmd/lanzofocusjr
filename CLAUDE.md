@@ -65,6 +65,12 @@ Cinematic short-story videos with their own world, characters, palette and camer
 - `scenes.py` may set `INTRO = 0.0` to drop the 3 s title card and open cold on scene 0 (`tts/speak.py` reads it;
   re-run it after changing). Video 152 does this: its hook is a cold open on day 47 that rewinds to the start.
 - A scene function with `.seamless = True` continues the previous shot (no dip to black between them).
+- Cinematic mix: a project with `mix.py` is mixed by `tools_mix.py` instead of build.sh's simple ffmpeg mix
+  (needs `pip install scipy`). `mix.py` places the song (`MUSIC_AT`: video time of its first sample, e.g. to land
+  its drop on a big moment), automates it (`MUSIC_DB`, `MUSIC_MUFFLE` breakpoints), and can add an `impacts(SR, end)`
+  layer (risers, sub booms with phone-audible harmonics). The voice gets EQ + compression, the music ducks under
+  voice and hits, effects get room reverb, and the master is limited to -14 LUFS with the hits above the speech.
+  `MIX_STEMS=dir` writes the four buses for checking. Video 152 is the example.
 
 ## Story animations (batch 5, `projects/b5_*`, outputs 101–150)
 The 50 "cinematic motivational animations": same story toolkit as batch 4, one world per film.

@@ -15,6 +15,14 @@ J="$PROJ/timings.json"
 END=$(python3 -c "import json;print(json.load(open('$J'))['end'])")
 INTRO_MS=$(python3 -c "import json;print(int(json.load(open('$J'))['intro']*1000))")
 FADE=$(python3 -c "print($END-2.5)")
+if [ -f "$PROJ/mix.py" ]; then   # cinematic mix + master (tools_mix.py): music automation, hits, -14 LUFS
+  python3 tools_mix.py "$PROJ" "$TMP/sfx.wav" "$TMP/mix.wav" "$MUSIC"
+  ffmpeg -v error -y -i "$TMP/silent.mp4" -i "$TMP/mix.wav" -map 0:v -map 1:a -c:v copy -c:a aac -b:a 256k \
+    -t "$END" -movflags +faststart "output/$OUTNAME"
+  rm -rf "$TMP"
+  echo "output/$OUTNAME"
+  exit 0
+fi
 SFXV=$(grep -oP '^SFX_VOLUME\s*=\s*\K[0-9.]+' "$PROJ/sfx_extra.py" 2>/dev/null || echo 0.16)
 ffmpeg -v error -y -i "$TMP/silent.mp4" -i "$PROJ/voiceover.mp3" -stream_loop -1 -i "$MUSIC" -i "$TMP/sfx.wav" -filter_complex "\
 [1:a]adelay=$INTRO_MS|$INTRO_MS,aresample=44100,aformat=channel_layouts=stereo,apad,atrim=0:$END,asplit=2[vo][sc];\

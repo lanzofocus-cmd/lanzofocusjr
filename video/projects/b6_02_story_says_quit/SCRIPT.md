@@ -30,3 +30,8 @@ THE WORDS (stone blocks)
 **Sound:** the typewriter is the soundtrack. The hook rewinds like tape: a whirr, the letters rattling as they un-type, and a clunk as it stops. A clack plays for every typed letter (hard and fast in the storm),
 with a carriage-return zip on each new line. Paper rips as each word tears out, and stones thud as they land.
 The refusal is almost silent. A heartbeat plays when YOU touches the old hand, then the bell of the return lever.
+
+**Mix (`mix.py`):** no music in the cold open. The song starts with the story, and its drop lands on the STOP slam.
+It sinks underwater for the refusal and comes back on "WAIT.", lifts for the climb, and cuts to silence as the typing
+stops. It returns with the hood falling, closes in under the gold handwriting and opens up on the DING. Risers and
+sub booms mark the slam, STOP, the crash, "WAIT.", each stair, the reveal, the DING and the final question.
