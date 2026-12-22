@@ -9,11 +9,14 @@
   voice_id `6f98d3dd-324f-4845-8c28-c1d1647a06cd`). Only use it if the user asks again.
 
 ## Music
-- Always use the same background track (`video/assets/music.m4a`, "VYZEE – Slowed") for every video,
-  unless the user sends a new audio file. If they do, replace `video/assets/music.m4a` with it.
-- PENDING (Dec 2026): the user wants the song "Two Faced" for all future videos (not re-done for older ones).
-  They have not sent the audio file yet; when it arrives, save it as `video/assets/music.m4a` (convert with ffmpeg
-  if needed) and update this section. Until then new videos still use the current track.
+- Always use the same background track, `video/assets/music.m4a`, for every video, unless the user sends a new
+  audio file. If they do, keep the old track under its own name, then replace `music.m4a` with the new one
+  (convert with ffmpeg; match the old track's loudness, about -21 LUFS, so the voice/music balance stays the same).
+- Current track, from video 152 on: the audio the user sent on 22 Dec 2026 (they had asked for the song
+  "Two Faced"), taken from a TikTok video, trimmed to 58.85 s and set to -20.9 LUFS. The user wants it for new
+  videos only; older videos are not re-done.
+- Videos up to 151 used "VYZEE – Slowed", now `video/assets/music_vyzee_slowed.m4a`. To re-render one of them with
+  its original music: `MUSIC=assets/music_vyzee_slowed.m4a ./build.sh projects/<name>`.
 
 ## Style and format
 - 16:9, 1920x1080, 30 fps. Black background with a soft centre glow, glowing white line icons and figures,
