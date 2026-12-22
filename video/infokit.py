@@ -122,7 +122,7 @@ def cap(d, text, t, dur, accent=(), y=1330, size=56, speak=0.62, times=None):
     win = max(.4, dur * speak)
     for li, ln in enumerate(lines):
         ws = ln.split()
-        widths = [d.textlength(w, font=f) for w in ws]
+        widths = [d.textlength(w, font=fb if w.strip(".,?!'’:").lower() in accent else f) for w in ws]   # bold words are wider
         sp = d.textlength(" ", font=f)
         x = CX - (sum(widths) + sp * (len(ws) - 1)) / 2
         for w, wd in zip(ws, widths):
