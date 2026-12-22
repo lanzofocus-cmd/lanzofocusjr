@@ -251,9 +251,9 @@ T.doors = (P) => {
 // ---------------------------------------------------------------- GRID ROOM stunt films (reference style: blue wire-grid void, realistic man, giant props, fast cuts)
 function gridTex(rep) {
   const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
-  const gr = g.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, '#1b66d6'); gr.addColorStop(1, '#0d3fa8'); g.fillStyle = gr; g.fillRect(0, 0, 512, 512);
-  g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 5; g.shadowColor = '#bfe0ff'; g.shadowBlur = 6; g.strokeRect(2, 2, 508, 508);
-  g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,.55)'; for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(i * 128, 0); g.lineTo(i * 128, 512); g.moveTo(0, i * 128); g.lineTo(512, i * 128); g.stroke() }
+  const gr = g.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, '#0e3a8f'); gr.addColorStop(1, '#061c55'); g.fillStyle = gr; g.fillRect(0, 0, 512, 512);
+  g.strokeStyle = 'rgba(140,210,255,.9)'; g.lineWidth = 4; g.shadowColor = '#4fc3ff'; g.shadowBlur = 6; g.strokeRect(2, 2, 508, 508);
+  g.lineWidth = 2; g.strokeStyle = 'rgba(110,180,255,.35)'; for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(i * 128, 0); g.lineTo(i * 128, 512); g.moveTo(0, i * 128); g.lineTo(512, i * 128); g.stroke() }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); t.anisotropy = 8; return t;
 }
 function gridRoom(w = 24, h = 14, z0 = -26, z1 = 8) {
@@ -303,13 +303,61 @@ function addFace(f, o = {}) {
   const mouth = new THREE.Mesh(new THREE.BoxGeometry(.045, .007, .008), new THREE.MeshStandardMaterial({ color: 0x4a1d1a })); mouth.position.set(0, .055, Z - .005); grp.add(mouth);
   return grp;
 }
+function lathePts(a) { return a.map(p => new THREE.Vector2(p[0], p[1])) }
 function rocketMesh() {
-  const g = new THREE.Group(); const body = new THREE.Mesh(new THREE.CylinderGeometry(.16, .16, .9, 24), M(0xe9e9ec, .25)); g.add(body);
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(.165, .165, .14, 24), M(0xd8352f, .3)); band.position.y = .15; g.add(band);
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(.16, .42, 24), new THREE.MeshStandardMaterial({ color: 0xc27a3a, roughness: .25, metalness: .9 })); nose.position.y = .66; g.add(nose);
-  for (let i = 0; i < 4; i++) { const fin = new THREE.Mesh(new THREE.BoxGeometry(.03, .3, .22), M(0xd8352f, .3)); const a = i * Math.PI / 2; fin.position.set(Math.cos(a) * .2, -.38, Math.sin(a) * .2); fin.rotation.y = -a; g.add(fin) }
-  const wrap = new THREE.Group(); g.rotation.x = Math.PI / 2; wrap.add(g); wrap.userData.body = g; return wrap;   // wrap forward = -z... (nose along -z)
+  const g = new THREE.Group();
+  const paint = new THREE.MeshPhysicalMaterial({ color: 0xf3f3f6, roughness: .2, metalness: .15, clearcoat: 1, clearcoatRoughness: .08 });
+  const red = new THREE.MeshPhysicalMaterial({ color: 0xd7231c, roughness: .26, metalness: .25, clearcoat: 1, clearcoatRoughness: .1 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0x9aa2b0, roughness: .28, metalness: 1 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x1b1d24, roughness: .45, metalness: .8 });
+  const bodyG = new THREE.LatheGeometry(lathePts([[0, -.95], [.13, -.95], [.19, -.9], [.205, -.8], [.208, -.5], [.208, .5], [.205, .6]]), 48); bodyG.computeVertexNormals();
+  g.add(new THREE.Mesh(bodyG, paint));
+  const np = []; for (let i = 0; i <= 24; i++) { const t = i / 24; np.push([.205 * Math.sqrt(Math.max(0, 1 - Math.pow(t, 1.8))), .6 + t * .72]) } np.reverse(); np.push([.205, .6]);
+  const noseG = new THREE.LatheGeometry(lathePts(np.reverse()), 48); noseG.computeVertexNormals(); const nose = new THREE.Mesh(noseG, red); g.add(nose);
+  const tor = (r, t, y, mat) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, t, 10, 48), mat); m.rotation.x = Math.PI / 2; m.position.y = y; g.add(m); return m };
+  tor(.211, .018, .58, steel); tor(.211, .03, .28, red); tor(.211, .012, .2, dark); tor(.211, .03, -.55, red); tor(.211, .012, -.35, dark); tor(.211, .01, -.78, dark); tor(.2, .02, -.92, steel);
+  // porthole facing +z (stays visible from the side camera)
+  const ph = new THREE.Mesh(new THREE.TorusGeometry(.082, .018, 12, 32), steel); ph.position.set(0, .02, .208); g.add(ph);
+  const gl = new THREE.Mesh(new THREE.SphereGeometry(.075, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshPhysicalMaterial({ color: 0x1e5fd0, roughness: .05, metalness: .1, emissive: 0x2a7bff, emissiveIntensity: .8, clearcoat: 1 })); gl.rotation.x = Math.PI / 2; gl.position.set(0, .02, .2); gl.scale.z = .5; g.add(gl);
+  // rivets
+  for (let k = 0; k < 20; k++) { const a = k / 20 * Math.PI * 2; const rv = new THREE.Mesh(new THREE.SphereGeometry(.007, 6, 4), steel); rv.position.set(Math.cos(a) * .209, .35, Math.sin(a) * .209); g.add(rv) }
+  // fins (swept, extruded)
+  const fs = new THREE.Shape(); fs.moveTo(0, 0); fs.lineTo(.34, -.5); fs.lineTo(.34, -.95); fs.lineTo(0, -.72); fs.lineTo(0, 0);
+  const fg = new THREE.ExtrudeGeometry(fs, { depth: .035, bevelEnabled: true, bevelSize: .008, bevelThickness: .008, bevelSegments: 2 });
+  for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(fg, red); f.position.set(0, 0, -.0175); const pv = new THREE.Group(); pv.rotation.y = i * Math.PI / 2; f.position.x = .19; pv.add(f); pv.position.y = -.0; g.add(pv) }
+  // nozzle
+  const nz = new THREE.Mesh(new THREE.LatheGeometry(lathePts([[.11, -.95], [.14, -1.05], [.19, -1.2], [.17, -1.2], [.1, -1.0]]), 32), dark); nz.material.side = THREE.DoubleSide; g.add(nz);
+  const core = new THREE.Mesh(new THREE.CircleGeometry(.15, 24), new THREE.MeshBasicMaterial({ color: 0xffb060 })); core.rotation.x = Math.PI / 2; core.position.y = -1.18; g.add(core);
+  g.traverse(m => { if (m.isMesh) m.castShadow = true });
+  const wrap = new THREE.Group(); g.rotation.x = Math.PI / 2; wrap.add(g); wrap.userData.body = g; return wrap;
 }
+function launcherMesh() {
+  const L = new THREE.Group();
+  const olive = new THREE.MeshStandardMaterial({ color: 0x59673f, roughness: .5, metalness: .35 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0x848b98, roughness: .3, metalness: 1 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x15171c, roughness: .5, metalness: .7 });
+  const rub = new THREE.MeshStandardMaterial({ color: 0x0e0e10, roughness: .9 });
+  const prof = lathePts([[.2, -.95], [.17, -.88], [.13, -.72], [.118, -.55], [.12, .4], [.138, .58], [.152, .76], [.14, .78]]);
+  const tg = new THREE.LatheGeometry(prof, 48); tg.computeVertexNormals(); const tm = olive.clone(); tm.side = THREE.DoubleSide;
+  const tube = new THREE.Mesh(tg, tm); tube.rotation.x = -Math.PI / 2; tube.position.z = -.25; L.add(tube);
+  const ring = (y, r, t, mat) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, t, 10, 40), mat); m.rotation.x = Math.PI / 2; m.position.set(0, 0, -.25 - y); L.add(m) };
+  ring(-.3, .124, .02, dark); ring(0, .122, .016, dark); ring(.34, .124, .02, dark); ring(.62, .142, .02, steel); ring(.76, .15, .012, steel);
+  const stripe = new THREE.Mesh(new THREE.CylinderGeometry(.124, .124, .07, 40, 1, true), new THREE.MeshStandardMaterial({ color: 0xe8c22a, roughness: .5 })); stripe.rotation.x = Math.PI / 2; stripe.position.z = -.25 - .5; L.add(stripe);
+  // sight rail + scope
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(.05, .035, .6), dark); rail.position.set(0, .16, -.3); L.add(rail);
+  const scope = new THREE.Mesh(new THREE.CylinderGeometry(.038, .038, .3, 20), steel); scope.rotation.x = Math.PI / 2; scope.position.set(0, .22, -.3); L.add(scope);
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(.032, 20), new THREE.MeshBasicMaterial({ color: 0x66c8ff })); lens.position.set(0, .22, -.452); lens.rotation.y = Math.PI; L.add(lens);
+  const lens2 = lens.clone(); lens2.position.z = -.148; lens2.rotation.y = 0; L.add(lens2);
+  const led = new THREE.Mesh(new THREE.SphereGeometry(.011, 8, 6), new THREE.MeshBasicMaterial({ color: 0x3dff7a })); led.position.set(.07, .17, -.15); L.add(led);
+  // grips
+  const g1 = new THREE.Mesh(new THREE.CapsuleGeometry(.035, .16, 6, 12), rub); g1.position.set(0, -.2, -.0); g1.rotation.x = .18; L.add(g1);
+  const g2 = new THREE.Mesh(new THREE.CapsuleGeometry(.035, .13, 6, 12), rub); g2.position.set(0, -.2, -.66); g2.rotation.x = -.1; L.add(g2);
+  const tg2 = new THREE.Mesh(new THREE.TorusGeometry(.04, .006, 6, 16, Math.PI), dark); tg2.position.set(0, -.12, -.06); tg2.rotation.z = Math.PI; L.add(tg2);
+  const pad = new THREE.Mesh(new THREE.CapsuleGeometry(.05, .06, 8, 14), rub); pad.rotation.z = Math.PI / 2; pad.position.set(0, -.13, .38); pad.scale.set(1, 1, 1.4); L.add(pad);
+  L.traverse(m => { if (m.isMesh) m.castShadow = true });
+  return L;
+}
+
 T.glbshow = (P) => {
   S.background = new THREE.Color(0x0d3fa8); S.fog = null; S.environmentIntensity = .7; R.toneMappingExposure = 1.0;
   gridRoom(); const key = new THREE.DirectionalLight(0xffffff, 2.6); key.position.set(3, 8, 9); S.add(key);
@@ -343,8 +391,7 @@ T.gridrocket = (P) => {
   const V3 = THREE.Vector3, f = humanMan({}); f.position.set(-1.2, 0, 0); f.rotation.y = Math.PI; S.add(f);
   { const n = 260, pp = new Float32Array(n * 3); for (let i = 0; i < n; i++) { pp[i * 3] = (rnd() - .5) * 20; pp[i * 3 + 1] = rnd() * 12; pp[i * 3 + 2] = -24 + rnd() * 30 } const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pp, 3)); S.add(new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xcfe6ff, size: .07, transparent: true, opacity: .7, depthWrite: false }))) }
   // launcher (man faces -z)
-  const lau = new THREE.Group(); const tube = new THREE.Mesh(new THREE.CylinderGeometry(.1, .12, 1.45, 24), new THREE.MeshStandardMaterial({ color: 0x2c3a2a, roughness: .45, metalness: .35 })); tube.rotation.x = Math.PI / 2; tube.castShadow = true; lau.add(tube);
-  const grip = new THREE.Mesh(new THREE.BoxGeometry(.12, .3, .12), M(0x111111, .6)); grip.position.set(0, -.25, .1); lau.add(grip); const sight = new THREE.Mesh(new THREE.BoxGeometry(.06, .1, .3), M(0x111111)); sight.position.set(0, .2, -.1); lau.add(sight);
+  const lau = launcherMesh(); lau.scale.setScalar(.78);
   lau.position.set(-1.02, 1.5, -.55); S.add(lau);
   // giant vertical trampoline wall
   const WZ = -17.5, WY = 6.2, RAD = 4.6; const tr = new THREE.Group(); tr.position.set(0, WY, WZ); S.add(tr);
@@ -377,7 +424,7 @@ T.gridrocket = (P) => {
   };
   const place = (rk, pos, dir, tr_, fl, t, show) => {
     rk.visible = show; fl.visible = show; if (!show) { tr_.forEach(s => s.visible = false); return }
-    rk.position.copy(pos); rk.lookAt(pos.clone().add(dir)); fl.position.copy(pos).addScaledVector(dir, -.75);
+    rk.position.copy(pos); rk.lookAt(pos.clone().add(dir)); fl.position.copy(pos).addScaledVector(dir, -1.4);
   };
   const trail = (arr, path, t, t0) => arr.forEach((s, i) => { const tt = t - (i + 1) * .035; s.visible = tt > t0; if (!s.visible) return; const p = path(tt); s.position.copy(p); const a = i / arr.length; s.scale.setScalar(.5 + a * 2.2); s.material.opacity = (1 - a) * .5; s.material.color.setHex(a < .25 ? 0xffb060 : 0xcfcfcf) });
   // fireball + debris
