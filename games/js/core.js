@@ -1,0 +1,105 @@
+/* Shared helpers, saving, sound and the game runner. Each game calls game({...}) with a start(ctx) function. */
+const $ = (q, r = document) => r.querySelector(q), GAMES = [], CATS = {
+  think: ['Think', 'Slow down and plan ahead.'], react: ['React', 'Fast hands, fast eyes.'],
+  memory: ['Remember', 'Hold more in your head.'], learn: ['Learn', 'Words, numbers and the world.'], calm: ['Calm', 'No score to beat. Just breathe out.'] };
+const game = g => GAMES.push(g);
+const rnd = n => Math.floor(Math.random() * n), pick = a => a[rnd(a.length)], range = n => [...Array(n).keys()];
+const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const el = (tag, cls = '', html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; e.innerHTML = html; return e; };
+const dayKey = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+const calmMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---- saving: this browser first, then the player's private cloud copy ---- */
+const store = { get(k) { try { return JSON.parse(localStorage.getItem('bb:' + k)); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem('bb:' + k) : localStorage.setItem('bb:' + k, JSON.stringify(v)); } catch {} } };
+const blank = { best: {}, hist: {}, days: {}, jar: {}, set: {} };
+const lowKey = k => GAMES.find(g => g.id === k.split(':')[0])?.low;
+function merge(a, b) {
+  const o = structuredClone({ ...blank, ...a }); b = { ...blank, ...b };
+  for (const k in b.best) o.best[k] = k in o.best ? Math[lowKey(k) ? 'min' : 'max'](o.best[k], b.best[k]) : b.best[k];
+  for (const k in b.hist) o.hist[k] = [...new Map([...(o.hist[k] || []), ...b.hist[k]].map(e => [e.t, e])).values()].sort((x, y) => x.t - y.t).slice(-15);
+  for (const d in b.days) { o.days[d] = o.days[d] || {}; for (const g in b.days[d]) o.days[d][g] = Math.max(o.days[d][g] || 0, b.days[d][g]); }
+  for (const t in b.jar) if (o.jar[t] !== '') o.jar[t] = b.jar[t];
+  return o;
+}
+let S = merge(blank, store.get('save')), cloud = null, timer = 0, busy = false, onSync = () => {};
+function save() { store.set('save', S); clearTimeout(timer); timer = setTimeout(push, 1200); }
+async function push() {
+  if (!cloud) return; if (busy) { timer = setTimeout(push, 1200); return; }
+  busy = true;
+  try { const s = await cloud.get(); if (!s.metadata?.fromCache) { S = merge(S, s.exists ? s.data() : {}); store.set('save', S); await cloud.set(JSON.parse(JSON.stringify(S))); } else timer = setTimeout(push, 15000); } catch {}
+  busy = false;
+}
+(async () => { try {
+  if (!window.claude?.use) return;
+  const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]); if (!db || !user) return;
+  const id = await user.id(); if (!id) return;
+  cloud = db.doc('data/users/' + id + '/save'); await push(); onSync();
+} catch {} })();
+
+/* ---- sound ---- */
+let ac;
+function beep(f = 440, d = .09, type = 'triangle', v = .13) {
+  if (S.set.mute) return;
+  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume().catch(() => {});
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; o.type = type; o.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d); } catch {}
+}
+const ding = () => { beep(660, .08); setTimeout(() => beep(990, .12), 70); }, buzz = () => beep(140, .18, 'square', .06), tap = () => beep(420, .05);
+
+/* ---- game runner ---- */
+let live = null;
+const bestOf = (g, m = '') => S.best[g.id + (m ? ':' + m : '')];
+const show = (g, v) => g.fmt ? g.fmt(v) : v + (g.unit ? (g.unit === '%' ? '' : ' ') + g.unit : '');
+function logPlay(g) { const d = S.days[dayKey()] = S.days[dayKey()] || {}; d[g.id] = (d[g.id] || 0) + 1; save(); }
+function stop() { if (live) { live.alive = false; live.off.forEach(f => f()); live = null; } }
+function run(g) {
+  stop();
+  const stage = $('#stage'), mode = g.modes ? (g.modes.includes(S.set['m-' + g.id]) ? S.set['m-' + g.id] : g.modes[g.def || 0]) : '';
+  stage.innerHTML = ''; $('#hud').innerHTML = ''; $('#gname').textContent = g.name; $('#how').textContent = g.how;
+  $('#room').style.setProperty('--c', `var(--${g.cat})`);
+  $('#modes').innerHTML = (g.modes || []).map(m => `<button class="${m === mode ? 'on' : ''}" aria-pressed="${m === mode}">${m}</button>`).join('');
+  [...$('#modes').children].forEach(b => b.onclick = () => { if (b.textContent === mode) return; S.set['m-' + g.id] = b.textContent; save(); run(g); });
+  const c = live = { alive: true, off: [], el: stage, mode, g,
+    guard: f => (...a) => c.alive && f(...a),
+    on(t, ev, f, o) { const h = c.guard(f); t.addEventListener(ev, h, o); c.off.push(() => t.removeEventListener(ev, h, o)); },
+    after(ms, f) { const i = setTimeout(c.guard(f), ms); c.off.push(() => clearTimeout(i)); return i; },
+    every(ms, f) { const i = setInterval(c.guard(f), ms); c.off.push(() => clearInterval(i)); return () => clearInterval(i); },
+    wait: ms => new Promise(r => c.after(ms, r)),
+    /* f(seconds since last frame); return false to stop */
+    loop(f) { let last = 0; const s = t => { if (!c.alive) return; const d = last ? Math.min(.05, (t - last) / 1e3) : 0; last = t; if (f(d) !== false) requestAnimationFrame(s); }; requestAnimationFrame(s); },
+    hud(o) { $('#hud').innerHTML = Object.entries(o).map(([k, v]) => `<span>${k}<b>${v}</b></span>`).join(''); },
+    keep: v => store.set('game-' + g.id, v), kept: () => store.get('game-' + g.id),
+    panel() { const p = el('div', 'panel'); stage.append(p); return p; },
+    msg(t = '') { const p = el('p', 'msg'); p.setAttribute('role', 'status'); p.textContent = t; stage.append(p); return p; },
+    tools(o) { const d = el('div', 'tools'); const r = {}; for (const k in o) { const b = r[k] = el('button'); b.textContent = k; b.onclick = c.guard(o[k]); d.append(b); } stage.append(d); r.row = d; return r; },
+    grid(cls, n, f) { const b = el('div', 'board ' + cls); const cells = range(n).map(i => { const x = el('button'); x.onclick = c.guard(() => f(i)); b.append(x); return x; }); stage.append(b); return { b, cells }; },
+    canvas(w, h) {
+      const v = el('canvas'), r = Math.min(3, devicePixelRatio || 1), x = v.getContext('2d'); v.width = w * r; v.height = h * r; x.scale(r, r);
+      v.style.cssText = `width:min(100%, calc((100dvh - ${g.pad || 190}px) * ${w / h}), ${w * 1.35}px);min-width:${Math.min(w, 200)}px;aspect-ratio:${w}/${h}`;
+      stage.append(v); return { v, x, at: e => { const b = v.getBoundingClientRect(); return [(e.clientX - b.left) / b.width * w, (e.clientY - b.top) / b.height * h]; } };
+    },
+    swipe(t, f) { let s; c.on(t, 'pointerdown', e => s = [e.clientX, e.clientY]); const m = e => { if (!s) return; const dx = e.clientX - s[0], dy = e.clientY - s[1]; if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return; s = null; f(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'R' : 'L') : dy > 0 ? 'D' : 'U'); }; c.on(t, 'pointermove', m); c.on(window, 'pointerup', () => s = null); },
+    arrows(f) { c.on(document, 'keydown', e => { const k = { ArrowLeft: 'L', a: 'L', ArrowRight: 'R', d: 'R', ArrowUp: 'U', w: 'U', ArrowDown: 'D', s: 'D' }[e.key]; if (k && !e.ctrlKey && !e.metaKey) { e.preventDefault(); f(k); } }); },
+    over(html, btns) { const o = el('div', 'over'), d = el('div', '', html); d.setAttribute('role', 'dialog'); btns.forEach(([t, f, big]) => { const b = el('button', big ? 'big' : ''); b.textContent = t; b.onclick = f; d.append(b); }); o.append(d); stage.append(o); $('button', d).focus({ preventScroll: true }); return o; },
+    ready(f) { const b = bestOf(g, mode); const o = c.over(`<h2>${g.name}</h2><p>${g.how}</p>${b != null ? `<p>Your best: ${show(g, b)}</p>` : ''}`, [['Start', c.guard(() => { o.remove(); document.activeElement?.blur(); tap(); f(); }), 1]]); },
+    /* end the round. score null = played, nothing to rank; wins add up */
+    end(score, line = '', title = 'Round over') {
+      if (!c.alive || c.done) return; c.done = true; c.alive = false; c.off.forEach(f => f()); c.off = [];
+      const k = g.id + (mode ? ':' + mode : ''); let rec = false;
+      if (g.wins) { if (score) { S.best[k] = (S.best[k] || 0) + 1; ding(); } }
+      else if (score != null) { const o = S.best[k]; rec = o == null || (g.low ? score < o : score > o); if (rec) { S.best[k] = score; ding(); } S.hist[k] = [...(S.hist[k] || []), { t: Date.now(), s: score }].slice(-15); }
+      logPlay(g);
+      const h = (g.wins ? [] : S.hist[k] || []).slice(-10).map(e => e.s), mx = Math.max(1, ...h), nx = nextPick(g);
+      c.over(`<h2>${rec ? 'New best' : title}</h2>${score != null && !g.wins ? `<div class="n">${show(g, score)}</div>` : ''}<p>${line}</p>${g.wins ? `<p>Wins so far: ${S.best[k] || 0}</p>` : ''}${h.length > 2 ? `<div class="bars" aria-hidden="true">${h.map(v => `<i style="height:${Math.max(6, v / mx * 100)}%"></i>`).join('')}</div><p>Your last ${h.length} rounds${g.low ? ' (shorter is better)' : ''}</p>` : ''}`,
+        [['Play again', () => run(g), 1], [nx ? 'Next: ' + nx.name : 'All games', () => location.hash = nx ? nx.id : '']]);
+    } };
+  g.start(c);
+}
+
+/* ---- today's five ---- */
+const dayPlays = (d = dayKey()) => S.days[d] || {};
+const filled = (cat, d) => GAMES.some(g => g.cat === cat && dayPlays(d)[g.id]);
+function todays() { let h = 7; for (const ch of dayKey()) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return Object.keys(CATS).map((c, i) => { const l = GAMES.filter(g => g.cat === c && !g.long); return l[((h >>> i * 3) + h % 97) % l.length]; }); }
+function nextPick(cur) { return todays().find(g => g.cat !== cur.cat && !filled(g.cat)) || null; }
