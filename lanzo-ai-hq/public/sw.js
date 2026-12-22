@@ -1,5 +1,5 @@
 /* LANZO AI HQ service worker: offline shell, web push, notification clicks. */
-const VERSION = "hq-v2";
+const VERSION = "hq-v3"; // bump to replace cached icons and pages
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const OFFLINE_URL = "/offline.html";
