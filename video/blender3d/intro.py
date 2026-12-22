@@ -89,6 +89,22 @@ def material(name, color, rough=0.5, metal=0.0, emit=None, strength=0.0, spec=No
     return m
 
 
+def detail(m, scale, bump, vary):
+    """Fine surface grain: noise drives a small bump and a little roughness variation, so paint reads as a real surface."""
+    nt = m.node_tree; b = nt.nodes["Principled BSDF"]
+    co = nt.nodes.new("ShaderNodeTexCoord")
+    no = nt.nodes.new("ShaderNodeTexNoise"); no.inputs["Scale"].default_value = scale; no.inputs["Detail"].default_value = 5
+    nt.links.new(co.outputs["Object"], no.inputs["Vector"])
+    bu = nt.nodes.new("ShaderNodeBump"); bu.inputs["Strength"].default_value = bump; bu.inputs["Distance"].default_value = 0.01
+    nt.links.new(no.outputs["Fac"], bu.inputs["Height"]); nt.links.new(bu.outputs["Normal"], b.inputs["Normal"])
+    r = b.inputs["Roughness"].default_value
+    mr = nt.nodes.new("ShaderNodeMapRange")
+    mr.inputs["From Min"].default_value, mr.inputs["From Max"].default_value = 0.35, 0.65
+    mr.inputs["To Min"].default_value, mr.inputs["To Max"].default_value = max(0.0, r - vary), min(1.0, r + vary)
+    nt.links.new(no.outputs["Fac"], mr.inputs["Value"]); nt.links.new(mr.outputs["Result"], b.inputs["Roughness"])
+    return m
+
+
 def mesh_obj(name, verts, faces, mats=(), parent=None, smooth=True, mat_index=None):
     me = bpy.data.meshes.new(name); me.from_pydata(verts, [], faces); me.update()
     for m in mats:
@@ -99,13 +115,14 @@ def mesh_obj(name, verts, faces, mats=(), parent=None, smooth=True, mat_index=No
     if smooth:
         for p in me.polygons:
             p.use_smooth = True
+        me.set_sharp_from_angle(angle=math.radians(40))    # crisp edges, smooth curves
     o = link(bpy.data.objects.new(name, me))
     if parent:
         o.parent = parent
     return o
 
 
-def lathe(name, profile, mats, parent=None, n=32, matfn=None):
+def lathe(name, profile, mats, parent=None, n=96, matfn=None):
     """Surface of revolution around the X axis; profile = [(x, radius), ...]."""
     verts, faces, mi = [], [], []
     for x, r in profile:
@@ -122,7 +139,7 @@ def lathe(name, profile, mats, parent=None, n=32, matfn=None):
     return o
 
 
-def cylinder(name, p0, p1, r, mat, parent=None, n=16):
+def cylinder(name, p0, p1, r, mat, parent=None, n=48):
     p0, p1 = Vector(p0), Vector(p1)
     d = p1 - p0; L = d.length
     verts = [(r * math.cos(2 * math.pi * j / n), r * math.sin(2 * math.pi * j / n), z) for z in (0, L) for j in range(n)]
@@ -516,6 +533,7 @@ def build_rocket():
     for i in range(1, 13):
         u = i / 12
         prof.append((0.31 + 0.32 * u, 0.11 * math.sqrt(max(0.0, 1 - u ** 1.9)) + 0.004 * (1 - u)))
+    detail(white, 60, 0.12, 0.08); detail(red, 60, 0.12, 0.08); detail(black, 90, 0.2, 0.1); detail(metal, 45, 0.25, 0.14)
     fn = lambda x: 3 if x < -0.455 else 2 if (-0.36 < x < -0.30 or 0.22 < x < 0.29) else 1 if x > 0.305 else 0
     lathe("rk_body", prof, [white, red, black, metal], root, matfn=fn)
     lathe("rk_cap", [(-0.56, 0.0), (-0.555, 0.082)], [black], root)
@@ -560,6 +578,7 @@ def build_launcher():
     olive = material("lc_olive", (0.055, 0.085, 0.028), 0.42, 0.3)
     dark = material("lc_dark", (0.012, 0.014, 0.012), 0.5, 0.4)
     wood = material("lc_wood", (0.16, 0.055, 0.015), 0.45)
+    detail(olive, 55, 0.3, 0.14); detail(dark, 90, 0.35, 0.12); detail(wood, 25, 0.35, 0.15)
     lathe("lc_tube", [(-0.66, 0.0), (-0.66, 0.18), (-0.62, 0.176), (-0.5, 0.124), (0.70, 0.124), (0.74, 0.148), (0.80, 0.152),
                       (0.80, 0.13), (0.70, 0.115)], [olive, dark], root, matfn=lambda x: 1 if x > 0.745 else 0)
     for x, w in ((-0.47, 0.05), (-0.06, 0.035), (0.33, 0.035), (0.62, 0.05)):
@@ -585,6 +604,7 @@ def build_trampoline(tmp):
     chrome = material("tr_chrome", (0.55, 0.57, 0.62), 0.22, 1.0)
     pad = material("tr_pad", (0.005, 0.08, 0.55), 0.38, 0.0, emit=(0.0, 0.05, 0.4), strength=0.15)
     foot = material("tr_foot", (0.015, 0.015, 0.018), 0.6)
+    detail(pad, 160, 0.35, 0.1); detail(chrome, 30, 0.04, 0.05); detail(foot, 90, 0.3, 0.1)
     torus("tr_frame", (MX + 0.02, cy, cz), FRAME_R, 0.05, chrome)
     torus("tr_pad", (MX - 0.02, cy, cz), FRAME_R - 0.015, 0.085, pad)
     # stand: an A-frame on each side
@@ -680,7 +700,7 @@ def mat_depth(t):
     if t < MAXD:
         return DMAX * eout((t - HIT) / (MAXD - HIT), 2.4)
     if t < REL:
-        return DMAX * (1 + 0.018 * math.sin((t - MAXD) * 88))
+        return DMAX * (1 + 0.018 * math.sin((t - MAXD) * 2 * math.pi * 5.5))
     a = t - REL
     return DMAX * math.cos(2 * math.pi * 3.1 * a) * math.exp(-11 * a)
 
@@ -702,8 +722,16 @@ def rocket_state(t):
         flip = 180 * ease((t - REL) / (SEP - REL)) if t > REL else 0
         return Vector((MX - NOSE + mat_depth(t), LY, LZ)), flip, t < HIT + 0.2, True
     xs = MX - NOSE + mat_depth(SEP)
-    x = keys(t, [(SEP, xs), (BACK - 0.06, 1.25), (BACK + 0.36, -0.95), (BOOM, -5.6)]) if t > BACK - 0.06 else \
-        lerp(xs, 1.25, (t - SEP) / (BACK - 0.06 - SEP))
+    t1, t2, w = BACK - 0.06, BACK + 0.36, 0.07
+    v1, v2, v3 = (xs - 1.25) / (t1 - SEP), 2.2 / (t2 - t1), 4.65 / (BOOM - t2)
+
+    tt = min(t, BOOM)
+
+    def blend(tc):      # integral of a smoothstep from 0 to 1 centred on tc
+        u = clamp((tt - (tc - w)) / (2 * w))
+        return 2 * w * (u ** 3 - u ** 4 / 2) if u < 1 else tt - tc
+
+    x = xs - (v1 * (tt - SEP) + (v2 - v1) * blend(t1) + (v3 - v2) * blend(t2))
     return Vector((x, LY, LZ)), 180, True, t < BOOM
 
 
@@ -741,7 +769,7 @@ def shake(t, events):
     for t0, amp, dec in events:
         if t >= t0:
             e = amp * math.exp(-(t - t0) * dec)
-            s += Vector((math.sin(t * 91) * e, math.sin(t * 77 + 1.3) * e, math.sin(t * 103 + 2.1) * e))
+            s += Vector((math.sin(t * 47) * e, math.sin(t * 39 + 1.3) * e, math.sin(t * 55 + 2.1) * e))
     return s
 
 
@@ -800,8 +828,8 @@ class PartA:
             t += 0.016
         for k in range(16):   # dust when the mat catches the rocket
             a = u(0, 6.283)
-            P.add("smoke", HIT + u(0, .04), u(0.45, 0.8), (MX - 0.1, LY + 0.2 * math.cos(a), LZ + 0.2 * math.sin(a)),
-                  (-u(0, .8), 3.2 * math.cos(a), 3.2 * math.sin(a)), (0.02, u(.08, .14)), 0.28, 3.6)
+            P.add("smoke", HIT + u(0, .03), u(0.22, 0.4), (MX - 0.15, LY + 0.3 * math.cos(a), LZ + 0.3 * math.sin(a)),
+                  (-u(0.6, 2.2), 4.0 * math.cos(a), 4.0 * math.sin(a)), (0.05, u(.18, .3)), 0.16, 4.5)
         for k in range(34):   # explosion
             d = Vector((u(-1, 1), u(-1, 1), u(-.6, 1))).normalized() * u(0.6, 5.0)
             P.add("fire", BOOM + u(0, .05), u(0.28, 0.6), (-4.6, -0.1, 1.55), d, (0.25, u(.8, 1.6)), 1.0, 3.2, u(-2, 2), 0.6)
@@ -884,7 +912,7 @@ class PartA:
             o.hide_render = not (burn and visible)
         flick = 1 + 0.18 * math.sin(t * 190) + 0.1 * math.sin(t * 317)
         self.flame.scale = (flick * (1.25 if t > FIRE + 0.05 else 0.5), 1, 1)
-        self.glow.data.energy = 45 * flick if burn and visible else 0
+        self.glow.data.energy = 45 * (0.5 + 0.5 * flick) if burn and visible else 0
         d = mat_depth(t)
         self.tramp_pose(d)
         self.muzzle.data.energy = 650 * pulse(t, FIRE, 0.02, 0.16)
@@ -1084,13 +1112,13 @@ def bake(part, frames):
     man.mesh.hide_viewport = False
 
 
-def setup_render(scale, samples):
+def setup_render(scale, samples, noise, threads=0):
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"
     c = sc.cycles
     c.device = "CPU"
     c.samples = samples
-    c.use_adaptive_sampling = True; c.adaptive_threshold = 0.045; c.adaptive_min_samples = 6
+    c.use_adaptive_sampling = True; c.adaptive_threshold = noise; c.adaptive_min_samples = 8
     c.use_denoising = True; c.denoiser = "OPENIMAGEDENOISE"
     c.max_bounces = 6; c.diffuse_bounces = 2; c.glossy_bounces = 3; c.transmission_bounces = 2; c.transparent_max_bounces = 48
     c.sample_clamp_indirect = 6.0
@@ -1100,6 +1128,8 @@ def setup_render(scale, samples):
     sc.render.use_motion_blur = True; sc.render.motion_blur_shutter = 0.45
     sc.render.motion_blur_position = "START"
     sc.render.use_persistent_data = True
+    if threads:
+        sc.render.threads_mode = "FIXED"; sc.render.threads = threads
     sc.render.image_settings.file_format = "PNG"
     sc.view_settings.view_transform = "AgX"
     sc.view_settings.look = "AgX - Medium High Contrast"
@@ -1130,8 +1160,8 @@ def post(src, dst, flash, fade, seed):
     a = np.clip(a * _VIG, 0, 1)
     a = a + (1 - a) * flash
     a = a * (1 - fade)
-    a += np.random.default_rng(seed).normal(0, 0.008, a.shape[:2]).astype(np.float32)[..., None]
-    Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).save(dst, quality=93)
+    a += np.random.default_rng(seed).normal(0, 0.005, a.shape[:2]).astype(np.float32)[..., None]
+    Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).save(dst, quality=97, subsampling=0)
 
 
 def main():
@@ -1141,7 +1171,10 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--frames", default="")
     ap.add_argument("--scale", type=float, default=1.0)
-    ap.add_argument("--samples", type=int, default=40)
+    ap.add_argument("--samples", type=int, default=32)
+    ap.add_argument("--noise", type=float, default=0.035)
+    ap.add_argument("--range", default="", help="first-last video frame to render (existing frames are kept)")
+    ap.add_argument("--threads", type=int, default=0)
     args = ap.parse_args()
     os.makedirs(os.path.join(args.out, "tmp"), exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -1151,12 +1184,13 @@ def main():
     part = (PartA if args.part == "A" else PartB)(args.avatar, os.path.join(args.out, "tmp"))
     bpy.context.scene.camera = part.cam
     part.cam.data.sensor_fit = "VERTICAL"; part.cam.data.sensor_height = 36.0
-    wanted = [int(x) for x in args.frames.split(",") if x] or list(part.frames)
+    lo, hi = [int(x) for x in args.range.split("-")] if args.range else (part.frames[0], part.frames[-1])
+    wanted = [int(x) for x in args.frames.split(",") if x] or [f for f in part.frames if lo <= f <= hi]
     need = sorted({g for f in wanted for g in (f - 1, f, f + 1) if part.frames[0] <= g <= part.frames[-1]})
     if not args.frames:
         need = list(part.frames)
     bake(part, need)
-    setup_render(args.scale, args.samples)
+    setup_render(args.scale, args.samples, args.noise, args.threads)
     print("built and baked %d frames in %.0f s" % (len(need), time.time() - t0), flush=True)
     sc = bpy.context.scene
     for f in wanted:

@@ -595,7 +595,8 @@ def main():
         ImageDraw.Draw(wm_layer).text((W - 60, H - 50), "@lanzofocusjr", font=font(26, False), fill=(255, 255, 255, 150), anchor="rm")
     nframes = int(math.ceil(end * FPS))
     proc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS),
-                             "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE)
+                             "-i", "-", "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-c:v", "libx264", "-preset", "slow", "-crf", "17",
+                             "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", out], stdin=subprocess.PIPE)
     for fi in range(nframes):
         T = fi / FPS
         layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
@@ -633,7 +634,7 @@ def main():
         if punch and 0 <= T - drop < 0.9:   # slam in: big zoom that settles, camera shake, shockwave ring
             e = T - drop
             zoom *= 1 + 0.16 * math.exp(-e / 0.11)
-            shake = (int(26 * math.exp(-e / 0.16) * math.sin(e * 95)), int(20 * math.exp(-e / 0.16) * math.cos(e * 77)))
+            shake = (int(26 * math.exp(-e / 0.16) * math.sin(e * 52)), int(20 * math.exp(-e / 0.16) * math.cos(e * 41)))
             rad, a = 80 + e * 2300, max(0.0, 1 - e / 0.45)
             if a > 0:
                 d.ellipse([W / 2 - rad, H * .47 - rad, W / 2 + rad, H * .47 + rad], outline=(255, 255, 255, int(220 * a)), width=int(6 + 30 * a))

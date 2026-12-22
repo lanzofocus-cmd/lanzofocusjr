@@ -18,8 +18,8 @@
 - Intro (structure from the user's TikTok reference): rocket/trampoline 3D hook, then "come back is you" on black, up to the
   beat drop. When the user asks to change the animation, they mean the part after the intro: leave the intro as it is.
 - The intro is rendered in Blender, free and local (`video/blender3d/intro.py`, a rigged human from Microsoft Rocketbox,
-  MIT). Once per container `blender3d/fetch_assets.sh`; then `blender3d/render_intro.sh projects/<p>` (about an hour on
-  4 CPUs) writes `projects/<p>/intro3d/` (not committed), which `scenes.py` shows under the captions. Render before
+  MIT). Once per container `blender3d/fetch_assets.sh`; then `blender3d/render_intro.sh projects/<p>` (full 1080p,
+  about 2 h on 4 CPUs) writes `projects/<p>/intro3d/` (not committed), which `scenes.py` shows under the captions. Render before
   `build.sh`. Preview a few frames with `intro.py --frames ... --scale 0.3`.
 - From the drop: the animation style of the user's battery-explainer video, in `video/motion/` (`MOTION = "<story>"` in
   scenes.py; `build.sh` renders it): warm near-black, glowing line art, one red accent (gold for the comeback), counting

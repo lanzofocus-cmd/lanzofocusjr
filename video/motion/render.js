@@ -34,7 +34,7 @@ const server = http.createServer((req, res) => {
     await page.addScriptTag({ url: '/engine.js' }); await page.addScriptTag({ url: `/${story}.js` });
     await page.evaluate(d => window.init(d), data);
     for (let i = w; i < times.length; i += workers) {
-      const b64 = await page.evaluate(T => { window.render(T); return document.getElementById('c').toDataURL('image/jpeg', .93); }, times[i]);
+      const b64 = await page.evaluate(T => { window.render(T); return document.getElementById('c').toDataURL('image/jpeg', .97); }, times[i]);
       fs.writeFileSync(path.join(out, String(Math.round(times[i] * 30)).padStart(5, '0') + '.jpg'), Buffer.from(b64.split(',')[1], 'base64'));
       if (i % 150 === w) console.log(`motion frame ${i}/${times.length}`);
     }
