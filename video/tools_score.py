@@ -8,7 +8,7 @@ SR = 44100
 _, timings, K, out, beats_out = sys.argv[1:6]
 tim = json.load(open(timings)); end = tim["end"]; seg = tim["segments"]
 K = float(K) if float(K) > 0 else seg[1][0]
-BPM = 90.0; P = 60.0 / BPM
+BPM = 99.0; P = 60.0 / BPM
 buf = np.zeros(int((end + 2) * SR), np.float32)
 rng = np.random.default_rng(11)
 hz = lambda m: 440.0 * 2 ** ((m - 69) / 12)
@@ -50,12 +50,20 @@ while t < K - .3:
     add(piano(45 if n % 4 < 3 else 44, .6), t, .16 if t > 4 else .09)
     add(tick(), t, .05); add(tick(), t + P / 2, .03 if t > K * .4 else 0)
     t += P; n += 1
+# a quiet Am F C G under the story so it is never only a drone
+t = seg[1][0]; i = 0
+while t < K - .6:
+    for j, m in enumerate([[57, 60, 64], [53, 57, 60], [55, 60, 64], [55, 59, 62]][i % 4]):
+        add(pad(m, min(4 * P, K - t) + .3), t, .04)
+        add(piano(m + 12), t + j * P, .09)
+    add(kick(), t, .14); add(kick(), t + 2 * P, .1)
+    t += 4 * P; i += 1
 r = tt(1.8); add((np.diff(rng.standard_normal(len(r)), prepend=0) * (r / 1.8) ** 2.5).astype(np.float32), K - 1.8, .09)
 add(pad(69, 1.8) * np.linspace(0, 1, len(tt(1.8))) ** 2, K - 1.8, .06)
 
 # 2) the lesson (K .. end): C G Am F, one chord per bar, arpeggios; drums join halfway; last chord resolves to C
 CH = [(48, [60, 64, 67, 72]), (43, [59, 62, 67, 71]), (45, [60, 64, 69, 72]), (41, [60, 65, 69, 72])]
-lift = seg[5][0] if len(seg) > 6 else K + (end - K) / 2
+lift = seg[-4][0] if len(seg) > 6 else K + (end - K) / 2
 last = seg[-1][0]
 bar = 4 * P; t = K; i = 0
 while t < last - .2:

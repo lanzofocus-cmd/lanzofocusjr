@@ -13,7 +13,10 @@ FORMAT=$(python3 -c "import ast;t=ast.parse(open('$PROJ/scenes.py').read());prin
 if [ "$FORMAT" = "9:16" ]; then export LF_VERTICAL=1; fi
 mkdir -p output
 TMP=$(mktemp -d)
-if [ -n "$MUSIC" ]; then
+MUVOL=0.6
+if [ "$MUSIC" = "viral" ]; then   # the user's trending sound, played from its start
+  TRACK=assets/music_viral.m4a; LOOP=""; FADEIN=0.02; MUVOL=0.45
+elif [ -n "$MUSIC" ]; then
   DROP=$(python3 -c "
 import sys,json,importlib.util as u;sys.path.insert(0,'.')
 s=u.spec_from_file_location('s','$PROJ/scenes.py');m=u.module_from_spec(s);s.loader.exec_module(m)
@@ -41,7 +44,7 @@ INTRO_MS=$(python3 -c "import json;print(int(json.load(open('$J'))['intro']*1000
 FADE=$(python3 -c "print($END-2.5)")
 ffmpeg -v error -y -i "$TMP/silent.mp4" -i "$PROJ/voiceover.mp3" $LOOP -i "$TRACK" -i "$TMP/hookfx.wav" -filter_complex "\
 [1:a]adelay=$INTRO_MS|$INTRO_MS,aresample=44100,aformat=channel_layouts=stereo,apad,atrim=0:$END,asplit=2[vo][sc];\
-[2:a]aresample=44100,aformat=channel_layouts=stereo,atrim=0:$END,volume=0.6,afade=t=in:d=$FADEIN,afade=t=out:st=$FADE:d=2.5[mu];\
+[2:a]aresample=44100,aformat=channel_layouts=stereo,atrim=0:$END,volume=$MUVOL,afade=t=in:d=$FADEIN,afade=t=out:st=$FADE:d=2.5[mu];\
 [mu][sc]sidechaincompress=threshold=0.04:ratio=2.5:attack=20:release=400[duck];\
 [3:a]aresample=44100,aformat=channel_layouts=stereo,volume=0.6,atrim=0:$END[hx];\
 [vo][duck][hx]amix=inputs=3:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11[a]" \

@@ -5,19 +5,22 @@ T.v01clean = (P) => {
   let NOW = 0;
   const V3 = THREE.Vector3;
   const cvs = (w, h, fn, rx = 1, ry = 1) => { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 8; return t };
+  const GRID = !!P.grid;
   S.background = cvs(8, 512, g => { const gr = g.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, '#0f5fd0'); gr.addColorStop(.45, '#55a8f5'); gr.addColorStop(.62, '#bfe0ff'); gr.addColorStop(1, '#bfe0ff'); g.fillStyle = gr; g.fillRect(0, 0, 8, 512) });
   S.fog = new THREE.Fog(0xb4d8ff, 50, 140); S.environmentIntensity = .3; R.toneMappingExposure = .74; S.userData.bloom = { strength: .18, radius: .5, threshold: .92 };
   const sun = new THREE.DirectionalLight(0xffe9c8, 2.4); sun.position.set(9, 14, 6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; const sc = sun.shadow.camera; sc.left = -12; sc.right = 12; sc.top = 14; sc.bottom = -14; sc.far = 50; sun.target.position.set(0, 0, -7); S.add(sun, sun.target);
   S.add(new THREE.HemisphereLight(0xcfe6ff, 0x4a7a2a, .65)); const rim = new THREE.DirectionalLight(0xbfe0ff, 1.1); rim.position.set(-8, 6, -12); S.add(rim);
+  const soft = (c, r = .9) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
+  const add = (geo, mat, x, y, z, par = S) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; par.add(m); return m };
+  if (GRID) { S.background = new THREE.Color(0x061c55); S.fog = null; R.toneMappingExposure = .72; S.environmentIntensity = .45; S.userData.bloom = { strength: .32, radius: .65, threshold: .86 }; gridRoom() } else {
   // ground + scenery
   const grass = cvs(512, 512, g => { g.fillStyle = '#3f8f22'; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 9000; i++) { g.fillStyle = ['#357f1c', '#4ea02c', '#3a8820', '#59ab34'][i % 4]; g.fillRect(rnd() * 512, rnd() * 512, 3, 7) } }, 45, 45);
   const gnd = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), new THREE.MeshStandardMaterial({ map: grass, roughness: .95 })); gnd.rotation.x = -Math.PI / 2; gnd.receiveShadow = true; S.add(gnd);
-  const soft = (c, r = .9) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
-  const add = (geo, mat, x, y, z, par = S) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; par.add(m); return m };
   const leaf = [soft(0x3f9a3a), soft(0x57ad3c), soft(0x2f8a46)], trunk = soft(0x7a5133), ball = new THREE.IcosahedronGeometry(1, 3);
   for (let i = 0; i < 46; i++) { const side = i % 2 ? 1 : -1, x = side * (10 + rnd() * 26), z = -42 + rnd() * 66, s = 1 + rnd() * 1.3; add(new THREE.CylinderGeometry(.18 * s, .28 * s, 1.8 * s, 10), trunk, x, .9 * s, z); add(ball, leaf[i % 3], x, 2.4 * s, z).scale.setScalar(1.25 * s); add(ball, leaf[(i + 1) % 3], x + .7 * s, 2.0 * s, z + .3).scale.setScalar(.8 * s) }
   for (let i = 0; i < 9; i++) { add(ball, soft(0x6fbf4e), -60 + i * 15, -5, -70 - (i % 3) * 6).scale.set(14, 11, 8) }
   const cloudM = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }); for (let i = 0; i < 10; i++) { const x = -55 + rnd() * 110, y = 18 + rnd() * 14, z = -80 + (i % 2) * 130; for (let k = 0; k < 5; k++) { const m = new THREE.Mesh(ball, cloudM); m.position.set(x + k * 2.2 - 4, y + (k % 2) * .8, z); m.scale.set(2.4, 1.5 + (k % 3) * .4, 1.5); S.add(m) } }
+  }
   // the "wall": a square trampoline mat wearing bricks
   const WZ = -14, CY = 2.7, HS = 2.6;
   const bricks = cvs(1024, 1024, g => { g.fillStyle = '#e9ddc9'; g.fillRect(0, 0, 1024, 1024); for (let r = 0; r < 16; r++) for (let c = -1; c < 8; c++) { g.fillStyle = ['#96301c', '#a63b25', '#862a18', '#b0462c'][(r * 3 + c * 5 + 40) % 4]; g.fillRect(c * 128 + (r % 2) * 64 + 5, r * 64 + 5, 118, 54) } });
@@ -61,6 +64,7 @@ T.v01clean = (P) => {
     [10.4, t => { const k = seg(t, 10.4, 11.25); return [[lerp(-1.9, -1.5, k), 1.7, lerp(-2.7, -2.2, k)], [-.18, 1.62, -.1], 34] }],
     [11.25, t => { const k = seg(t, 11.25, 12.3); return [[lerp(5.4, 4.8, k), 1.45, lerp(-.9, .3, k)], [-.1, 1.4, .1], 46] }],
     [12.35, t => [[-2.6, 1.9, -6.2], [0, 1.3, lerp(2.8, 1.2, seg(t, 12.6, 13.1))], 52]]];
+  if (GRID) SHOTS.splice(5, 2, [8.2, t => [[3.6, 1.9, Z() - 1.8], [0, 1.6, Z() + .9], 50]]);
   return u => {
     const t = NOW = warp(CURT);
     // man
@@ -78,7 +82,7 @@ T.v01clean = (P) => {
     const b = bowZ(t), pos = geo.attributes.position.array, hy = 1.5 - CY;
     for (let i = 0; i < pos.length; i += 3) { const x = base[i], y = base[i + 1], edge = (1 - Math.pow(x / HS, 2)) * (1 - Math.pow(y / HS, 2)), d2 = x * x + (y - hy) * (y - hy); pos[i + 2] = -b * edge * Math.exp(-d2 / 1.5) * 1.27 }
     geo.attributes.position.needsUpdate = true; geo.computeVertexNormals();
-    const rv = seg(t, 9.55, 9.95); matT.opacity = rv; wallT.visible = rv > 0; wallB.visible = rv < 1; cap.visible = rv < .5; frame.visible = rv > 0; frame.scale.setScalar(rv > 0 ? 1 + .18 * Math.sin(Math.PI * seg(t, 9.55, 10.25)) * (1 - seg(t, 9.55, 10.25)) : 1);
+    const rv = GRID ? 1 : seg(t, 9.55, 9.95); matT.opacity = rv; wallT.visible = rv > 0; wallB.visible = rv < 1; cap.visible = rv < .5 && !GRID; frame.visible = rv > 0; frame.scale.setScalar(rv > 0 ? 1 + .18 * Math.sin(Math.PI * seg(t, 9.55, 10.25)) * (1 - seg(t, 9.55, 10.25)) : 1);
     // blast
     const e = t - 12.35;
     parts.forEach((p, i) => { p.position.copy(p.userData.p0); p.rotation.set(0, 0, 0); if (e > 0) { const an = i * 2.3; p.position.x += Math.cos(an) * 3.5 * e; p.position.z += Math.sin(an) * 2.5 * e; p.position.y = Math.max(.1, p.position.y + (4 + i % 3 * 1.5) * e - 4.9 * e * e); p.rotation.set(e * (3 + i), e * 2, e * (i % 4)) } });

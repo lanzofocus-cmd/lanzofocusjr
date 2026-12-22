@@ -1,35 +1,48 @@
-"""Script 1: THE TRAMPOLINE THAT FIRES BACK (batch S1, 9:16). Data-driven via vkit."""
+"""Video 336: bounce back. Rocket-and-trampoline cold hook, then the glowing stick figure story (style of the user's TikTok reference).
+No names, no studies: it talks to "you"."""
+import os, json
 from vkit import make
 FORMAT = "9:16"
-TITLE = ('MOST PEOPLE BOUNCE BACK FROM', "HARD TIMES (HERE'S THE PROOF)")
-OUTPUT = "336_Most_People_Bounce_Back_From_Hard_Times_Here_s_the_Proof_9x16.mp4"
-MUSIC = "score"
+TITLE = ('THE ONE WHO NEEDS', "TO COME BACK IS YOU")
+OUTPUT = "336_The_One_Who_Needs_To_Come_Back_Is_You_9x16.mp4"
+MUSIC = "viral"
 INTRO = 0.3
-SILENT_SECONDS = 1.2
+SILENT_SECONDS = 0.8
+DROP_LINE = 6
 LN = [
-    "Don't blink. This wall is unbreakable. So what happens when he fires a rocket at it? It comes right back. Because it was never a wall. It was a trampoline. The harder you hit it, the harder it hits back.",
-    "Now here's the lesson. That wall is you. Think of your worst day. The breakup. The failed exam. The year that broke you.",
-    "A psychologist named George Bonanno followed people after painful losses and shocks.",
-    "Most of them did not fall apart.",
-    "About two out of three kept going.",
-    "Not because they felt nothing. Because they were stronger than they believed.",
-    "Not everyone bounces back the same way. If you're still hurting, that's okay. Asking for help is part of the bounce.",
-    "So ask yourself. What have you already survived?",
+    "What happens when you fire a rocket at a trampoline? It comes right back.",
+    "But what really needs to come back, is you. Yeah, you. Don't scroll.",
+    "You used to wake up with plans. Now you just get through the day.",
+    "You used to text first. Now you leave people on read.",
+    "You used to say, watch me. Now you say, maybe later.",
+    "One bad week became a bad month. And you started thinking, this is just who I am.",
+    "It's not.",
+    "A trampoline goes down before it sends you up. The deeper you sink, the harder it throws you back.",
+    "So don't wait for Monday. Get up. Reply to that message. Open that book.",
+    "That's your first bounce.",
 ]
-RAW = " ".join(LN) + " Follow LanzoFocus to become one percent better."
-import os
-CFG = dict(dir=os.path.dirname(os.path.abspath(__file__)), stunt="v01clean", params={'target': 'TRAMPOLINE'}, slam='WHAT HAPPENS NEXT?', lines=LN)
-LINES, SCENES, SPEC, HOOK, FOLLOW_SUB, DROP_LINE = make(RAW, CFG, INTRO)
-PAUSES = {0: 0.4, 1: 0.45}
-DROP_LINE = 1
-MIDPAUSE = {0: [("at it?", 1.3)]}   # thinking time after the question
-# explanation scenes in the infographic style (line-art diagrams, draw-on strokes, spring pop-ins, small captions)
-import infokit as K
-_acc = [("you", "breakup", "exam"), ("bonanno", "losses"), ("not", "apart"), ("two", "three"), ("stronger", "nothing"), ("help", "okay"), ("survived", "yourself")]
-_fns = [K.sc_hits, K.sc_track, K.sc_outcomes, K.sc_twothirds, K.sc_spring, K.sc_unknown, K.sc_trampoline]
-import json as _j, wordtimes as _wt
-_tm = _j.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "timings.json")))
-_wtimes = _wt.line_word_times(os.path.dirname(os.path.abspath(__file__)), LINES, _tm["segments"], _tm["intro"])
-for _i, _f in enumerate(_fns):
-    SCENES[1 + _i] = K.scene(_f, LINES[1 + _i], _acc[_i], times=_wtimes[1 + _i] if _wtimes else None)
+RAW = " ".join(LN) + " Follow LanzoFocus for more."
+DIR = os.path.dirname(os.path.abspath(__file__))
+CFG = dict(dir=DIR, stunt="v01clean", params={}, slam="", lines=LN)
+LINES, SCENES, SPEC, HOOK, FOLLOW_SUB, _ = make(RAW, CFG, INTRO)
+PAUSES = {0: 0.25, 1: 0.3, 2: 0.3, 3: 0.3, 4: 0.3, 5: 0.35, 6: 0.3, 7: 0.3, 8: 0.25}
+import stickkit as K, wordtimes as _wt
+from infokit import RED, SOFT
+from render import WHITE
+G = K.GOLD
+_tm = json.load(open(os.path.join(DIR, "timings.json")))
+_w = _wt.line_word_times(DIR, LINES, _tm["segments"], _tm["intro"]) or [None] * len(LINES)
+_S = [
+    (K.sc_you, [(0, "", "", WHITE), (0, "but what really needs to", "COME BACK,", WHITE), (8, "", "IS YOU.", RED), (10, "", "YEAH, YOU.", WHITE), (12, "", "DON'T SCROLL.", RED)]),
+    (K.sc_plans, [(0, "you used to wake up with", "PLANS.", WHITE), (8, "now you just", "GET THROUGH THE DAY.", RED)]),
+    (K.sc_read, [(0, "you used to", "TEXT FIRST.", WHITE), (5, "now you leave people", "ON READ.", RED)]),
+    (K.sc_say, [(0, "you used to say", "", WHITE), (4, "you used to say", '"WATCH ME."', G), (6, "now you say", "", RED), (9, "now you say", '"MAYBE LATER."', RED)]),
+    (K.sc_sink, [(0, "one bad week", "", WHITE), (4, "became a", "BAD MONTH.", WHITE), (7, "and you started thinking", "", WHITE), (11, "", '"THIS IS JUST WHO I AM."', RED)]),
+    (K.sc_not, [(0, "", "IT'S", WHITE), (1, "", "IT'S NOT.", G)]),
+    (K.sc_tramp, [(0, "a trampoline", "GOES DOWN", WHITE), (4, "before it", "SENDS YOU UP.", G), (9, "", "THE DEEPER YOU SINK,", WHITE), (13, "", "THE HARDER IT THROWS YOU BACK.", G)]),
+    (K.sc_monday, [(0, "so don't wait for", "", WHITE), (5, "", "GET UP.", WHITE), (7, "", "REPLY.", WHITE), (11, "", "OPEN THAT BOOK.", G)]),
+    (K.sc_bounce, [(0, "that's your", "FIRST BOUNCE.", G)]),
+]
+for _i, (_f, _c) in enumerate(_S):
+    SCENES[1 + _i] = K.scene(_f, LINES[1 + _i], _c, times=_w[1 + _i])
 SPEC = [(l, sc, a) for (l, _s, a), sc in zip(SPEC, SCENES)]

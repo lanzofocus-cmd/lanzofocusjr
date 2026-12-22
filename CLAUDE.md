@@ -14,7 +14,12 @@
 - Open with a spoken hook almost immediately; keep wording simple and end on a question the viewer asks themselves.
 - Videos about the trampoline say "trampoline", never "spring".
 
+## Story style (user's TikTok reference)
+- Short rocket/trampoline hook (~4 s), then a glowing stick figure on black (`video/stickkit.py`), big word-synced headlines.
+- Talk to "you" ("You used to... Now you..."). No names, no studies, nothing nerdy. Male voice `am_michael` for this style.
+
 ## Music
+- `MUSIC = "viral"` = the trending sound the user sent (`video/assets/music_viral.m4a`, no narrator on it), played from its start.
 - Two tracks: "VYZEE – Slowed" (`video/assets/music.m4a`) and "two faced" by purc (`video/assets/music_twofaced.m4a`,
   the clean song the user sent; never use the earlier copy that had narration on it).
   Alternate them every video (odd = twofaced, even = vyzee) unless the user says otherwise: `MUSIC = "..."` in scenes.py.
