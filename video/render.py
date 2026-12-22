@@ -570,9 +570,12 @@ def main():
     if len(sys.argv) > 4 and os.path.exists(sys.argv[4]):
         bj = json.load(open(sys.argv[4]))
         beats, drop = bj["beats"], bj["drop"]
+    punch = bool(beats) and bj.get("punch", False) and drop > 0   # a much bigger visual hit on the drop
 
     def cut_at(seg_start, default):
         """Nearest beat to the default cut, never more than 0.55 s before or after the line starts."""
+        if punch and seg_start - 1.2 <= drop <= seg_start + 0.02:
+            return drop
         cand = [b for b in beats if seg_start - 0.55 <= b <= seg_start + 0.02]
         return min(cand, key=lambda b: abs(b - default)) if cand else default
 
@@ -601,7 +604,7 @@ def main():
         for name, st, en, fn in windows:
             if st <= T < en:
                 fn(d, T - st, en - st)
-                fade_in = 1.0 if name == "hook" else ramp(T - st, 0, 0.25)  # the hook is visible from frame 0
+                fade_in = 1.0 if name == "hook" or (punch and abs(st - drop) < .01) else ramp(T - st, 0, 0.25)  # the hook is visible from frame 0
                 nxt = [w for w in windows if w[1] >= en - 1e-6][:1]
                 seam = name == "hook" and nxt and nxt[0][0] == "hook"  # cold open -> hook is one continuous shot
                 fade = fade_in if seam else min(fade_in, 1 - ramp(T, en - 0.25, 0.25))
@@ -623,9 +626,19 @@ def main():
                 flash = 0.6 * math.exp(-(T - drop) / 0.2)
             elif T < 0.5 and bj.get("open_flash", True):  # the hook opens on the song's drop too
                 flash = 0.35 * math.exp(-T / 0.15)
+        shake = (0, 0)
+        if punch and 0 <= T - drop < 0.9:   # slam in: big zoom that settles, camera shake, shockwave ring
+            e = T - drop
+            zoom *= 1 + 0.16 * math.exp(-e / 0.11)
+            shake = (int(26 * math.exp(-e / 0.16) * math.sin(e * 95)), int(20 * math.exp(-e / 0.16) * math.cos(e * 77)))
+            rad, a = 80 + e * 2300, max(0.0, 1 - e / 0.45)
+            if a > 0:
+                d.ellipse([W / 2 - rad, H * .47 - rad, W / 2 + rad, H * .47 + rad], outline=(255, 255, 255, int(220 * a)), width=int(6 + 30 * a))
         if zoom > 1.0005:  # slow camera push-in towards the frame centre
             inv = 1 / zoom
             layer = layer.transform((W, H), Image.AFFINE, (inv, 0, W / 2 * (1 - inv), 0, inv, H / 2 * (1 - inv)), Image.BILINEAR)
+        if shake != (0, 0):
+            layer = ImageChops.offset(layer, shake[0], shake[1])
         if fade < 1:
             layer.putalpha(layer.getchannel("A").point(lambda v, f=fade: int(v * f)))
         # glow: blurred copy of the white content added underneath

@@ -19,6 +19,9 @@
 - Talk to "you" ("You used to... Now you..."). No names, no studies, nothing nerdy. Male voice `am_michael` for this style.
 
 ## Music
+- Drop style (user likes it big): riser, ~0.2 s near silence, boom + louder song, screen punch (`tools_viral.py`, `punch` in beats.json).
+  Voice should be lively: direct it per phrase with `ACT` in scenes.py (speed, pitch, loudness, pause); voice
+  `am_michael:0.55,am_fenrir:0.45`, speed 1.12, then run the project's `retime.py`.
 - `MUSIC = "viral"` = the trending sound the user sent (`video/assets/music_viral.m4a`, no narrator on it), played from its start.
 - Two tracks: "VYZEE – Slowed" (`video/assets/music.m4a`) and "two faced" by purc (`video/assets/music_twofaced.m4a`,
   the clean song the user sent; never use the earlier copy that had narration on it).

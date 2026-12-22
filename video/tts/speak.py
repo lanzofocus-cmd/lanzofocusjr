@@ -46,6 +46,22 @@ for i, line in enumerate(lines):
         audio.append(s)
         t += len(s) / sr
         continue
+    act = getattr(mod, "ACT", {}).get(i)   # optional directed delivery: [(text, speed x, pitch, gain, pause after)]
+    if act:
+        chunks = []
+        for text, sx, pitch, gain, gap_after in act:
+            s, sr = k.create(text, voice=perform.get_voice(k, voice), speed=speed * sx / (1 + pitch), lang=lang)
+            s = perform._shift(perform._trim(s, sr), pitch)
+            chunks += [(s * gain).astype(s.dtype), np.zeros(int(gap_after * sr), dtype=s.dtype)]
+        s = np.concatenate(chunks)
+        segs.append([round(INTRO + t, 3), round(INTRO + t + len(s) / sr, 3)])
+        audio.append(s)
+        t += len(s) / sr
+        if i + 1 < len(lines):
+            gap = getattr(mod, "PAUSES", {}).get(i, 0.5)
+            audio.append(np.zeros(int(gap * sr), dtype=s.dtype))
+            t += gap
+        continue
     parts, rest = [], line   # optional MIDPAUSE = {line: [(text the pause follows, seconds)]}
     for mark, secs in getattr(mod, "MIDPAUSE", {}).get(i, []):
         head, _, rest = rest.partition(mark)
@@ -56,7 +72,7 @@ for i, line in enumerate(lines):
         if NATURAL:
             s, sr = perform.perform(k, text, voice, speed, lang)
         else:
-            s, sr = k.create(text, voice=voice, speed=speed, lang=lang)
+            s, sr = k.create(text, voice=perform.get_voice(k, voice), speed=speed, lang=lang)
         # trim leading/trailing near-silence
         idx = np.where(np.abs(s) > 0.01)[0]
         if len(idx):
@@ -73,8 +89,14 @@ for i, line in enumerate(lines):
         audio.append(np.zeros(int(gap * sr), dtype=s.dtype))
         t += gap
 wav = os.path.join(proj, "voiceover.wav")
-sf.write(wav, np.concatenate(audio), sr)
-if NATURAL:
+track = np.concatenate(audio)
+if getattr(mod, "ACT", None):   # keep the loud/soft contrast: fixed gain, light compression, a limiter (no auto-levelling)
+    track = track * (0.8 / max(1e-6, float(np.percentile(np.abs(track), 99.7))))
+sf.write(wav, track, sr)
+if getattr(mod, "ACT", None):
+    chain = master.CHAIN.split(",loudnorm")[0].replace("ratio=2.6", "ratio=1.7").replace("makeup=3", "makeup=1.5")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", wav, "-af", chain + ",alimiter=limit=0.9:level=false", "-b:a", "192k", os.path.join(proj, "voiceover.mp3")], check=True)
+elif NATURAL:
     master.master(wav, os.path.join(proj, "voiceover.mp3"))
 else:
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", wav, "-b:a", "160k", os.path.join(proj, "voiceover.mp3")], check=True)

@@ -18,7 +18,8 @@ if [ "$MUSIC" = "viral" ]; then   # the user's trending sound: its drop lands wh
   DROP=$(python3 -c "
 import json,ast;t=ast.parse(open('$PROJ/scenes.py').read())
 i=[n.value.value for n in t.body if isinstance(n,ast.Assign) and getattr(n.targets[0],'id','')=='DROP_LINE'][0]
-print(round(json.load(open('$PROJ/timings.json'))['segments'][i][0]-0.5,3))")
+lead=([n.value.value for n in t.body if isinstance(n,ast.Assign) and getattr(n.targets[0],'id','')=='DROP_LEAD']+[0.5])[0]
+print(round(json.load(open('$PROJ/timings.json'))['segments'][i][0]-lead,3))")
   python3 tools_viral.py viral "$PROJ/timings.json" "$DROP" "$TMP/music.wav" "$TMP/beats.json"
   TRACK="$TMP/music.wav"; LOOP=""; FADEIN=0.02; MUVOL=0.4
 elif [ -n "$MUSIC" ]; then
