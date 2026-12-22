@@ -289,5 +289,6 @@ export function clearDemoData(s: StoredState) {
   s.approvals = s.approvals.filter((x) => !x.is_demo);
   s.memory = s.memory.filter((x) => !x.is_demo);
   s.usage = s.usage.filter((x) => !x.is_demo);
+  s.videos = s.videos.filter((x) => !x.is_demo);
   for (const a of s.agents) if (s.agent_status_source[a.id] === "demo") releaseAgent(s, a);
 }

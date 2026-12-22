@@ -18,6 +18,7 @@ const PARSERS: Record<number, (v: string) => unknown> = {
   700: (v) => Number(v), // float4
   701: (v) => Number(v), // float8
   20: (v) => Number(v), // int8
+  1082: (v) => v, // date → "YYYY-MM-DD" as stored (never shifted by the server's time zone)
   1184: (v) => new Date(v).toISOString(), // timestamptz → ISO string, like the app's own values
 };
 const types = {

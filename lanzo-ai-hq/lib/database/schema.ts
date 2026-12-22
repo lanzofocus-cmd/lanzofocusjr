@@ -263,7 +263,7 @@ export type OfficeState = z.infer<typeof OfficeState>;
 
 /* ---------- Notifications ---------- */
 
-export const NOTIFICATION_CATEGORIES = ["task_completed", "approval_required", "employee_error", "manager_attention", "spending", "delivery_test"] as const;
+export const NOTIFICATION_CATEGORIES = ["task_completed", "approval_required", "employee_error", "manager_attention", "spending", "delivery_test", "morning_brief"] as const;
 export const NotificationCategory = z.enum(NOTIFICATION_CATEGORIES);
 export type NotificationCategory = z.infer<typeof NotificationCategory>;
 
@@ -317,9 +317,59 @@ export const CompanySettings = z.object({
   graphics_quality: z.enum(["low", "medium", "high"]),
   /** Per category: alert (push / desktop) when true. Every notification is still kept in history. */
   notification_prefs: NotificationPrefs,
+  /** Local time ("HH:MM") for the daily morning brief, or null when it is off. */
+  brief_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable(),
+  /** IANA time zone used for the brief and the office's day/night cycle. */
+  timezone: z.string().min(1).max(64),
+  /** Local date (YYYY-MM-DD) the last brief was sent, so it goes out once a day. */
+  brief_last_sent: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
   updated_at: ISO,
 });
 export type CompanySettings = z.infer<typeof CompanySettings>;
+
+/* ---------- Content studio: videos (library + calendar) and channel stats ---------- */
+
+export const VIDEO_STATUSES = ["idea", "scripting", "editing", "ready", "posted"] as const;
+export const VideoStatus = z.enum(VIDEO_STATUSES);
+export type VideoStatus = z.infer<typeof VideoStatus>;
+export const Platform = z.enum(["tiktok", "youtube", "both"]);
+export type Platform = z.infer<typeof Platform>;
+const DAY = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+/** Small JPEG/PNG/WebP preview as a data URL (resized in the browser before upload). */
+export const Thumbnail = z.string().max(80_000).regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/);
+
+export const Video = z.object({
+  id: ID,
+  /** The creator's own video number (e.g. 331), if it has one. */
+  number: z.number().int().positive().max(100000).nullable(),
+  title: z.string().min(1).max(160),
+  status: VideoStatus,
+  platform: Platform,
+  /** Planned release day (local date), shown on the content calendar. */
+  scheduled_for: DAY.nullable(),
+  posted_at: ISO.nullable(),
+  url: z.string().url().max(500).regex(/^https:\/\//).nullable(),
+  thumbnail: Thumbnail.nullable(),
+  notes: z.string().max(4000),
+  /** The idea-inbox task this video came from, if any. */
+  task_id: ID.nullable(),
+  created_at: ISO,
+  updated_at: ISO,
+  is_demo: z.boolean(),
+});
+export type Video = z.infer<typeof Video>;
+
+/** One manual reading of a channel's numbers (automatic import needs account access: later). */
+export const ChannelStat = z.object({
+  id: ID,
+  platform: z.enum(["tiktok", "youtube"]),
+  followers: z.number().int().nonnegative().max(10_000_000_000),
+  views: z.number().int().nonnegative().max(1_000_000_000_000),
+  recorded_on: DAY,
+  created_at: ISO,
+  is_demo: z.boolean(),
+});
+export type ChannelStat = z.infer<typeof ChannelStat>;
 
 /** Full snapshot the UI renders from. */
 /* ---------- Phase 2: spending reservations and AI run log ---------- */
@@ -375,6 +425,8 @@ export const HQSnapshot = z.object({
   push_devices: z.array(PushDevice),
   budget_reservations: z.array(BudgetReservation),
   agent_runs: z.array(AgentRun),
+  videos: z.array(Video),
+  channel_stats: z.array(ChannelStat),
   /** Whether a background worker has reported a heartbeat recently. */
   worker_online: z.boolean(),
   worker_last_seen: ISO.nullable(),

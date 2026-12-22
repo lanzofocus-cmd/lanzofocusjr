@@ -5,7 +5,7 @@
 // plus request.jwt.claims.
 import { randomUUID } from "node:crypto";
 
-const BROWSER_READ_TABLES = ["departments", "agents", "tasks", "task_events", "agent_messages", "deliverables", "approvals", "agent_memory", "usage_logs", "office_state", "company_settings", "worker_heartbeats", "audit_log", "company_members", "notifications", "budget_reservations", "agent_runs"];
+const BROWSER_READ_TABLES = ["departments", "agents", "tasks", "task_events", "agent_messages", "deliverables", "approvals", "agent_memory", "usage_logs", "office_state", "company_settings", "worker_heartbeats", "audit_log", "company_members", "notifications", "budget_reservations", "agent_runs", "videos", "channel_stats"];
 const NEVER_READABLE = ["push_subscriptions", "hq_auth_state"];
 const SERVER_ONLY_WRITES = {
   usage_logs: "insert into public.usage_logs (agent_id, model, input_tokens, output_tokens, cost_usd) values ('sec-agent','m',1,1,1)",
@@ -15,6 +15,8 @@ const SERVER_ONLY_WRITES = {
   agent_runs: "insert into public.agent_runs (agent_id, task_id, worker_id, status) values ('sec-agent','sec-task','w','running')",
   notifications: "insert into public.notifications (id, category, title, body, url, dedupe_key) values ('sec-n2','spending','x','x','/','sec-dedupe-2')",
   agent_memory: "insert into public.agent_memory (agent_id, key, content) values ('sec-agent','k','x')",
+  videos: "insert into public.videos (id, title) values ('sec-v1','x')",
+  channel_stats: "insert into public.channel_stats (id, platform, followers, views, recorded_on) values ('sec-s1','tiktok',1,1,current_date)",
 };
 const SERVER_FUNCTIONS = [
   "select public.reserve_budget('sec-task','sec-agent',0.01)",

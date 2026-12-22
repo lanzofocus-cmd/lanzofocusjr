@@ -98,7 +98,7 @@ export const MarkReadInput = z
   .strict()
   .refine((v) => !!v.all !== !!v.ids, { message: "Pass either ids or all" });
 
-export const NotificationPrefsPatch = z.partialRecord(z.enum(["task_completed", "approval_required", "employee_error", "manager_attention", "spending", "delivery_test"]), z.boolean());
+export const NotificationPrefsPatch = z.partialRecord(z.enum(["task_completed", "approval_required", "employee_error", "manager_attention", "spending", "delivery_test", "morning_brief"]), z.boolean());
 
 export const PushSubscribeInput = z
   .object({
@@ -120,3 +120,71 @@ export const ChangePasswordInput = z.object({ current_password: Secret.optional(
 export const RecoverInput = z.object({ code: z.string().min(10).max(40), new_password: Secret }).strict();
 export const LogoutInput = z.object({ all: z.boolean().optional() }).strict();
 export const ConfirmPasswordInput = z.object({ password: Secret }).strict();
+
+/* ---------- Content studio ---------- */
+import { VideoStatus, Platform, Thumbnail } from "@/lib/database/schema";
+const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const HttpsUrl = z.string().trim().url().max(500).regex(/^https:\/\//, "Use an https:// link");
+
+/** Idea inbox: one quick note from the phone becomes a Manager task and an "idea" video. */
+export const IdeaInput = z
+  .object({
+    text: z.string().trim().min(2).max(2000),
+    idempotency_key: z.string().min(8).max(120),
+  })
+  .strict();
+
+export const VideoInput = z
+  .object({
+    number: z.number().int().positive().max(100000).nullable().optional(),
+    title: z.string().trim().min(1).max(160),
+    status: VideoStatus.default("idea"),
+    platform: Platform.default("both"),
+    scheduled_for: Day.nullable().optional(),
+    url: HttpsUrl.nullable().optional(),
+    thumbnail: Thumbnail.nullable().optional(),
+    notes: z.string().max(4000).default(""),
+  })
+  .strict();
+
+export const VideoPatch = z
+  .object({
+    number: z.number().int().positive().max(100000).nullable(),
+    title: z.string().trim().min(1).max(160),
+    status: VideoStatus,
+    platform: Platform,
+    scheduled_for: Day.nullable(),
+    url: HttpsUrl.nullable(),
+    thumbnail: Thumbnail.nullable(),
+    notes: z.string().max(4000),
+  })
+  .partial()
+  .strict();
+
+export const ChannelStatInput = z
+  .object({
+    platform: z.enum(["tiktok", "youtube"]),
+    followers: z.number().int().nonnegative().max(10_000_000_000),
+    views: z.number().int().nonnegative().max(1_000_000_000_000),
+    recorded_on: Day,
+  })
+  .strict();
+
+export const BriefSettingsInput = z
+  .object({
+    brief_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable(),
+    timezone: z
+      .string()
+      .min(1)
+      .max(64)
+      .refine((tz) => {
+        try {
+          new Intl.DateTimeFormat("en", { timeZone: tz });
+          return true;
+        } catch {
+          return false;
+        }
+      }, "Unknown time zone"),
+  })
+  .partial()
+  .strict();

@@ -16,6 +16,7 @@ import path from "node:path";
 import { buildSeed, normalizeState, type StoredState } from "./seed";
 import { applyDrafts, deriveNotifications, fingerprint } from "@/backend/notifications/engine";
 import type { Notification } from "./schema";
+import { sendBriefIfDue } from "@/backend/content/commands";
 import type { HQSnapshot } from "./schema";
 import { assertNoSecretsInPublicEnv, selectedStore } from "@/lib/supabase/config";
 import { PgStore } from "./pg-store";
@@ -100,7 +101,7 @@ class NotifyingStore implements HQStore {
       const before = fingerprint(s);
       const existing = new Set(s.notifications.map((n) => n.id));
       const out = fn(s);
-      applyDrafts(s, deriveNotifications(before, s));
+      applyDrafts(s, [...deriveNotifications(before, s), ...sendBriefIfDue(s)]);
       return { out, created: s.notifications.filter((n) => !existing.has(n.id)) };
     });
     if (created.length) {

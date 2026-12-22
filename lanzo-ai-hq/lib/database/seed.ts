@@ -8,7 +8,7 @@
  * - Employee statuses seeded from demo tasks are marked `status_source: "demo"`.
  */
 import { AGENT_DEFINITIONS } from "@/agents/registry";
-import type { Agent, AgentMessage, Approval, Deliverable, Department, HQSnapshot, Task, TaskEvent, UsageLog, AgentMemory, NotificationPrefs, PushSubscriptionRecord } from "./schema";
+import type { Video, Agent, AgentMessage, Approval, Deliverable, Department, HQSnapshot, Task, TaskEvent, UsageLog, AgentMemory, NotificationPrefs, PushSubscriptionRecord } from "./schema";
 
 export type StoredState = Omit<HQSnapshot, "mode" | "worker_online" | "push_devices"> & { push_subscriptions: PushSubscriptionRecord[] };
 
@@ -19,6 +19,7 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
   manager_attention: true,
   spending: true,
   delivery_test: true,
+  morning_brief: true,
 };
 
 /** Bring a stored state written by an older version up to the current shape. */
@@ -27,6 +28,11 @@ export function normalizeState(s: StoredState): StoredState {
   s.push_subscriptions ??= [];
   s.budget_reservations ??= [];
   s.agent_runs ??= [];
+  s.videos ??= [];
+  s.channel_stats ??= [];
+  s.settings.brief_time ??= null;
+  s.settings.timezone ??= "Asia/Manila";
+  s.settings.brief_last_sent ??= null;
   s.settings.notification_prefs = { ...DEFAULT_NOTIFICATION_PREFS, ...(s.settings.notification_prefs ?? {}) };
   return s;
 }
@@ -191,6 +197,9 @@ export function buildSeed(nowMs = Date.now()): StoredState {
       require_approval_for_publish: true,
       graphics_quality: "high",
       notification_prefs: { ...DEFAULT_NOTIFICATION_PREFS },
+      brief_time: null,
+      timezone: "Asia/Manila",
+      brief_last_sent: null,
       updated_at: t,
     },
     worker_last_seen: null,
@@ -200,5 +209,42 @@ export function buildSeed(nowMs = Date.now()): StoredState {
     push_subscriptions: [],
     budget_reservations: [],
     agent_runs: [],
+    videos: demoVideos(nowMs),
+    // Channel numbers are never seeded: only real readings the CEO enters.
+    channel_stats: [],
   };
+}
+
+/** Sample videos for the library and calendar (labelled DEMO, removed by "clear demo data"). */
+function demoVideos(nowMs: number): Video[] {
+  const t = new Date(nowMs).toISOString();
+  const day = (offset: number) => localDay(new Date(nowMs + offset * 86_400_000), "Asia/Manila");
+  const v = (id: string, number: number, title: string, status: Video["status"], scheduled: number | null, posted = false): Video => ({
+    id: `video-demo-${id}`,
+    number,
+    title,
+    status,
+    platform: "both",
+    scheduled_for: scheduled === null ? null : day(scheduled),
+    posted_at: posted ? new Date(nowMs - 2 * 86_400_000).toISOString() : null,
+    url: null,
+    thumbnail: null,
+    notes: "",
+    task_id: null,
+    created_at: t,
+    updated_at: t,
+    is_demo: true,
+  });
+  return [
+    v("1", 329, "Why discipline beats motivation", "posted", -2, true),
+    v("2", 330, "The 5 a.m. myth", "ready", 0),
+    v("3", 331, "You will miss this life", "editing", 2),
+    v("4", 332, "Stop waiting to feel ready", "scripting", 4),
+    v("5", 333, "What nobody tells you about your 20s", "idea", null),
+  ];
+}
+
+/** Local calendar date (YYYY-MM-DD) of an instant in a time zone. */
+export function localDay(d: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 }

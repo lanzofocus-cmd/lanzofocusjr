@@ -76,8 +76,10 @@ const SPECS: Spec[] = [
     cols: ["id", "agent_id", "task_id", "worker_id", "model", "status", "started_at", "finished_at", "reserved_usd", "cost_usd", "input_tokens", "output_tokens", "tool_calls", "summary", "error"],
     order: "started_at, id",
   },
+  { table: "videos", field: "videos", cols: ["id", "number", "title", "status", "platform", "scheduled_for", "posted_at", "url", "thumbnail", "notes", "task_id", "created_at", "updated_at", "is_demo"] },
+  { table: "channel_stats", field: "channel_stats", cols: ["id", "platform", "followers", "views", "recorded_on", "created_at", "is_demo"], order: "recorded_on, created_at, id" },
 ];
-const SETTINGS_COLS = ["company_name", "daily_limit_usd", "monthly_limit_usd", "per_task_limit_usd", "alert_threshold", "spending_suspended", "require_approval_for_publish", "graphics_quality", "notification_prefs", "updated_at"];
+const SETTINGS_COLS = ["company_name", "daily_limit_usd", "monthly_limit_usd", "per_task_limit_usd", "alert_threshold", "spending_suspended", "require_approval_for_publish", "graphics_quality", "notification_prefs", "brief_time", "timezone", "brief_last_sent", "updated_at"];
 const HEARTBEAT_ID = "hq-worker";
 const LOCK_KEY = 4_812_771; // pg_advisory_xact_lock key for the company store
 
