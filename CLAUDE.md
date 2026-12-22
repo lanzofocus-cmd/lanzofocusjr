@@ -317,3 +317,4 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
 - Timing: audio only: demucs vocals + Whisper + wav2vec2 forced alignment + onsets, word at the START of its sound.
 - Beat drop: from the drop, colours swap on EVERY kick (`tools/kicks.py`). Held notes build letter by letter (max 3-4 extra).
 - Do not paste full song lyrics into chat messages (the API blocked such output); keep lyrics inside files only.
+- **Self-picked songs are dropped (user):** E251-E257 (the TikTok trending-library picks, e.g. "Millionaire") are not to be scheduled, remade or sent. Only make edits from songs the user sends.
