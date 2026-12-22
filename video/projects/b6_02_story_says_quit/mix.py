@@ -1,8 +1,7 @@
 """Mix plan for video 152 (used by tools_mix.py).
 
-Shape: the song's beat drops every time STOP falls. In the cold open it slams in with STOP and the rewind grabs
-the tape, song and all; it comes back under "This is the story of you" and drops again exactly on the day-47 STOP,
-then drives through the refusal, takes a breath before "WAIT.",
+Shape: no music in the cold open. The song comes in on day 1 and builds; its own hush falls while YOU tips STOP
+over, and the beat drops exactly when STOP crashes. It drives on, takes a breath before "WAIT.",
 lifts for the climb, cuts out when the typing stops, and returns with the hood falling. It closes in under the
 gold handwriting and opens up on the DING. Every big moment gets a riser and a sub boom with harmonics that
 still read on a phone speaker.
@@ -11,12 +10,10 @@ import numpy as np
 from scipy.signal import butter, sosfilt
 
 DROP = 11.54                    # where the song's beat drops, in the track
-HOOK_STOP, DAY47_STOP = 1.31, 14.78
-# the beat drops every time STOP falls: in the cold open (then the rewind grabs the tape and the song with it),
-# and again on day 47, where it keeps driving through the refusal
-MUSIC_CLIPS = [(0.0, DROP - HOOK_STOP, 1.85, 0.32),
-               (DAY47_STOP - DROP, 0.0, None, 0.0)]
-MUSIC_AT = DAY47_STOP - DROP
+CRASH = 18.19                   # STOP topples and cracks after YOU pushes it: the beat drops here
+# the song comes in under the story's start of day 1 and builds; its own hush before the drop falls while STOP
+# tilts, and the beat drops on the crash
+MUSIC_AT = CRASH - DROP
 MUSIC_LEVEL_DB = -5.5
 VOICE_DB = 0.0
 SFX_DB = -6.0
@@ -28,8 +25,7 @@ HITS_REVERB = 0.5
 FADE_OUT = 1.6
 
 #              time   dB
-MUSIC_DB = [(0.0, 2.0), (1.2, 2.0), (1.31, 6.0), (2.2, 6.0),                    # hook: the drop, full
-            (3.24, 6.0), (14.6, 6.0), (14.78, 5.0), (18.6, 5.0), (19.6, 2.0),   # day 47: the drop, full
+MUSIC_DB = [(0.0, 0.0), (CRASH - DROP, 6.0), (17.6, 6.0), (CRASH - 0.02, 6.0), (CRASH, 9.0), (19.5, 8.0), (19.6, 3.0),   # the drop, full
             (19.95, -4.0), (20.13, 0.0),                                        # a breath before "WAIT."
             (28.7, 0.0), (29.3, 2.0), (34.3, 2.0), (34.58, -60.0), (35.14, -60.0), (35.2, 0.5),   # climb, silence
             (42.8, 0.5), (43.3, -6.0), (44.55, -6.0), (44.6, 1.5), (46.5, 1.5), (47.5, 0.0)]
@@ -126,13 +122,14 @@ def impacts(sr, end):
     # the hook: tension, the slam, and the rewind grabbing the tape
     hook = np.zeros_like(out)
     _add(hook, riser(sr, 0.95, 0.22, seed=11), 1.31 - 0.95, sr)
-    _add(hook, boom(sr, 0.6, seed=1, crack=0.5), 1.31, sr)
+    _add(hook, boom(sr, 1.0, seed=1), 1.31, sr)
     out += tape_stop(hook, sr, 1.85)
     _add(out, boom(sr, 0.28, 70, 30, 1.6, seed=2), 3.12, sr)                  # the story starts
     _add(out, boom(sr, 0.42, 85, 34, 1.8, seed=3), 11.24, sr)                 # TIRED lands on you
     _add(out, riser(sr, 1.5, 0.45, seed=12), 14.78 - 1.5, sr)                 # day 47 again...
-    _add(out, boom(sr, 0.6, 100, 31, 2.8, seed=4, crack=0.5), 14.78, sr)      # STOP, under the song's drop
-    _add(out, boom(sr, 0.8, 90, 32, 2.4, seed=5), 18.19, sr)                  # STOP topples and cracks
+    _add(out, boom(sr, 1.0, 100, 31, 2.8, seed=4), 14.78, sr)                 # STOP slams down in front of you
+    _add(out, riser(sr, CRASH - 17.34, 0.3, seed=15), 17.34, sr)             # STOP tilts...
+    _add(out, boom(sr, 0.35, 90, 32, 2.4, seed=5, crack=0.5), CRASH, sr)       # ...and crashes: the beat drops
     _add(out, suck(sr, 0.6, 0.3), 20.06 - 0.6, sr)
     _add(out, boom(sr, 0.6, 90, 34, 2.0, seed=6), 20.06, sr)                  # "WAIT."
     for t_, g in ((24.89, 0.5), (26.97, 0.6), (28.63, 0.78)):                 # the words crash into stairs
