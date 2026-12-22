@@ -41,48 +41,51 @@ T.v01clean = (P) => {
   const rk = rocketMesh(); S.add(rk); const flame = glow(0xffa53a, 1.0, 1); S.add(flame);
   const smoke = []; for (let i = 0; i < 26; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: GT, color: 0xffffff, transparent: true, depthWrite: false, opacity: 0 })); S.add(s); smoke.push(s) }
   const MZ = -1.55, HIT = WZ + 1.35, DEEP = WZ - 1.1;
-  const zAt = t => { if (t < 1.7) return MZ; if (t < 3.15) return lerp(MZ, HIT, (t - 1.7) / 1.45); if (t < 3.9) return lerp(HIT, DEEP, Math.sin(cl((t - 3.15) / .75) * Math.PI / 2)); if (t < 4.2) { const k = (t - 3.9) / .3; return lerp(DEEP, HIT, k * k) } if (t < 7.9) return lerp(HIT, -3.6, (t - 4.2) / 3.7); return -3.6 + (t - 7.9) * 7.55 };   // reaches the porta-potty at 9.2
-  const yAt = z => CURT < 3.9 ? 1.5 : 1.5 + .62 * cl((z - HIT) / (0 - HIT));
-  const bowZ = t => { if (t < 3.15) return 0; if (t < 4.2) return Math.max(0, WZ - (zAt(t) - 1.35)); const e = t - 4.2; return -.7 * Math.sin(e * 16) * Math.exp(-e * 4) };
+  // CURT is video seconds (tscale 1), keyed to the narration: question ends 5.3, fire 5.9, twist 9.5, dodge 11.6
+  const zAt = t => { if (t < 5.9) return MZ; if (t < 6.95) return lerp(MZ, HIT, (t - 5.9) / 1.05); if (t < 7.65) return lerp(HIT, DEEP, Math.sin(cl((t - 6.95) / .7) * Math.PI / 2)); if (t < 7.95) { const k = (t - 7.65) / .3; return lerp(DEEP, HIT, k * k) } if (t < 11.2) return lerp(HIT, -3.6, (t - 7.95) / 3.25); return -3.6 + (t - 11.2) * 8.5 };
+  const yAt = z => CURT < 7.65 ? 1.5 : 1.5 + .62 * cl((z - HIT) / (0 - HIT));
+  const bowZ = t => { if (t < 6.95) return 0; if (t < 7.95) return Math.max(0, WZ - (zAt(t) - 1.35)); const e = t - 7.95; return -.7 * Math.sin(e * 16) * Math.exp(-e * 4) };
   const fx = []; for (let i = 0; i < 22; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: GT, color: i < 12 ? 0xff8a1e : 0x55504a, transparent: true, depthWrite: false, blending: i < 12 ? THREE.AdditiveBlending : THREE.NormalBlending })); S.add(s); fx.push(s) }
-  S.userData.blurN = t => ((t > 1.7 && t < 3.2) || (t > 3.95 && t < 4.5) || (t > 8.1 && t < 9.4)) ? 4 : 1;
+  S.userData.blurN = t => ((t > 5.9 && t < 6.95) || (t > 7.7 && t < 8.2) || (t > 11.2 && t < 12.6)) ? 4 : 1;
   const Z = () => zAt(CURT);
-  const SHOTS = [ // [start, fn -> [camera, look, fov]]
-    [0, t => { const k = io(t / 1.7); return [[lerp(-3.0, -2.3, k), 1.65, lerp(-3.0, -2.2, k)], [-.1, 1.55, -.4], 40] }],
-    [1.7, t => [[3.9, 1.9, Z() + 1.6], [0, 1.45, Z() - .9], 46]],
-    [2.95, t => [[lerp(8.2, 7.6, seg(t, 2.95, 4.3)), 2.6, WZ + 3.4], [0, 1.9, WZ - .1], 44]],
-    [4.45, t => { const k = io(seg(t, 4.45, 6.5)); return [[lerp(5.5, 1.6, k), lerp(2.6, 3.4, k), lerp(WZ + 7, WZ + 13.5, k)], [0, lerp(2.0, 2.4, k), WZ], 54] }],
-    [6.75, t => { const k = seg(t, 6.75, 7.9); return [[lerp(-1.9, -1.5, k), 1.7, lerp(-2.7, -2.2, k)], [-.18, 1.62, -.1], 34] }],
-    [7.95, t => { const k = seg(t, 7.95, 9.0); return [[lerp(5.4, 4.8, k), 1.45, lerp(-.9, .3, k)], [-.1, 1.4, .1], 46] }],
-    [9.05, t => [[-2.6, 1.9, -6.2], [0, 1.3, lerp(2.8, 1.2, seg(t, 9.3, 10.0))], 52]]];
+  const SHOTS = [
+    [0, t => { const k = io(t / 3.2); return [[lerp(-6.5, -2.2, k), lerp(.7, 1.5, k), lerp(WZ + 12, WZ + 9, k)], [0, lerp(2.9, 2.5, k), WZ], 50] }],
+    [3.2, t => { const k = io(seg(t, 3.2, 5.1)); return [[lerp(-3.0, -2.3, k), 1.65, lerp(-3.0, -2.2, k)], [-.1, 1.55, -.4], 40] }],
+    [5.1, t => { const k = seg(t, 5.1, 5.9); return [[lerp(.6, .42, k), 2.2, lerp(4.0, 3.0, k)], [.05, 1.5, WZ], lerp(46, 40, k)] }],
+    [5.9, t => [[3.9, 1.9, Z() + 1.6], [0, 1.45, Z() - .9], 46]],
+    [6.75, t => [[lerp(8.2, 7.6, seg(t, 6.75, 8.2)), 2.6, WZ + 3.4], [0, 1.9, WZ - .1], 44]],
+    [8.2, t => { const k = io(seg(t, 8.2, 10.2)); return [[lerp(5.5, 1.6, k), lerp(2.6, 3.4, k), lerp(WZ + 7, WZ + 13.5, k)], [0, lerp(2.0, 2.4, k), WZ], 54] }],
+    [10.4, t => { const k = seg(t, 10.4, 11.25); return [[lerp(-1.9, -1.5, k), 1.7, lerp(-2.7, -2.2, k)], [-.18, 1.62, -.1], 34] }],
+    [11.25, t => { const k = seg(t, 11.25, 12.3); return [[lerp(5.4, 4.8, k), 1.45, lerp(-.9, .3, k)], [-.1, 1.4, .1], 46] }],
+    [12.35, t => [[-2.6, 1.9, -6.2], [0, 1.3, lerp(2.8, 1.2, seg(t, 12.6, 13.1))], 52]]];
   return u => {
     const t = CURT;
     // man
-    const dg = (t > 8.15 && t < 8.95) ? Math.pow(Math.sin(Math.PI * (t - 8.15) / .8), .5) : 0, tk = Math.max(0, t - 1.7);
-    let my = 0, mz = t > 1.7 && t < 9.2 ? .35 * (1 - Math.exp(-tk * 30)) * Math.exp(-tk * 2.5) : 0, spin = 0;
-    if (t >= 9.2) { let y = 0, vy = 4.6, z = 0, vz = -3.6, e = 0; const dt = 1 / 240; while (e < t - 9.2) { vy -= 9.8 * dt; y += vy * dt; z += vz * dt; if (y < 0) { y = 0; vy = Math.abs(vy) * .3; vz *= .7 } e += dt } my = y; mz = z; spin = -Math.min(t - 9.2, 1.2) * 4.6 }
+    const dg = (t > 11.3 && t < 12.1) ? Math.pow(Math.sin(Math.PI * (t - 11.3) / .8), .5) : 0, tk = Math.max(0, t - 5.9);
+    let my = 0, mz = t > 5.9 && t < 12.35 ? .35 * (1 - Math.exp(-tk * 30)) * Math.exp(-tk * 2.5) : 0, spin = 0;
+    if (t >= 12.35) { let y = 0, vy = 4.6, z = 0, vz = -3.6, e = 0; const dt = 1 / 240; while (e < t - 12.35) { vy -= 9.8 * dt; y += vy * dt; z += vz * dt; if (y < 0) { y = 0; vy = Math.abs(vy) * .3; vz *= .7 } e += dt } my = y; mz = z; spin = -Math.min(t - 12.35, 1.2) * 4.6 }
     const a = spin + dg * 1.3; f.position.set(-.18 - dg * .25, my + (1 - Math.cos(a)), mz - Math.sin(a)); f.rotation.x = a;
-    f.userData.update(t, t < 4.2 ? 'aim' : (t < 8.15 ? 'shake' : (t < 9.2 ? 'brace' : 'limp')), { recoil: t > 1.7 ? Math.exp(-(t - 1.7) * 5) : 0 });
-    lau.visible = t < 4.2; lau.position.z = -.55 + mz;
+    f.userData.update(t, t < 8.0 ? 'aim' : (t < 11.3 ? 'shake' : (t < 12.35 ? 'brace' : 'limp')), { recoil: t > 5.9 ? Math.exp(-(t - 5.9) * 5) : 0 });
+    lau.visible = t < 8.0; lau.position.z = -.55 + mz;
     // rocket
-    const z = zAt(t), back = t >= 3.9, show = t >= 1.7 && t < 9.2; rk.visible = flame.visible = show; rk.position.set(0, yAt(z), z); rk.lookAt(0, yAt(z), z + (back ? 1 : -1)); rk.userData.body.rotation.y = t * 4;
-    flame.position.set(0, yAt(z), z + (back ? -1.35 : 1.35)); flame.visible = show && !(t > 3.2 && t < 4.2); flame.scale.setScalar(.9 + .2 * Math.sin(t * 90));
-    smoke.forEach((s, i) => { const tt = t - (i + 1) * (back ? .045 : .03), ok = show && ((t < 3.3 && tt > 1.72) || (t > 4.2 && tt > 4.2)); s.visible = ok; if (!ok) return; const k = i / smoke.length; s.position.set(Math.sin(i * 7) * .12 * k, yAt(z) + Math.cos(i * 5) * .12 * k + k * .15, zAt(tt) + (back ? -1.3 : 1.3)); s.scale.setScalar(.35 + k * 1.2); s.material.opacity = (1 - k) * .55 });
+    const z = zAt(t), back = t >= 7.65, show = t >= 5.9 && t < 12.35; rk.visible = flame.visible = show; rk.position.set(0, yAt(z), z); rk.lookAt(0, yAt(z), z + (back ? 1 : -1)); rk.userData.body.rotation.y = t * 4;
+    flame.position.set(0, yAt(z), z + (back ? -1.35 : 1.35)); flame.visible = show && !(t > 7.0 && t < 7.95); flame.scale.setScalar(.9 + .2 * Math.sin(t * 90));
+    smoke.forEach((s, i) => { const tt = t - (i + 1) * (back ? .045 : .03), ok = show && ((t < 7.1 && tt > 5.92) || (t > 7.95 && tt > 7.95)); s.visible = ok; if (!ok) return; const k = i / smoke.length; s.position.set(Math.sin(i * 7) * .12 * k, yAt(z) + Math.cos(i * 5) * .12 * k + k * .15, zAt(tt) + (back ? -1.3 : 1.3)); s.scale.setScalar(.35 + k * 1.2); s.material.opacity = (1 - k) * .55 });
     // wall -> trampoline
     const b = bowZ(t), pos = geo.attributes.position.array, hy = 1.5 - CY;
     for (let i = 0; i < pos.length; i += 3) { const x = base[i], y = base[i + 1], edge = (1 - Math.pow(x / HS, 2)) * (1 - Math.pow(y / HS, 2)), d2 = x * x + (y - hy) * (y - hy); pos[i + 2] = -b * edge * Math.exp(-d2 / 1.5) * 1.27 }
     geo.attributes.position.needsUpdate = true; geo.computeVertexNormals();
-    const rv = seg(t, 5.7, 6.15); matT.opacity = rv; wallT.visible = rv > 0; wallB.visible = rv < 1; cap.visible = rv < .5; frame.visible = rv > 0; frame.scale.setScalar(rv > 0 ? 1 + .18 * Math.sin(Math.PI * seg(t, 5.7, 6.4)) * (1 - seg(t, 5.7, 6.4)) : 1);
+    const rv = seg(t, 9.55, 9.95); matT.opacity = rv; wallT.visible = rv > 0; wallB.visible = rv < 1; cap.visible = rv < .5; frame.visible = rv > 0; frame.scale.setScalar(rv > 0 ? 1 + .18 * Math.sin(Math.PI * seg(t, 9.55, 10.25)) * (1 - seg(t, 9.55, 10.25)) : 1);
     // blast
-    const e = t - 9.2;
+    const e = t - 12.35;
     parts.forEach((p, i) => { p.position.copy(p.userData.p0); p.rotation.set(0, 0, 0); if (e > 0) { const an = i * 2.3; p.position.x += Math.cos(an) * 3.5 * e; p.position.z += Math.sin(an) * 2.5 * e; p.position.y = Math.max(.1, p.position.y + (4 + i % 3 * 1.5) * e - 4.9 * e * e); p.rotation.set(e * (3 + i), e * 2, e * (i % 4)) } });
     fx.forEach((s, i) => { s.visible = e > 0; if (e <= 0) return; const fire = i < 12, an = i * 2.4, r = (fire ? 1.1 : 1.8) * (1 - Math.exp(-e * 5)); s.position.set(Math.cos(an) * r, 1.3 + Math.sin(an * 1.7) * r * .7 + (fire ? 0 : e * 1.5), 6.0 + Math.sin(an) * r * .5); s.scale.setScalar((fire ? 1.2 : 1.6) + e * 4 + (i % 4) * .3); s.material.opacity = fire ? Math.max(0, 1 - e * 1.5) : Math.min(.7, e * 4) * Math.max(0, 1 - e * .7) });
     // camera: moving shots, eased into each other
     let idx = 0; while (idx < SHOTS.length - 1 && t >= SHOTS[idx + 1][0]) idx++;
-    let [p, l, fov] = SHOTS[idx][1](t); const w = (idx === 3 || idx === 6) ? io(seg(t, SHOTS[idx][0], SHOTS[idx][0] + .3)) : 1;   // cuts between moving shots; blends only where safe
+    let [p, l, fov] = SHOTS[idx][1](t); const w = (idx === 99) ? io(seg(t, SHOTS[idx][0], SHOTS[idx][0] + .3)) : 1;   // cuts between moving shots; blends only where safe
     if (idx > 0 && w < 1) { const [p2, l2, f2] = SHOTS[idx - 1][1](t); p = p.map((v, i) => lerp(p2[i], v, w)); l = l.map((v, i) => lerp(l2[i], v, w)); fov = lerp(f2, fov, w) }
-    const sh = (t > 1.7 && t < 2.0 ? .05 * (2.0 - t) / .3 : 0) + (t > 3.15 && t < 3.5 ? .08 * (3.5 - t) / .35 : 0) + (e > 0 ? .2 * Math.exp(-e * 3) : 0);
+    const sh = (t > 5.9 && t < 6.2 ? .05 * (6.2 - t) / .3 : 0) + (t > 6.95 && t < 7.3 ? .08 * (7.3 - t) / .35 : 0) + (e > 0 ? .2 * Math.exp(-e * 3) : 0);
     CAM.fov = fov; CAM.position.set(p[0] + sh * Math.sin(t * 130), p[1] + sh * Math.sin(t * 97), p[2]); CAM.lookAt(l[0], l[1], l[2]); CAM.updateProjectionMatrix();
-    S.userData.whiteFlash = seg(t, 9.75, 10.08);
+    S.userData.whiteFlash = seg(t, 12.85, 13.15);
   };
 };

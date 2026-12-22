@@ -46,14 +46,23 @@ for i, line in enumerate(lines):
         audio.append(s)
         t += len(s) / sr
         continue
-    if NATURAL:
-        s, sr = perform.perform(k, line, voice, speed, lang)
-    else:
-        s, sr = k.create(line, voice=voice, speed=speed, lang=lang)
-    # trim leading/trailing near-silence
-    idx = np.where(np.abs(s) > 0.01)[0]
-    if len(idx):
-        s = s[max(0, idx[0] - int(0.03 * sr)): idx[-1] + int(0.08 * sr)]
+    parts, rest = [], line   # optional MIDPAUSE = {line: [(text the pause follows, seconds)]}
+    for mark, secs in getattr(mod, "MIDPAUSE", {}).get(i, []):
+        head, _, rest = rest.partition(mark)
+        parts.append((head + mark, secs))
+    parts.append((rest.strip(), 0))
+    chunks = []
+    for text, secs in parts:
+        if NATURAL:
+            s, sr = perform.perform(k, text, voice, speed, lang)
+        else:
+            s, sr = k.create(text, voice=voice, speed=speed, lang=lang)
+        # trim leading/trailing near-silence
+        idx = np.where(np.abs(s) > 0.01)[0]
+        if len(idx):
+            s = s[max(0, idx[0] - int(0.03 * sr)): idx[-1] + int(0.08 * sr)]
+        chunks += [s, np.zeros(int(secs * sr), dtype=s.dtype)]
+    s = np.concatenate(chunks)
     segs.append([round(INTRO + t, 3), round(INTRO + t + len(s) / sr, 3)])
     audio.append(s)
     t += len(s) / sr

@@ -531,7 +531,7 @@ def group_lines(sents):
     """line 0 = hook sentences up to the turn; line 1 = the turn; then merge tiny sentences; last = CTA."""
     cta = sents[-1] if sents[-1].lower().startswith("follow lanzofocus") else None
     body = sents[:-1] if cta else sents
-    ti = next((i for i, s in enumerate(body) if re.match(r"(But|And) you know", s)), 2)
+    ti = next((i for i, s in enumerate(body) if re.match(r"(But|And) you know|Now here's the lesson", s)), 2)
     hook = " ".join(body[:ti])
     turn = body[ti]
     # the turn sentence may continue with its answer ("... You.") in the next tiny sentence

@@ -6,11 +6,12 @@ OUTPUT = "336_Most_People_Bounce_Back_From_Hard_Times_Here_s_the_Proof_9x16.mp4"
 MUSIC = "twofaced"
 INTRO = 1.5
 SILENT_SECONDS = 1.2
-RAW = "He fired a rocket at a wall. And it came back. Because the wall was not a wall. It was a trampoline. The harder it was hit, the harder it returned. But you know who needs to come back like that? You. After the breakup. The failed exam. The year that broke you. Psychologist George Bonanno has spent decades tracking people after loss and potential trauma. And across many studies, the most common outcome was not collapse. It was resilience. On average, about two thirds of people kept functioning at a healthy level. Not because they felt nothing. Because people are built with more bounce than they believe. Now, no one can perfectly predict who bounces back, and that part is still a mystery. But when your worst day tells you that you're finished, remember the trampoline. Follow LanzoFocus for daily ideas that help you become one percent better."
+RAW = "This wall is unbreakable. So what happens when he fires a rocket at it? It comes right back. Because it was never a wall. It was a trampoline. The harder you hit it, the harder it hits back. Now here's the lesson. That wall is you. After the breakup. The failed exam. The year that broke you. Psychologist George Bonanno has spent decades tracking people after loss and potential trauma. And across many studies, the most common outcome was not collapse. It was resilience. On average, about two thirds of people kept functioning at a healthy level. Not because they felt nothing. Because people are built with more bounce than they believe. Now, no one can perfectly predict who bounces back, and that part is still a mystery. But when your worst day tells you that you're finished, remember the trampoline. Follow LanzoFocus for daily ideas that help you become one percent better."
 import os
-CFG = dict(dir=os.path.dirname(os.path.abspath(__file__)), stunt="v01clean", params={'target': 'TRAMPOLINE'}, slam='WHY DID IT COME BACK?')
+CFG = dict(dir=os.path.dirname(os.path.abspath(__file__)), stunt="v01clean", params={'target': 'TRAMPOLINE'}, slam='WHAT HAPPENS NEXT?')
 LINES, SCENES, SPEC, HOOK, FOLLOW_SUB, DROP_LINE = make(RAW, CFG, INTRO)
 PAUSES = {0: 0.5, 1: 0.45}
+MIDPAUSE = {0: [("at it?", 1.3)]}   # thinking time after the question
 # explanation scenes in the infographic style (line-art diagrams, draw-on strokes, spring pop-ins, small captions)
 import infokit as K
 _acc = [("breakup", "exam", "you"), ("bonanno", "decades", "trauma"), ("collapse", "outcome"), ("resilience", "thirds"), ("bounce", "nothing"), ("mystery", "predict"), ("trampoline", "finished")]
