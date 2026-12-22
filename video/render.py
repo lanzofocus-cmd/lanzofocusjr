@@ -178,6 +178,11 @@ CY = 600  # icon centre line
 
 TITLE = ("THE VERSION", "YOU'RE BECOMING")
 CAMERA_PUSH = 0.04  # each scene slowly zooms in by this fraction
+WATERMARK = "@lanzofocus"   # bottom-right handle on every frame (was "@lanzofocusjr" up to Dec 2026)
+# Its left edge stays where "@lanzofocusjr" (right-aligned at W - 60) used to start, so new videos and the old ones
+# re-watermarked with tools_rewatermark.py put it in exactly the same place.
+WATERMARK_X = W - 60 - font(26, False).getlength("@lanzofocusjr")
+WATERMARK_Y = H - 50
 FOLLOW_SUB = ("FOR IDEAS, LESSONS, AND PERSPECTIVES THAT HELP YOU", "BECOME A BETTER VERSION OF YOURSELF.")
 
 
@@ -551,7 +556,7 @@ def main():
         windows.append((fn.__name__, st, en, fn))
     bg = make_background()
     wm_layer = Image.new("RGBA", (W, H))
-    ImageDraw.Draw(wm_layer).text((W - 60, H - 50), "@lanzofocusjr", font=font(26, False), fill=(255, 255, 255, 150), anchor="rm")
+    ImageDraw.Draw(wm_layer).text((WATERMARK_X, WATERMARK_Y), WATERMARK, font=font(26, False), fill=(255, 255, 255, 150), anchor="lm")
     nframes = int(math.ceil(end * FPS))
     proc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS),
                              "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE)

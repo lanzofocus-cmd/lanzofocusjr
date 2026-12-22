@@ -20,7 +20,7 @@
 
 ## Style and format
 - 16:9, 1920x1080, 30 fps. Black background with a soft centre glow, glowing white line icons and figures,
-  bold uppercase captions revealed word by word, `@lanzofocusjr` watermark at bottom right. No TikTok logo.
+  bold uppercase captions revealed word by word, `@lanzofocus` watermark at bottom right (`WATERMARK` in `render.py`; videos before Dec 22 2026 said `@lanzofocusjr`). No TikTok logo.
 - Background music sits under the voice, ducked, fading in and out.
 
 ## Pipeline (`video/`)
@@ -42,6 +42,9 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
 - Every scene gets a slow camera push-in (`CAMERA_PUSH` in `render.py`) and `build.sh` mixes a soft whoosh at
   each scene change (`tools_sfx.py`). Renders take ~5 min each.
 - Batch 3 (the 50-script "master instructions" set) lives in `projects/b3_*`, outputs numbered 41–90.
+- Changing the watermark on finished videos: `python3 tools_rewatermark.py in.mp4 out.mp4` swaps
+  `@lanzofocusjr` for the current `WATERMARK` without re-rendering (it un-blends the old text exactly and
+  refuses a file that no longer has it). All videos were re-watermarked to `@lanzofocus` on 22 Dec 2026.
 
 1. `python3 tts/speak.py projects/<name> af_heart 0.92` (voiceover + timings).
    (For an externally made voiceover instead: save it as `voiceover.mp3`, then
