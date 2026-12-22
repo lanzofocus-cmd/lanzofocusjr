@@ -25,7 +25,7 @@ HITS_REVERB = 0.5
 FADE_OUT = 1.6
 
 #              time   dB
-MUSIC_DB = [(0.0, 0.0), (CRASH - DROP, 6.0), (17.6, 6.0), (CRASH - 0.02, 6.0), (CRASH, 9.0), (19.5, 8.0), (19.6, 3.0),   # the drop, full
+MUSIC_DB = [(0.0, 0.0), (CRASH - DROP, 6.0), (17.4, 6.0), (CRASH - 0.03, 2.0), (CRASH, 15.0), (19.5, 13.0), (19.65, 5.0),   # the drop, full
             (19.95, -4.0), (20.13, 0.0),                                        # a breath before "WAIT."
             (28.7, 0.0), (29.3, 2.0), (34.3, 2.0), (34.58, -60.0), (35.14, -60.0), (35.2, 0.5),   # climb, silence
             (42.8, 0.5), (43.3, -6.0), (44.55, -6.0), (44.6, 1.5), (46.5, 1.5), (47.5, 0.0)]
@@ -129,7 +129,7 @@ def impacts(sr, end):
     _add(out, riser(sr, 1.5, 0.45, seed=12), 14.78 - 1.5, sr)                 # day 47 again...
     _add(out, boom(sr, 1.0, 100, 31, 2.8, seed=4), 14.78, sr)                 # STOP slams down in front of you
     _add(out, riser(sr, CRASH - 17.34, 0.3, seed=15), 17.34, sr)             # STOP tilts...
-    _add(out, boom(sr, 0.35, 90, 32, 2.4, seed=5, crack=0.5), CRASH, sr)       # ...and crashes: the beat drops
+    _add(out, boom(sr, 0.22, 90, 32, 2.4, seed=5, crack=0.4), CRASH, sr)       # ...and crashes: the beat drops
     _add(out, suck(sr, 0.6, 0.3), 20.06 - 0.6, sr)
     _add(out, boom(sr, 0.6, 90, 34, 2.0, seed=6), 20.06, sr)                  # "WAIT."
     for t_, g in ((24.89, 0.5), (26.97, 0.6), (28.63, 0.78)):                 # the words crash into stairs
