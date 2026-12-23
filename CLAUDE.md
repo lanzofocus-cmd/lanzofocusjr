@@ -91,3 +91,6 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   (`--pct 50 --samples 20` ≈ 9 s/frame, ~1 h for 12 s). `film.py` draws the crisp vector bros through the holes,
   then captions, freeze-frame, name tags, logo and the mix. (`tb04_intro3d/` + `bros3d.py` = old all-3D attempt,
   rejected by the user: do not use 3D characters.)
+
+## Script builder (cutaway shorts)
+- Every cutaway-short script must end with the character style rules, and renders must follow them: `cutaway-short-pro/CHARACTER_STYLE.md` in the private `lanzofocus-cmd/niche-vault` repo (add it to the session if missing). Short version: flat 2D characters that always face the camera, inside a fully 3D world. Send a test or draft before any high-quality render.
