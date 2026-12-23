@@ -162,15 +162,17 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
 - The key is an environment variable in the environment settings. The old "Gemini API key" network secret for this host injects a
   Bearer header; delete it once the AIza key works.
 
-## Character rules for the cutaway shorts (user's rules, apply to every shot)
-1. **BUILD:** Make each character a real 3D toon model, not a flat picture or card. Match the character sheet exactly: same colors, hair, clothes and face. Round glossy head, tube arms and legs, puffy gloves, chunky shoes, and clothes with real thickness. Thin soft outline or none.
-2. **SOLID:** Characters are always 100% opaque. X-ray and glass effects apply only to the machine or object, never to a person.
-3. **LIGHT:** Light characters with the same lights as the set. Add soft shadows under feet, seats and hands, and where body parts overlap.
-4. **PLACE:** Every character has a real spot. Sitting means hips on the seat, feet on the floor and hands on the controls. No floating, no passing through walls, seats or each other.
-5. **SEE:** Each face is fully visible and never blocked by another character or prop. Move the camera or cut away walls to show them.
-6. **ACT:** Each character does one clear action that matches the spoken line: eyes look at something, hands do something, body reacts. Blinking and breathing never stop.
-7. **CAMERA:** When the voice names a person or part, move in close to it. Fade everything else slightly, but keep people solid.
-8. **CAPTIONS:** Keep them in the lower area, never over a face or the key part.
-9. **CHECK BEFORE RENDERING:** Make one still per line. Fix any see-through, floating, clipped, blocked or flat-looking character. Send the draft first and wait for the user's OK before the high-quality render.
+## Character style for the cutaway shorts: 2D characters in a 3D world (user's rules, apply to every shot)
+Replaces the earlier "real 3D toon model" rules.
+1. The world is fully 3D: rooms, machines, props, lights, shadows. Give 3D objects cartoon outlines so they match the characters.
+2. Characters are flat 2D drawings that match the character sheet. Never model them in 3D. Flat colors, one soft shade, bold dark outline, 100% solid.
+3. Each character stands on a card that always turns to face the camera (billboard), with feet locked to the floor or hips locked to the seat.
+4. Fake head turns: slide the eyes, brows, mouth and hair a little across the round head toward where the character looks, moving more than the head outline does. Do the same as the camera moves around them.
+5. Depth: desks, doors, rails and walls in front must cover the character. Characters scale with distance, cast a contact shadow on the set and take on a little of the room's light color.
+6. Animate the drawing: blinks, expressions, bending stick arms and legs, squash and stretch, poses changing on the words.
+7. Camera never sits still: push in, orbit, tilt, follow. Cut or whip on the key word. Blur the far background.
+8. One short caption at a time, lower middle, white with black outline.
+9. Show a 5-second test first, then a full draft, before any high-quality render.
+Still valid from the earlier rules: faces visible and never blocked; one clear action per line; hands on the controls, no floating; see-through (about 20%) only on the machine, never on people; move in close when the voice names a person or part.
 - See-through look (approved): parts covering what is being explained fade to about 20%, inside parts stay solid and detailed, only the active part glows.
 - Every video gets an English and a Tagalog version. Tagalog voice: ElevenLabs "Ramon" (recorded by the user), 1.1x with natural pauses.
