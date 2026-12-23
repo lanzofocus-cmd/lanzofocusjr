@@ -103,12 +103,13 @@ def cutaway(nf=90):
         u = min(1, f / (nf * 0.7)); u = u * u * (3 - 2 * u)
         for i, p in enumerate(panes):
             p.location.y = (i - 1) * (0.09 + 0.95 * u)
-        a = math.radians(62 * u + 4 + 6 * f / nf)
-        cam.location = (math.sin(a) * 6.2, -math.cos(a) * 6.2, 0.9 * u)
+        a = math.radians(52 * u + 4 + 6 * f / nf)
+        cam.location = (math.sin(a) * (6.2 + 3.6 * u), -math.cos(a) * (6.2 + 3.6 * u), 1.2 * u)
         cam.rotation_euler = (-cam.location + Vector((0, 0, -0.1))).to_track_quat("-Z", "Y").to_euler()
         render(s, os.path.join(OUT, f"cut{f:03d}.png"), 50, 10)
 
 os.makedirs(OUT, exist_ok=True)
-cabin()
+if "--cut" not in sys.argv:
+    cabin()
 if "--stills" not in sys.argv:
     cutaway()
