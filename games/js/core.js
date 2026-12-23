@@ -13,7 +13,7 @@ const calmMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* ---- saving: this browser first, then the player's private cloud copy ---- */
 const store = { get(k) { try { return JSON.parse(localStorage.getItem('bb:' + k)); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem('bb:' + k) : localStorage.setItem('bb:' + k, JSON.stringify(v)); } catch {} } };
-const blank = { best: {}, hist: {}, days: {}, jar: {}, games: {}, mood: {}, set: {} };
+const blank = { best: {}, hist: {}, days: {}, jar: {}, games: {}, mood: {}, set: {}, daily: {}, look: {}, tac: {} };
 const lowKey = k => GAMES.find(g => g.id === k.split(':')[0])?.low;
 function merge(a, b) {
   const o = structuredClone({ ...blank, ...a }); b = { ...blank, ...b };
@@ -24,6 +24,9 @@ function merge(a, b) {
   for (const t in b.games) o.games[t] = { ...b.games[t], ...o.games[t] }; // finished chess games, newest 12
   for (const t of Object.keys(o.games).sort().slice(0, -12)) delete o.games[t];
   for (const d in b.mood) if (!o.mood[d] || b.mood[d].t > o.mood[d].t) o.mood[d] = b.mood[d];
+  for (const d in b.daily) o.daily[d] = { ...b.daily[d], ...o.daily[d] }; // the first go counts
+  if ((b.look.t || 0) > (o.look.t || 0)) o.look = b.look;
+  for (const k in b.tac) if (!o.tac[k] || b.tac[k][1] > o.tac[k][1]) o.tac[k] = b.tac[k]; // chess themes: [right first try, tried]
   return o;
 }
 let S = merge(blank, store.get('save')), cloud = null, timer = 0, busy = false, onSync = () => {};
@@ -66,6 +69,9 @@ function confetti() {
   const f = n => { const d = last ? Math.min(.04, (n - last) / 1e3) : 0; last = n; t += d; x.clearRect(0, 0, w, h); for (const p of P) { p.b += h * 1.3 * d; p.a *= 1 - d; p.x += p.a * d; p.y += p.b * d; p.r += d * 7; x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.fillRect(-p.s / 2, -p.s / 2 * Math.cos(p.r * 1.7), p.s, p.s * Math.cos(p.r * 1.7)); x.restore(); } t < 3 ? requestAnimationFrame(f) : v.remove(); }; requestAnimationFrame(f);
 }
 
+/* three quick bursts over an element */
+function fireworks(e) { if (calmMotion) return; const r = e.getBoundingClientRect(), C = ['#ffc93c', '#ff6a4d', '#7fd6ff', '#ff9ecb', '#8fe3b0']; for (let k = 0; k < 3; k++) setTimeout(() => { const X = r.left + r.width * (.2 + Math.random() * .6), Y = r.top + r.height * (.12 + Math.random() * .4), col = pick(C); beep(700 + k * 120, .08, 'sine', .06); for (let i = 0; i < 18; i++) { const f = el('i', 'fw'), a = i / 18 * 6.28, d = 60 + Math.random() * 50; f.style.cssText = `left:${X}px;top:${Y}px;background:${i % 3 ? col : '#fff'}`; document.body.append(f); anim(f, [{ transform: 'scale(1)', opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px) scale(1)`, opacity: 1, offset: .6 }, { transform: `translate(${Math.cos(a) * d * 1.1}px,${Math.sin(a) * d * 1.1 + 34}px) scale(0)`, opacity: 0 }], 850, 'cubic-bezier(.1,.7,.4,1)').onfinish = () => f.remove(); } }, k * 230); }
+
 /* ---- game runner ---- */
 let live = null;
 const bestOf = (g, m = '') => S.best[g.id + (m ? ':' + m : '')];
@@ -76,7 +82,7 @@ function run(g, arg) {
   stop(); $('.confetti')?.remove();
   const stage = $('#stage'), mode = g.modes ? (g.modes.includes(S.set['m-' + g.id]) ? S.set['m-' + g.id] : g.modes[g.def || 0]) : '';
   stage.innerHTML = ''; $('#hud').innerHTML = ''; $('#gname').textContent = g.name; $('#how').textContent = g.how;
-  $('#room').style.setProperty('--c', `var(--${g.cat})`);
+  $('#room').style.setProperty('--c', `var(--${g.cat})`); $('#room').classList.remove('dark');
   $('#modes').innerHTML = (g.modes || []).map(m => `<button class="${m === mode ? 'on' : ''}" aria-pressed="${m === mode}">${m}</button>`).join('');
   [...$('#modes').children].forEach(b => b.onclick = () => { if (b.textContent === mode) return; S.set['m-' + g.id] = b.textContent; save(); run(g); });
   const c = live = { arg, alive: true, off: [], el: stage, mode, g,
@@ -87,7 +93,8 @@ function run(g, arg) {
     wait: ms => new Promise(r => c.after(ms, r)),
     /* f(seconds since last frame); return false to stop */
     loop(f) { let last = 0; const s = t => { if (!c.alive) return; const d = last ? Math.min(.05, (t - last) / 1e3) : 0; last = t; if (f(d) !== false) requestAnimationFrame(s); }; requestAnimationFrame(s); },
-    hud(o) { $('#hud').innerHTML = Object.entries(o).map(([k, v]) => `<span>${k}<b>${v}</b></span>`).join(''); },
+    hud(o) { const h = $('#hud'), E = Object.entries(o); if (h.children.length !== E.length || E.some(([k], i) => h.children[i].firstChild.data !== k)) return h.innerHTML = E.map(([k, v]) => `<span>${k}<b>${v}</b></span>`).join(''); // numbers jump when they go up
+      E.forEach(([, v], i) => { const b = h.children[i].lastChild, w = b.textContent; v = String(v); if (w === v) return; b.textContent = v; if (+v > +w) anim(b, [{ transform: 'none' }, { transform: 'scale(1.45) rotate(-5deg)' }, { transform: 'none' }], 240); }); },
     keep: v => store.set('game-' + g.id, v), kept: () => store.get('game-' + g.id),
     panel() { const p = el('div', 'panel'); stage.append(p); return p; },
     msg(t = '') { const p = el('p', 'msg'); p.setAttribute('role', 'status'); p.textContent = t; stage.append(p); return p; },
@@ -101,7 +108,7 @@ function run(g, arg) {
     swipe(t, f) { let s; c.on(t, 'pointerdown', e => s = [e.clientX, e.clientY]); const m = e => { if (!s) return; const dx = e.clientX - s[0], dy = e.clientY - s[1]; if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return; s = null; f(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'R' : 'L') : dy > 0 ? 'D' : 'U'); }; c.on(t, 'pointermove', m); c.on(window, 'pointerup', () => s = null); },
     arrows(f) { c.on(document, 'keydown', e => { const k = { ArrowLeft: 'L', a: 'L', ArrowRight: 'R', d: 'R', ArrowUp: 'U', w: 'U', ArrowDown: 'D', s: 'D' }[e.key]; if (k && !e.ctrlKey && !e.metaKey) { e.preventDefault(); f(k); } }); },
     over(html, btns) { const o = el('div', 'over'), d = el('div', '', html); d.setAttribute('role', 'dialog'); btns.filter(Boolean).forEach(([t, f, big]) => { const b = el('button', big ? 'big' : ''); b.textContent = t; b.onclick = f; d.append(b); }); o.append(d); stage.append(o); $('button', d).focus({ preventScroll: true }); return o; },
-    ready(f) { const b = bestOf(g, mode); const o = c.over(`<h2>${g.name}</h2><p>${g.how}</p>${b != null ? `<p>Your best: ${show(g, b)}</p>` : ''}`, [['Start', c.guard(() => { o.remove(); document.activeElement?.blur(); tap(); if (g.cat !== 'react' || calmMotion) return f(); const n = el('div', 'count'); stage.append(n); ['3', '2', '1', 'Go'].forEach((t, i) => c.after(i * 380, () => { n.textContent = t; beep(i < 3 ? 440 : 880, .1); anim(n, [{ transform: 'scale(2.2)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: .4 }, { transform: 'scale(.9)', opacity: .9 }], 370); })); c.after(1520, () => { n.remove(); f(); }); }), 1]]); anim(o.firstChild, [{ opacity: 0, transform: 'translateY(24px) scale(.95)' }, { opacity: 1, transform: 'none' }], 320, 'cubic-bezier(.2,1.3,.4,1)'); },
+    ready(f) { const b = bestOf(g, mode); const o = c.over(`<h2>${g.name}</h2><p>${g.how}</p>${b != null ? `<p>Your best: ${show(g, b)}</p>` : ''}`, [['Start', c.guard(() => { o.remove(); document.activeElement?.blur(); tap(); if (g.cat !== 'react' || g.easy || calmMotion) return f(); const n = el('div', 'count'); stage.append(n); ['3', '2', '1', 'Go'].forEach((t, i) => c.after(i * 380, () => { n.textContent = t; beep(i < 3 ? 440 : 880, .1); anim(n, [{ transform: 'scale(2.2)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: .4 }, { transform: 'scale(.9)', opacity: .9 }], 370); })); c.after(1520, () => { n.remove(); f(); }); }), 1]]); anim(o.firstChild, [{ opacity: 0, transform: 'translateY(24px) scale(.95)' }, { opacity: 1, transform: 'none' }], 320, 'cubic-bezier(.2,1.3,.4,1)'); },
     /* end the round. score null = played, nothing to rank; wins add up */
     end(score, line = '', title = 'Round over', opt = {}) { // opt.below: card under the board; opt.first: extra main button
       if (!c.alive || c.done) return; c.done = true; c.alive = false; c.off.forEach(f => f()); c.off = [];
@@ -114,14 +121,16 @@ function run(g, arg) {
       const o = c.over(`<h2>${rec ? 'New best' : title}</h2>${score != null && !g.wins ? `<div class="n">${show(g, score)}</div>` : ''}<p>${line}</p>${g.wins ? `<p>Wins so far: ${S.best[k] || 0}</p>` : ''}${h.length > 2 ? `<div class="bars" aria-hidden="true">${h.map(v => `<i style="height:${Math.max(6, v / mx * 100)}%"></i>`).join('')}</div><p>Your last ${h.length} rounds${g.low ? ' (shorter is better)' : ''}</p>` : ''}`,
         [opt.first && [...opt.first, 1], ['Play again', () => run(g), !opt.first], [nx ? 'Next: ' + nx.name : 'All games', () => location.hash = nx ? nx.id : ''], !opt.below && ['See the board', () => { o.hidden = true; const b = el('button', 'back', 'Show result'); b.onclick = () => { b.remove(); o.hidden = false; }; stage.append(b); b.focus({ preventScroll: true }); }]]);
       if (opt.below) { o.classList.add('below'); $('.tools', stage)?.remove(); $('.moves', stage)?.after(o); o.scrollIntoView({ block: 'nearest', behavior: calmMotion ? 'auto' : 'smooth' }); }
-      anim(o.firstChild, [{ opacity: 0, transform: 'translateY(40px) scale(.94)' }, { opacity: 1, transform: 'none' }], 420, 'cubic-bezier(.2,1.3,.4,1)'); if (score > 0 && !g.wins && !g.fmt) countUp($('.n', o), score, 700, v => show(g, v)); $('.bars', o)?.querySelectorAll('i').forEach((b, i) => anim(b, [{ transform: 'scaleY(0)' }, { transform: 'none' }], 300, 'ease-out', { delay: 200 + i * 40, fill: 'backwards' })); if (party) confetti(); }, opt.below ? 0 : 650);
+      anim(o.firstChild, [{ opacity: 0, transform: 'translateY(40px) scale(.94)' }, { opacity: 1, transform: 'none' }], 420, 'cubic-bezier(.2,1.3,.4,1)'); if (score > 0 && !g.wins && !g.fmt) countUp($('.n', o), score, 700, v => show(g, v)); $('.bars', o)?.querySelectorAll('i').forEach((b, i) => anim(b, [{ transform: 'scaleY(0)' }, { transform: 'none' }], 300, 'ease-out', { delay: 200 + i * 40, fill: 'backwards' })); if (party) { confetti(); if (rec) fireworks(o.firstChild); } }, opt.below ? 0 : 650);
     } };
   g.start(c);
+  /* boards build themselves square by square */
+  const bd = $('.board:not(.chess):not(.jam):not(.dots)', stage); if (bd && live === c) { const w = Math.round(Math.sqrt(bd.children.length)) || 1; [...bd.children].slice(0, 100).forEach((e, i) => e.tagName === 'BUTTON' && anim(e, [{ scale: .3, opacity: 0 }, { scale: 1.06, opacity: 1, offset: .75 }, { scale: 1 }], 260, 'ease-out', { delay: (i % w + (i / w | 0)) * 22, fill: 'backwards' })); }
 }
 
-/* ---- today's five ---- */
+/* ---- charging: one game from each shelf, or the matching round of Today's five ---- */
 const dayPlays = (d = dayKey()) => S.days[d] || {};
-const filled = (cat, d) => GAMES.some(g => g.cat === cat && dayPlays(d)[g.id]);
+const filled = (cat, d) => S.daily[d || dayKey()]?.[cat] != null || GAMES.some(g => g.cat === cat && dayPlays(d)[g.id]);
 function todays() { let h = 7; for (const ch of dayKey()) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return Object.keys(CATS).map((c, i) => { const l = GAMES.filter(g => g.cat === c && !g.long); return l[((h >>> i * 3) + h % 97) % l.length]; }); }
 function nextPick(cur) { return todays().find(g => g.cat !== cur.cat && !filled(g.cat)) || null; }

@@ -148,8 +148,8 @@ const Chess = (() => {
     hist.fill(0); kill = []; stop = t0 + ms * 4; let all = l.map(q => ({ m: q, s: 0 })), depth = 0, bs, best, mine;
     for (let d = 1; d <= 3; d++) try { const n = all.map(r => ({ m: r.m, s: score(r.m, d) })).sort((x, y) => y.s - x.s); all = n; depth = d; if (Date.now() - t0 > ms) break; } catch (e) { if (e !== 'time') throw e; break; }
     best = all[0].m; bs = all[0].s; mine = all.find(r => r.m === m).s; const first = best, gap = all[1] ? all[0].s - all[1].s : 0, second = all[1] ? all[1].s : null;
-    stop = t0 + ms;
-    for (let d = 4; d < 12 && Math.abs(bs) < MATE - 100; d++) try { let b = -1, a = -MATE * 2; for (const r of all) { const v = score(r.m, d, a); if (v > a) { a = v; b = r.m; } } const mv = b === m ? a : score(m, d); best = b; bs = Math.max(a, mv); mine = mv; if (mv >= a) best = m; depth = d; const i = all.findIndex(r => r.m === best); all.unshift(all.splice(i, 1)[0]); } catch (e) { if (e !== 'time') throw e; break; }
+    // slow devices still get depth 5, so a sound sacrifice is never called a blunder; deeper only while time allows
+    for (let d = 4; d < 12 && Math.abs(bs) < MATE - 100; d++) try { stop = t0 + (d < 6 ? ms * 8 : ms); if (Date.now() > stop) break; let b = -1, a = -MATE * 2; for (const r of all) { const v = score(r.m, d, a); if (v > a) { a = v; b = r.m; } } const mv = b === m ? a : score(m, d); best = b; bs = Math.max(a, mv); mine = mv; if (mv >= a) best = m; depth = d; const i = all.findIndex(r => r.m === best); all.unshift(all.splice(i, 1)[0]); } catch (e) { if (e !== 'time') throw e; break; }
     if (mine >= bs) best = m;
     const took = VAL[Math.abs(p.b[to(m)])]; p.t = -p.t; const ep = p.ep; p.ep = -1; const before = loose(p)[0]; p.ep = ep; p.t = -p.t;
     const u = make(p, m), after = loose(p); undo(p, u);

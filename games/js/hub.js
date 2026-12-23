@@ -1,51 +1,47 @@
-/* Home screen and routing (#game-id). */
+/* Home screen and routing (#game-id, #daily, #closet). */
 {
-  const cats = Object.keys(CATS), room = $('#room'), home = $('#home');
-  let seenN = 0;
-  const battery = n => {
-    const col = ['think', 'react', 'memory', 'learn', 'calm'], face = n === 0 ? ['M150 176q20-14 40 0', 4] : n < 3 ? ['M150 170h40', 2] : ['M144 164q26 34 52 0z', 0];
-    return `<svg viewBox="0 0 340 380" role="img" aria-label="Battery charged ${n} out of 5">
-    <ellipse cx="172" cy="350" rx="166" ry="28" fill="#1a37b5"/><ellipse cx="172" cy="352" rx="112" ry="13" fill="#122a94"/>
-    <path d="M128 300v44h-26M212 300v44h26" stroke="#141a3a" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-    <g class="bob"><path d="${n > 2 ? 'M86 190Q40 170 34 112M254 190Q300 170 306 112' : 'M86 200Q50 230 54 274M254 200Q290 230 286 274'}" stroke="#141a3a" stroke-width="13" fill="none" stroke-linecap="round"/>
-    <rect x="134" y="26" width="72" height="34" rx="9" fill="#ffc93c"/><path d="M178 26h19a9 9 0 0 1 9 9v25h-28z" fill="#e59c00"/>
-    <rect x="80" y="50" width="180" height="262" rx="30" fill="#fff8ec"/><path d="M226 50h4a30 30 0 0 1 30 30v202a30 30 0 0 1-30 30h-4z" fill="#ead9bd"/>
-    <rect x="96" y="66" width="148" height="230" rx="18" fill="#141a3a"/>
-    ${col.map((c, i) => `<rect x="104" y="${252 - i * 44}" width="132" height="36" rx="9" class="${i < n && i >= seenN ? 'fill' : ''}" style="animation-delay:${(i - seenN) * .18}s" fill="${i < n ? `var(--${c})` : '#28305c'}"/>`).join('')}
-    <circle cx="138" cy="134" r="19" fill="#fff"/><circle cx="202" cy="134" r="19" fill="#fff"/><g class="pup"><circle cx="140" cy="${134 + face[1]}" r="9" fill="#141a3a"/><circle cx="200" cy="${134 + face[1]}" r="9" fill="#141a3a"/></g><g class="lid" fill="#28305c"><rect x="117" y="113" width="42" height="42"/><rect x="181" y="113" width="42" height="42"/></g>
-    ${n === 0 ? '<path d="M117 116h42v16h-42zM181 116h42v16h-42z" fill="#28305c"/>' : ''}
-    <path d="${face[0]}" fill="${n > 2 ? '#ff6a4d' : 'none'}" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></g></svg>`;
-  };
-  const streak = () => { let n = 0; const d = new Date(); if (!S.days[dayKey(d)]) d.setDate(d.getDate() - 1); while (S.days[dayKey(d)]) { n++; d.setDate(d.getDate() - 1); } return n; };
+  const cats = Object.keys(CATS), room = $('#room'), home = $('#home'), bat = $('#bat'), EXTRA = [DAILY, CLOSET];
+  let seenN = null, first = true, sayT, y = 0, from = null, part = null;
+  const reactTo = t => { $('.bubble')?.remove(); const b = el('p', 'bubble'); b.textContent = t; bat.append(b); pop(b, 260); clearTimeout(sayT); sayT = setTimeout(() => b.remove(), 2800); };
+  /* the last seven days: charged, covered by a spare, missed */
+  function week(st) {
+    const l = range(7).map(i => { const d = new Date(); d.setDate(d.getDate() - 6 + i); const k = dayKey(d), n = cats.filter(c => filled(c, k)).length, s = st.saved.includes(k); return `<li class="${n || S.days[k] ? n === 5 ? 'full' : 'part' : s ? 'saved' : ''} ${i === 6 ? 'now' : ''}" aria-label="${d.toLocaleDateString('en-US', { weekday: 'long' })}: ${s ? 'covered by a spare' : n + ' of 5'}"><i><u style="height:${s ? 100 : n * 20}%"></u></i>${d.toLocaleDateString('en-US', { weekday: 'narrow' })}</li>`; }).join('');
+    $('#week').innerHTML = `<ul>${l}</ul><p><span class="spares" role="img" aria-label="${st.spare} spare batteries">${range(2).map(i => `<i class="${i < st.spare ? 'on' : ''}"></i>`).join('')}</span>${st.spare ? `${st.spare} spare ${st.spare > 1 ? 'batteries' : 'battery'}. Miss a day and one covers you.` : 'No spares left. Play 5 days to earn one.'}</p>`;
+  }
+  /* a bolt jumps from the list into the battery for every new cell */
+  function charge(list) { if (calmMotion) return; const z = bat.getBoundingClientRect(); list.forEach((c, i) => { const a = $(`#picks [data-r="${c}"]`)?.getBoundingClientRect(); if (!a) return; const b = el('div', 'zip', BOLT), x = a.left + 24, q = a.top + a.height / 2, X = z.left + z.width / 2, Y = z.top + z.height * .55; b.style.cssText = `left:${x}px;top:${q}px;--b:var(--${c})`; document.body.append(b); anim(b, [{ transform: 'translate(-50%,-50%) scale(.4)', opacity: 0 }, { transform: `translate(calc(-50% + ${(X - x) / 2}px), calc(-50% + ${(Y - q) / 2 - 70}px)) scale(1.7) rotate(-20deg)`, opacity: 1, offset: .5 }, { transform: `translate(calc(-50% + ${X - x}px), calc(-50% + ${Y - q}px)) scale(.7)`, opacity: 1 }], 620, 'ease-in-out', { delay: i * 180, fill: 'backwards' }).onfinish = () => { b.remove(); beep(520 + i * 110, .1); }; }); }
   function drawHome() {
-    const n = cats.filter(c => filled(c)).length, t = todays(), nx = t.find(g => !filled(g.cat)), st = streak();
-    $('#bat').innerHTML = battery(n); if (n > seenN) { anim($('.bob', $('#bat')), [{ transform: 'none' }, { transform: 'translateY(-26px)' }, { transform: 'none' }, { transform: 'translateY(-9px)' }, { transform: 'none' }], 700, 'ease-out', { delay: 250 }); if (n === 5 && seenN) setTimeout(confetti, 500); } seenN = n;
-    $('#status').textContent = (n === 5 ? 'Fully charged for today.' : n ? `${5 - n} more to a full charge.` : 'Play one from each shelf to charge up today.') + (st > 1 ? ` ${st} days in a row.` : '');
-    $('#picks').innerHTML = t.map(g => { const d = filled(g.cat); return `<li><button data-g="${g.id}" class="${d ? 'done' : ''}" style="--c:var(--${g.cat})">${art(g.id)}<span>${g.name}</span>${d ? 'Charged' : CATS[g.cat][0]}</button></li>`; }).join('');
-    $('#go').textContent = nx ? 'Play ' + nx.name : 'Keep playing'; $('#go').dataset.g = (nx || pick(GAMES)).id;
-    $('#mute').textContent = S.set.mute ? 'Sound off' : 'Sound on';
+    const on = cats.filter(c => filled(c)), n = on.length, was = seenN ?? [...on], st = streak(), box = dayBox(), left = cats.filter(c => box[c] == null), fresh = on.filter(c => !was.includes(c)), cells = charges(), items = unlocked(cells), had = store.get('unlocked') ?? 0;
+    bat.innerHTML = battery(n, n - fresh.length); if (fresh.length) { setTimeout(() => charge(fresh), 120); setTimeout(() => { if (home.hidden) return; dance(bat, n === 5 ? undefined : 'hop'); if (n === 5) confetti(); }, 900); } seenN = on;
+    $('#status').textContent = (n === 5 ? 'Fully charged for today.' : n ? `${5 - n} more to a full charge.` : 'Play today’s five, or any game.') + (st.n > 1 ? ` ${st.n} days in a row.` : '');
+    $('#picks').innerHTML = cats.map(c => `<li><button data-r="${c}" class="${box[c] != null ? 'done' : ''}" style="--c:var(--${c})"><span>${ROUNDS[c][0]}</span>${box[c] != null ? bolts(box[c], c) : filled(c) ? 'Charged' : CATS[c][0]}</button></li>`).join(''); week(st);
+    $('#go').textContent = !left.length ? 'See today’s result' : left.length < 5 ? `Finish today’s five` : 'Play today’s five'; $('#mute').textContent = S.set.mute ? 'Sound off' : 'Sound on'; $('#dress').innerHTML = 'Dress up' + (items > had ? `<em>${items - had} new</em>` : ''); if (items > had) { setTimeout(() => !home.hidden && reactTo('I got something new to wear!'), 1300); anim($('#dress'), [0, -5, 5, -3, 0].map(r => ({ transform: `rotate(${r}deg)` })), 500, 'ease-out', { delay: 1500, iterations: 2 }); }
     $('#shelves').innerHTML = cats.map(c => `<section class="shelf s-${c}" style="--c:var(--${c})"><div><h2>${CATS[c][0]}</h2><p>${CATS[c][1]}</p><div class="row">${GAMES.filter(g => g.cat === c).map(g => {
       const m = g.modes ? g.modes.map(m => [m, bestOf(g, m)]).filter(a => a[1] != null).pop() : [null, bestOf(g)], v = m && m[1];
       return `<button class="box" data-g="${g.id}">${art(g.id)}<b>${g.name}</b><small>${v != null ? (g.wins ? v + (v === 1 ? ' win' : ' wins') : 'Best ' + show(g, v)) + (m[0] ? ', ' + m[0].toLowerCase() : '') : g.tag}</small></button>`; }).join('')}</div></div></section>`).join('');
-    const all = Object.values(S.days), plays = all.reduce((a, d) => a + Object.values(d).reduce((x, y) => x + y, 0), 0);
-    $('#stats').innerHTML = [['Day streak', st], ['Days played', all.length], ['Rounds played', plays], ['Games tried', new Set(all.flatMap(d => Object.keys(d))).size + ' of ' + GAMES.length], ['Full charges', Object.keys(S.days).filter(d => cats.every(c => filled(c, d))).length]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+    const all = Object.values(S.days), plays = all.reduce((a, d) => a + Object.values(d).reduce((x, y) => x + y, 0), 0), ids = new Set(all.flatMap(d => Object.keys(d))), five = Object.values(S.daily).filter(b => cats.every(c => b[c] != null));
+    $('#stats').innerHTML = [['Day streak', st.n], ['Days played', all.length], ['Rounds played', plays], ['Games tried', GAMES.filter(g => ids.has(g.id)).length + ' of ' + GAMES.length], ['Full charges', Object.keys(S.days).filter(d => cats.every(c => filled(c, d))).length], ['Best daily five', five.length ? Math.max(...five.map(dayTotal)) + ' of 15' : 'None yet'], ['Battery size', sizeNow(cells)[1]]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+    if (first) { first = false; const h = $('header h1'); h.setAttribute('aria-label', h.textContent); h.innerHTML = [...h.textContent].map(t => `<span aria-hidden="true">${t === ' ' ? '&nbsp;' : t}</span>`).join(''); [...h.children].forEach((e, i) => anim(e, [{ transform: 'translateY(-70px) rotate(-14deg)', opacity: 0 }, { transform: 'translateY(9px)', opacity: 1, offset: .65 }, { transform: 'none' }], 520, 'ease-out', { delay: i * 38, fill: 'backwards' })); [...$('#picks').children].forEach((e, i) => anim(e, [{ transform: 'translateX(60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 380, 'cubic-bezier(.2,1.2,.4,1)', { delay: 200 + i * 70, fill: 'backwards' })); anim($('.dan', bat), [{ transform: 'translateY(-420px)' }, { transform: 'none', offset: .6 }, { transform: 'scale(1.12,.8)', offset: .72 }, { transform: 'scale(.96,1.06)', offset: .86 }, { transform: 'none' }], 900, 'ease-in'); }
   }
-  /* the battery watches your finger, blinks, and answers when poked */
-  const bat = $('#bat'), SAY = ['Hey, that tickles.', 'Pick a game, any game.', 'Snake? I love snake.', 'Water break?', 'You’ve got this.', 'One more round?', 'Sit up straight. Me too.']; let sayT;
-  addEventListener('pointermove', e => { if (home.hidden || calmMotion) return; const r = bat.getBoundingClientRect(), dx = e.clientX - r.left - r.width / 2, dy = e.clientY - r.top - r.height * .35, d = Math.hypot(dx, dy) || 1, k = Math.min(7, d / 30); bat.querySelectorAll('.pup').forEach(p => p.style.transform = `translate(${dx / d * k}px,${dy / d * k}px)`); }, { passive: true });
-  bat.onclick = () => { beep(330 + rnd(300), .12); anim($('.bob', bat), [{ transform: 'none' }, { transform: 'scale(1.06,.9) translateY(12px)' }, { transform: 'scale(.95,1.08) translateY(-30px)' }, { transform: 'none' }], 520); $('.bubble')?.remove(); const b = el('p', 'bubble'); b.textContent = pick(SAY); bat.append(b); pop(b, 260); clearTimeout(sayT); sayT = setTimeout(() => b.remove(), 2400); };
-  let y = 0, from = null;
+  /* the battery watches your finger, blinks, fidgets when nobody is looking, and dances when poked */
+  const SAY = ['Hey, that tickles.', 'Pick a game, any game.', 'Snake? I love snake.', 'Water break?', 'You’ve got this.', 'One more round?', 'Sit up straight. Me too.', 'This is my best move.', 'Watch this.'];
+  addEventListener('pointermove', e => { if (home.hidden || calmMotion) return; const r = bat.getBoundingClientRect(), dx = e.clientX - r.left - r.width / 2, dy = e.clientY - r.top - r.height * .43, d = Math.hypot(dx, dy) || 1, k = Math.min(7, d / 30); bat.querySelectorAll('.pup').forEach(p => p.style.transform = `translate(${dx / d * k}px,${dy / d * k}px)`); }, { passive: true });
+  bat.onclick = () => { beep(330 + rnd(300), .12); dance(bat); reactTo(pick(SAY)); };
+  const T = l => l.map(t => ({ transform: t })), IDLE = [() => anim($('.arm.r', bat), T(['none', 'rotate(-30deg)', 'rotate(8deg)', 'rotate(-30deg)', 'none']), 1100, 'ease-in-out'), () => anim($('.pup', bat), T(['none', 'translateX(-8px)', 'translateX(-8px)', 'translateX(8px)', 'translateX(8px)', 'none']), 1900, 'ease-in-out'), () => anim($('.dan', bat), T(['none', 'scale(1.05,.95)', 'scale(.97,1.05)', 'none']), 800, 'ease-in-out'), () => { anim($('.leg.r', bat), T(['none', 'translateY(-10px)', 'none']), 260, 'ease-out', { iterations: 4 }); }, () => anim($('.hat', bat), T(['none', 'translateY(-16px) rotate(-3deg)', 'none']), 520), () => anim($('.dan', bat), T(['none', 'rotate(-6deg)', 'rotate(5deg)', 'none']), 1300, 'ease-in-out')];
+  setInterval(() => { if (!home.hidden && !document.hidden && bat.getBoundingClientRect().bottom > 0) pick(IDLE)(); }, 4200);
+  if (!calmMotion) $('#sky').innerHTML = range(14).map(i => `<i style="left:${(i * 37 + 9) % 100}%;--b:var(--${cats[i % 5]});animation-duration:${9 + i * 5 % 9}s;animation-delay:${-i * 1.7}s;scale:${.5 + i % 4 * .22}">${BOLT}</i>`).join('');
   function route() {
-    const g = GAMES.find(g => g.id === location.hash.slice(1));
-    if (g) { if (!home.hidden) y = scrollY; home.hidden = true; room.hidden = false; scrollTo(0, 0); run(g); }
+    const id = location.hash.slice(1), g = [...GAMES, ...EXTRA].find(g => g.id === id), a = part; part = null;
+    if (g) { if (!home.hidden) y = scrollY; home.hidden = true; room.hidden = false; scrollTo(0, 0); run(g, g === DAILY ? a : undefined); }
     else { stop(); room.hidden = true; home.hidden = false; drawHome(); scrollTo(0, y); }
   }
-  home.addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) { from = $('svg', b); location.hash = b.dataset.g; } });
+  home.addEventListener('click', e => { const b = e.target.closest('[data-g],[data-r]'); if (!b) return; if (b.dataset.r) { part = b.dataset.r; location.hash = 'daily'; } else { from = $('svg', b); location.hash = b.dataset.g; } });
+  $('#go').onclick = () => location.hash = 'daily'; $('#dress').onclick = () => location.hash = 'closet';
   $('#rand').onclick = () => location.hash = pick(GAMES).id;
-  $('#mute').onclick = () => { S.set.mute = !S.set.mute; save(); drawHome(); tap(); };
+  $('#mute').onclick = () => { S.set.mute = !S.set.mute; save(); $('#mute').textContent = S.set.mute ? 'Sound off' : 'Sound on'; tap(); };
   $('#back').onclick = () => location.hash = '';
-  $('#again').onclick = () => { const g = live?.g || GAMES.find(g => g.id === location.hash.slice(1)); store.set('game-' + g.id, null); run(g); };
+  $('#again').onclick = () => { const g = live?.g || [...GAMES, ...EXTRA].find(g => g.id === location.hash.slice(1)); store.set('game-' + g.id, null); run(g); };
   /* the cover you tap grows into the game */
-  addEventListener('hashchange', () => { const f = from; from = null; if (!f || calmMotion || !document.startViewTransition) return route(); f.style.viewTransitionName = 'cover'; const s = $('#stage'); document.startViewTransition(() => { f.style.viewTransitionName = ''; route(); s.style.viewTransitionName = 'cover'; }).finished.finally(() => s.style.viewTransitionName = ''); }); onSync = () => { if (!home.hidden) drawHome(); };
+  addEventListener('hashchange', () => { const f = from; from = null; if (!f || calmMotion || !document.startViewTransition) return route(); f.style.viewTransitionName = 'cover'; const s = $('#stage'); document.startViewTransition(() => { f.style.viewTransitionName = ''; route(); s.style.viewTransitionName = 'cover'; }).finished.finally(() => s.style.viewTransitionName = ''); }); onSync = () => { if (!home.hidden) { seenN = null; drawHome(); } };
   route();
 }

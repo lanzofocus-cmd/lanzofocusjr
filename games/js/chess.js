@@ -96,6 +96,8 @@ function idea(fen, m, mine) {
   if (Chess.promo(m)) return ['queen', 'It turns the pawn into a new piece.']; if (x && win > 0) return ['win', `It wins a ${PNAME[x]}.`]; const back = side > 0 ? 7 : 0; if ((v === 2 || v === 3) && f >> 4 === back) return ['develop', `It brings ${own} ${PNAME[v]} into the game.`];
   if (v === 1 && [51, 52, 67, 68].includes(t)) return ['center', 'It takes space in the center.']; return ['', ''];
 }
+/* the same for puzzles, where there is no computer to talk about */
+const plainly = (fen, m) => idea(fen, m, true)[1].replaceAll('the computer’s', 'their');
 /* {theme, text, ring}: why move m earned its label. reply: the best answer to it, if known. */
 function explain(fen, m, a, mine, reply) {
   const p = Chess.load(fen), best = spell(p, a.best), You = mine ? 'You' : 'The computer', opp = mine ? 'the computer' : 'you', their = mine ? 'your' : 'the computer’s', does = idea(fen, a.k === 'best' || a.k === 'great' || a.k === 'brilliant' ? m : a.best, mine)[1], was = Math.abs(p.b[Chess.from(m)]), free = Chess.loose(p), q = Chess.load(fen); Chess.make(q, m);
@@ -272,20 +274,30 @@ function chessBoard(c, p, flip, onMove, canMove) {
     summary();
   }
 
-  game({ id: 'puzzles', name: 'Mate puzzles', cat: 'think', tag: 'Find the winning move', how: 'You can force checkmate. Find the move that does it.', modes: ['Mate in 1', 'Mate in 2'], fmt: v => v + ' of 5',
+  /* ---- puzzles: mates plus forks, pins and free pieces, and training on what you miss ---- */
+  const TH = { mate1: ['Mate in 1', 'Checkmate in one move.'], mate2: ['Mate in 2', 'Checkmate in two moves.'], fork: ['Forks', 'Attack two pieces at once.'], pin: ['Pins', 'Freeze a piece in front of its king.'], free: ['Free pieces', 'Something can be won. Find it.'] }, FROM = { hung: 'free', took: 'free', fork: 'fork', mateIn: 'mate1', mated: 'mate2' };
+  const pool = k => k === 'mate1' ? PUZZLES[1].map(f => [f]) : k === 'mate2' ? PUZZLES[2].map(f => [f]) : TACTICS[k];
+  /* how much each theme needs work: puzzle misses plus the slips found in game reviews */
+  const need = () => { const o = {}; for (const k in TH) { const [ok, all] = S.tac[k] || [0, 0]; o[k] = 1 + (all - ok) / (all + 2) * 6; } for (const g of Object.values(S.games)) for (const t in g.th || {}) if (FROM[t]) o[FROM[t]] += Math.min(3, g.th[t]) * .8; return o; };
+  game({ id: 'puzzles', name: 'Chess puzzles', cat: 'think', tag: 'Forks, pins and checkmates', how: 'Find the one winning move. A puzzle counts when you solve it first try.', modes: ['For you', 'In a row', 'Forks', 'Pins', 'Free pieces', 'Mate in 1', 'Mate in 2'], fmt: v => v + ' solved',
     start(c) {
-      const deck = shuffle(PUZZLES[c.mode.slice(-1)]).slice(0, 5); let i = 0, ok = 0;
+      const run_ = c.mode === 'In a row', you = c.mode === 'For you', only = Object.keys(TH).find(k => TH[k][0] === c.mode), used = new Set(); let i = 0, ok = 0; const total = run_ ? 0 : 5, log = [];
+      const choose = () => { let k = only; if (!k) { const w = need(), L = Object.keys(TH).filter(k => !(run_ && k === 'mate2' && i < 6)), sum = L.reduce((a, k) => a + (you ? w[k] ** 1.6 : 1), 0); let r = Math.random() * sum; k = L.find(k => (r -= you ? w[k] ** 1.6 : 1) <= 0) || L[0]; } const P = pool(k), hi = run_ ? Math.min(P.length, 10 + i * 4) : P.length; let q; for (let t = 0; t < 60; t++) { q = P[rnd(hi)]; if (!used.has(q[0])) break; } used.add(q[0]); return [k, ...q]; };
+      const finish = () => c.end(ok, run_ ? ok ? `You solved ${ok} in a row.` : 'One miss ends it. Take your time and look at every check.' : ok === 5 ? 'Clean sweep, all first try.' : 'The ones you missed will come up more in “For you”.', run_ ? 'Missed one' : 'Set finished');
       const next = () => {
-        if (i === deck.length) return c.end(ok, ok === 5 ? 'Clean sweep, all first try.' : 'Puzzles count when you solve them first try.', 'Set finished');
-        const p = Chess.load(deck[i]), me = p.t; let n = +c.mode.slice(-1), clean = true, lock = false; c.el.innerHTML = ''; c.hud({ Puzzle: i + 1 + '/5', Solved: ok });
+        if (total && i === total) return finish(); const [k, f, best] = choose(), p = Chess.load(f), me = p.t; let n = k === 'mate2' ? 2 : 1, clean = true, lock = false; c.el.innerHTML = ''; c.hud(run_ ? { 'In a row': ok } : { Puzzle: i + 1 + '/5', Solved: ok });
+        const right = m => best ? m === best : Chess.forces(p, m, n), answer = () => best || Chess.legal(p).find(m => Chess.forces(p, m, n)), scored = () => { if (scored.done) return; scored.done = 1; const [a, b] = S.tac[k] || [0, 0]; S.tac[k] = [a + (clean ? 1 : 0), b + 1]; save(); if (clean) ok++; log.push(clean); };
+        const miss = () => { clean = false; T['Show me'].hidden = false; };
         const bd = chessBoard(c, p, me < 0, m => {
-          if (!Chess.forces(p, m, n)) { clean = false; buzz(); shake(bd.b); bd.draw(); say.textContent = Chess.san(p, m) + ' lets the king escape. Look again.'; return; }
-          bd.moved(Chess.make(p, m)); const l = Chess.legal(p);
-          if (!l.length) { lock = true; if (clean) ok++; i++; say.textContent = 'Checkmate.'; c.after(350, () => { ding(); bd.badge(Chess.to(m), clean ? 'great' : 'good'); bd.fall(p.k[p.t > 0 ? 0 : 1]); }); return c.after(2300, next); }
+          if (!right(m)) { miss(); buzz(); shake(bd.b); bd.draw(); say.textContent = `${Chess.san(p, m)} ${best ? 'misses it' : 'lets the king escape'}. ${run_ ? '' : 'Look again.'}`; if (run_) { lock = true; T.row.hidden = true; scored(); c.after(900, () => { say.textContent = 'This was the move.'; const a = answer(); bd.arrow(a); c.after(1300, () => { bd.moved(Chess.make(p, a), 480); say.textContent = plainly(f, a) || 'Checkmate follows.'; c.after(2400, finish); }); }); } return; }
+          const from = Chess.fen(p); bd.moved(Chess.make(p, m)); const l = Chess.legal(p);
+          if (best || !l.length) { lock = true; T.row.hidden = true; scored(); i++; c.hud(run_ ? { 'In a row': ok } : { Puzzle: i + '/5', Solved: ok }); say.textContent = best ? plainly(from, m) : 'Checkmate.'; c.after(350, () => { ding(); bd.badge(Chess.to(m), clean ? 'great' : 'good'); bd.burst(Chess.to(m), '#2f9440'); if (!best) { bd.fall(p.k[p.t > 0 ? 0 : 1]); bd.cheer(me); } if (clean) float(bd.b, run_ && ok > 2 ? ok + ' in a row' : '+1', '#0d6b3a'); }); return best ? payoff(p, bd, m) : c.after(2300, next); }
           n--; lock = true; c.after(650, () => { bd.moved(Chess.make(p, pick(l)), 380); lock = false; say.textContent = 'Now finish it.'; });
         }, () => !lock);
-        const say = c.msg((me > 0 ? 'White' : 'Black') + ' to move. ' + c.mode + '.');
-        c.tools({ 'Show me'() { if (lock) return; clean = false; bd.hint(Chess.legal(p).find(m => Chess.forces(p, m, n))); } }); bd.draw(); anim(bd.b, [{ opacity: 0, transform: 'translateX(30px)' }, { opacity: 1, transform: 'none' }], 260);
+        /* show how the win is collected */
+        const payoff = async (p, bd, m) => { const now = Chess.fen(p), r = await Engine.ask('think', now, 5, 300, 0, {}), a = r && r.move; await c.wait(1700); if (!c.alive || !bd.b.isConnected) return; if (a) { bd.moved(Chess.make(p, a), 420); await c.wait(900); const t = await Engine.ask('think', Chess.fen(p), 5, 300, 0, {}); if (!c.alive || !bd.b.isConnected) return; if (t && p.b[Chess.to(t.move)]) { const x = Math.abs(p.b[Chess.to(t.move)]); bd.moved(Chess.make(p, t.move), 420); if (x > 1) say.textContent = `And the ${PNAME[x]} falls.`; await c.wait(1300); } } next(); };
+        const say = c.msg(`${me > 0 ? 'White' : 'Black'} to move. ${only || you || run_ ? TH[k][1] : ''}`), T = c.tools({ Hint() { if (lock) return; miss(); bd.clear(); bd.ring(Chess.from(answer()), '#2f9440'); }, 'Show me'() { if (lock) return; miss(); bd.hint(answer()); } }); T['Show me'].hidden = !!run_; if (run_) T.row.hidden = true;
+        bd.draw(); bd.deal(); if (you && !i) { const w = need(), top = Object.keys(w).sort((a, b) => w[b] - w[a])[0], d = el('div', 'skill', Object.keys(TH).map(k => { const [a, b] = S.tac[k] || [0, 0]; return `<div><span>${TH[k][0]}</span><i><u style="width:${b ? a / b * 100 : 0}%"></u></i><b>${b ? a + '/' + b : 'new'}</b></div>`; }).join('')); c.el.append(el('p', 'msg', w[top] > 1.3 ? `Working on: ${TH[top][0].toLowerCase()}` : 'Your puzzle skills'), d); [...d.querySelectorAll('u')].forEach((x, q) => anim(x, [{ width: 0 }, { width: x.style.width }], 600, 'ease-out', { delay: 200 + q * 80, fill: 'backwards' })); }
       }; next();
     } });
 }

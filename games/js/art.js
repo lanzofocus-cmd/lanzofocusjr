@@ -76,5 +76,10 @@ const pieceSvg = (t, white, x = '') => `<svg viewBox="0 0 40 40" ${x}><g fill="$
     koi: ['#177a98', o(24, 22, 16, '#57c07f') + p('M24 22l16-6v12z', '#177a98') + `<g transform="rotate(-24 62 54)">${p('M26 54q-10-2-18-14 2 14 0 28 8-10 18-14z', W) + `<ellipse cx="62" cy="54" rx="38" ry="17" fill="${R}"/><ellipse cx="60" cy="49" rx="12" ry="8" fill="${W}"/><ellipse cx="40" cy="58" rx="7" ry="5" fill="${W}"/>` + o(88, 48, 3, K)}</g>` + `<circle cx="98" cy="80" r="12" fill="none" stroke="#7fd0e0" stroke-width="2"/>`],
     sounds: ['#1b2558', o(94, 22, 13, '#ffe9ad') + [16, 36, 56, 76, 96].map((x, i) => r(x, 40, 6, 46, '#39478f', 3) + r(x - 5, [66, 50, 72, 44, 60][i], 16, 11, [C, '#6f8bff', W, G, '#ffa640'][i], 5)).join('')]
   });
+  Object.assign(ART, {
+    groups: ['#6a4be0', range(4).map(y => range(4).map(x => r(16 + x * 23, 13 + y * 19, 20, 15, [[Y, Y, Y, Y], [W, G, W, G], [G, W, G, W], [W, P, W, W]][y][x], 4)).join('')).join('')],
+    fit: [C, r(22, 12, 76, 76, K, 8) + [[0, 3, R], [1, 3, R], [2, 3, R], [0, 2, R], [3, 3, Y], [3, 2, Y], [1, 2, G], [2, 2, G]].map(([x, y, k]) => r(27 + x * 17, 17 + y * 17, 15, 15, k, 3)).join('') + r(74, 4, 15, 15, P, 3) + r(91, 4, 15, 15, P, 3) + r(91, 21, 15, 15, P, 3)],
+    fruit: ['#ffdca8', r(12, 20, 6, 80, '#a5502f', 0) + r(102, 20, 6, 80, '#a5502f', 0) + r(12, 92, 96, 8, '#a5502f', 0) + o(44, 66, 26, '#2f9e63') + p('M32 44q-7 22 0 44M44 40v52M56 44q7 22 0 44', 'none', '#1d7a48', 4) + eyes(36, 64, 16, 5) + o(84, 74, 18, '#ff9f1c') + eyes(79, 73, 10, 4) + o(78, 42, 13, '#ff5a5f') + o(60, 12, 9, '#e8324a')]
+  });
 }
 const art = id => { const a = ART[id]; return `<svg viewBox="0 0 120 100" preserveAspectRatio="xMidYMid meet" style="background:${a[0]}" aria-hidden="true">${a[1]}</svg>`; };

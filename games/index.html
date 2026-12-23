@@ -4,19 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Brain battery</title>
-<meta name="claude:search" content="A personal arcade of 56 small games: chess with a coach and move-by-move game review, mate puzzles, checkers, sudoku, 2048, snake, falling blocks, reaction and aim tests, memory grids, n-back, speed maths, a word game, capitals, brain myths, breathing and bubble wrap. Play one from each of five colour shelves to charge a cartoon battery each day; it keeps bests and a streak. Bright cobalt and toy-box colours. Also called brain games, brain training, mini games or a game hub.">
+<meta name="claude:search" content="A personal arcade of 59 small games: a daily set of five short puzzles with a result to share, word groups, block fit, fruit drop, chess with a coach and move-by-move game review, chess puzzles (forks, pins, mates), checkers, sudoku, 2048, snake, falling blocks, reaction and aim tests, memory grids, n-back, speed maths, a word game, capitals, brain myths, breathing and bubble wrap. Playing charges a cartoon battery that grows and unlocks hats and dances; it keeps bests and a streak with spare batteries for missed days. Bright cobalt and toy-box colours. Also called brain games, brain training, mini games or a game hub.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main id="home">
   <header>
-    <div class="bat" id="bat"></div>
+    <div id="sky" aria-hidden="true"></div>
+    <div class="left"><div class="bat" id="bat"></div><div id="week"></div></div>
     <div class="today">
       <h1>Brain battery</h1>
       <p id="status"></p>
+      <div class="acts"><button id="go" class="big">Play</button></div>
       <ul id="picks"></ul>
-      <div class="acts"><button id="go" class="big">Play</button><button id="rand">Surprise me</button><button id="mute"></button></div>
+      <div class="acts"><button id="rand">Surprise me</button><button id="dress">Dress up</button><button id="mute"></button></div>
     </div>
   </header>
   <div id="shelves"></div>
@@ -37,6 +39,7 @@
 <script src="js/art.js"></script>
 <script src="js/chess-engine.js"></script>
 <script src="js/puzzles.js"></script>
+<script src="js/tactics.js"></script>
 <script src="js/chess.js"></script>
 <script src="js/think.js"></script>
 <script src="js/boards.js"></script>
@@ -47,6 +50,8 @@
 <script src="js/more.js"></script>
 <script src="js/jams.js"></script>
 <script src="js/extra.js"></script>
+<script src="js/fresh.js"></script>
+<script src="js/daily.js"></script>
 <script src="js/hub.js"></script>
 </body>
 </html>
