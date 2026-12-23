@@ -67,40 +67,16 @@ NCUT = len(glob.glob(os.path.join(OUT, "cut*.png")))
 def frame(t):
     s = cairo.ImageSurface(cairo.FORMAT_ARGB32, 1080, 1920); c = cairo.Context(s)
     k = [x for x in order if T[x] <= t + 0.15] or ["j1"]; k = k[-1]; u = max(0, t - T[k]) / D[k]
-    if k == "j1":
-        bg(c, "close", 1.0 + 0.12 * ease(min(1, u)))
-        bro(c, "jax", 235, 1830, 1.9, t, expr="shock", la=20, ra=115, re=-10, look=12)
-    elif k == "j2":
-        bg(c, "close", 1.15)
-        bro(c, "jax", 250, 1830, 1.9, t, expr="grin", la=20, ra=60 + 40 * ease(min(1, u)), re=0, look=12)
-    elif k == "t1":
-        bg(c, "wide", 1.25, 560, 1000)
-        bro(c, "theo", 540, 1800, 2.1, t, expr="skeptical", arms="cross")
-    elif k in ("n1", "n2", "n3"):
-        st = T["n1"]; f = min(NCUT - 1, int(max(0, t - st) * 30 * 0.7))
-        z = 1.0 if k != "n2" else 1.0 + 0.3 * ease(min(1, u * 2))
-        bg(c, f"cut{f:03d}", z * (1 + 0.04 * u), 540, 960 + (170 if k == "n2" else 0) * ease(min(1, u * 2)))
-        q = (t - st - 2.6) * 4
-        if k == "n1":
-            tag(c, "3 LAYERS", 540, 300, q)
-            tag(c, "OUTER = THE STRONG ONE", 540, 390, (u - 0.55) * 8, "#c9b8ff")
-        elif k == "n2":
-            tag(c, "BREATHER HOLE", 540, 300, u * 8)
-            for i in range(6):
-                a = (t * 0.8 + i / 6) % 1
-                c.arc(360 + 360 * a, 1330 - 150 * a + 14 * math.sin(a * 9), 9, 0, 6.3)
-                c.set_source_rgba(1, 0.85, 0.3, math.sin(a * math.pi)); c.fill()
-        else:
-            tag(c, "BACKUP PANE", 540, 300, u * 8, "#7fd0ff"); tag(c, "LESS FOG", 540, 390, (u - 0.6) * 8, "#ffffff")
-    elif k == "r1":
-        bg(c, "wide", 1.2 + 0.1 * u, 520, 1000)
-        bro(c, "rex", 540, 1800, 2.1, t, expr="shock", la=20, ra=20)
-    else:
-        bg(c, "wide", 1.0 + 0.05 * u)
-        bro(c, "theo", 215, 1720, 1.25, t, expr="skeptical", arms="cross", look=12)
-        bro(c, "rex", 865, 1720, 1.25, t, expr="angry", arms="cross", look=-12)
-        bro(c, "jax", 540, 1790, 1.4, t, expr="grin" if u < 1 else "smile", la=20, ra=130, re=-30)
-    F.vignette(c, 0.4); caption(c, k, t); F.flash(c, t, T["n1"], 0.25, 0.8)
+    st = T["n1"]
+    n = "v2/f%04d" % min(int(END * 30) - 1, int(t * 30)); bg(c, n); CACHE.clear()
+    if k == "n1":
+        tag(c, "3 LAYERS", 540, 300, (t - st - 2.2) * 4)
+        tag(c, "OUTER PANE HOLDS THE PRESSURE", 540, 390, (t - st - 3.0) * 4, "#ff8a5c")
+    elif k == "n2":
+        tag(c, "THE BREATHER HOLE", 540, 300, u * 6)
+    elif k == "n3":
+        tag(c, "BACKUP PANE", 540, 300, u * 8, "#7fd0ff"); tag(c, "LESS FOG", 540, 390, (u - 0.6) * 8, "#ffffff")
+    F.vignette(c, 0.35); caption(c, k, t); F.flash(c, t, T["n1"], 0.25, 0.8)
     F.end_card(c, t, END - 1.2)
     return s
 
@@ -108,9 +84,9 @@ def mix():
     n = int(END * F.SR); v = V.track(n); x = F.Sfx(n)
     for k in ("j1", "t1", "n1", "r1", "j3"):
         x.whoosh(T[k] - 0.15, 0.35, 0.18)
-    x.pop(0.1, 0.5); x.boom(T["n1"], 0.5); x.bell(T["n2"], 1100, 0.12); x.logo(END - 1.2)
+    x.pop(0.1, 0.5); x.thud(T["t1"], 0.4); x.pop(T["j3"] + D["j3"], 0.6); x.whoosh(T["n1"] + 0.9, 1.4, 0.3); x.whoosh(T["n2"], 0.8, 0.3); x.boom(T["n1"], 0.5); x.bell(T["n2"], 1100, 0.12); x.logo(END - 1.2)
     m = F.song_at(os.path.join(ROOT, "assets", "music_twofaced.m4a"), n, 27.67, T["j3"])
-    return F.master(v * 1.1 + x.out + m * 0.16 * F.duck_curve(v, 0.55))
+    return F.master(v * 1.7 + x.out + m * 0.3 * F.duck_curve(v, 0.55))
 
 if __name__ == "__main__":
-    F.main(frame, mix, END, os.path.join(ROOT, "output", "TaleBros_Window_Hole_9x16.mp4"))
+    F.main(frame, mix, END, os.path.join(ROOT, "output", "TaleBros_Window_Hole_9x16_v2.mp4"))

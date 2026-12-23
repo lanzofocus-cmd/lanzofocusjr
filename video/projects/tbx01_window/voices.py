@@ -7,14 +7,14 @@ from kokoro_onnx import Kokoro
 HERE = os.path.dirname(os.path.abspath(__file__))
 TTS = os.path.join(HERE, "..", "..", "tts")
 LINES = {
-    "j1": ("am_puck",    1.05, "Guys! My window has a hole in it!"),
-    "j2": ("am_puck",    1.1,  "Don't worry. I'll plug it."),
-    "t1": ("bm_george",  1.05, "Don't. It's supposed to be there."),
-    "n1": ("af_heart",   1.0,  "Your airplane window is really three layers. The outer one holds back the cabin pressure."),
-    "n2": ("af_heart",   1.0,  "The tiny hole is in the middle one. It lets air slip into the gap, so the outer pane does the hard work."),
-    "n3": ("af_heart",   1.0,  "The middle pane waits as a backup. The hole also helps stop fog."),
-    "r1": ("am_michael", 1.05, "So the hole is keeping us safe?"),
-    "j3": ("am_puck",    1.1,  "I was gonna put gum in it."),
+    "j1": ("am_puck",    1.12, "Guys! My window has a hole in it!"),
+    "j2": ("am_puck",    1.14, "Don't worry. I'll plug it."),
+    "t1": ("bm_george",  1.12, "Don't. It's supposed to be there."),
+    "n1": ("af_heart",   1.07, "Your airplane window is really three layers. The outer one holds back the cabin pressure."),
+    "n2": ("af_heart",   1.07, "The tiny hole is in the middle one. It lets air slip into the gap, so the outer pane does the hard work."),
+    "n3": ("af_heart",   1.07, "The middle pane waits as a backup. The hole also helps stop fog."),
+    "r1": ("am_michael", 1.12, "So the hole is keeping us safe?"),
+    "j3": ("am_puck",    1.14, "I was gonna put gum in it."),
 }
 k = Kokoro(os.path.join(TTS, "kokoro-v1.0.onnx"), os.path.join(TTS, "voices-v1.0.bin"))
 os.makedirs(os.path.join(HERE, "vo"), exist_ok=True)
