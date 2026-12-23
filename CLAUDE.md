@@ -161,3 +161,14 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
 - `AQ.` keys are Vertex AI Express Mode and returned "requires billing" for the user's project, so they are not used.
 - The key is an environment variable in the environment settings. The old "Gemini API key" network secret for this host injects a
   Bearer header; delete it once the AIza key works.
+
+## Brain battery (game hub, `games/`)
+- 59 small browser games in plain HTML/CSS/JS, no build step. Live as a claude.ai artifact, slug `e388dea6-5826-4f89-b066-c6bdb7b25689`
+  (update with `publish_files`: index.html, style.css, js/*; keep the save format in `js/core.js`, the user's scores live there).
+- Each game is one `game({...})` call; its cover drawing goes in `js/art.js` under the same id. Results wait before popping up (user's rule):
+  the player must see the final position first. Chess review labels are in `js/chess.js`, the engine in `js/chess-engine.js`; `idea`/`explain` in `js/chess.js` write the plain-English reasons, and mistakes are saved
+  with each game (`drill`, `th`) for "My mistakes". Traffic jam levels: `tools/make-jams.js` -> `js/jams.js`.
+- `js/daily.js`: Today's five (seeded by date, same for everyone, one go a day, `S.daily`), spare batteries (`streak()`, worked out from `S.days`),
+  and Dress up (`LOOKS`, unlocked by battery cells filled). `js/fresh.js`: Word groups boards, Block fit, Fruit drop. Chess puzzle themes:
+  `tools/make-tactics.js` -> `js/tactics.js`; first-try results per theme in `S.tac` drive "For you".
+- Tests: `node games/tools/test-chess.js`, `node games/tools/smoke.js <dir> <part> <parts>`, `node games/tools/play.js <dir> [ids]`.
