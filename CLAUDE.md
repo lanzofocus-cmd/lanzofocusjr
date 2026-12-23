@@ -161,3 +161,16 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
 - `AQ.` keys are Vertex AI Express Mode and returned "requires billing" for the user's project, so they are not used.
 - The key is an environment variable in the environment settings. The old "Gemini API key" network secret for this host injects a
   Bearer header; delete it once the AIza key works.
+
+## Character rules for the cutaway shorts (user's rules, apply to every shot)
+1. **BUILD:** Make each character a real 3D toon model, not a flat picture or card. Match the character sheet exactly: same colors, hair, clothes and face. Round glossy head, tube arms and legs, puffy gloves, chunky shoes, and clothes with real thickness. Thin soft outline or none.
+2. **SOLID:** Characters are always 100% opaque. X-ray and glass effects apply only to the machine or object, never to a person.
+3. **LIGHT:** Light characters with the same lights as the set. Add soft shadows under feet, seats and hands, and where body parts overlap.
+4. **PLACE:** Every character has a real spot. Sitting means hips on the seat, feet on the floor and hands on the controls. No floating, no passing through walls, seats or each other.
+5. **SEE:** Each face is fully visible and never blocked by another character or prop. Move the camera or cut away walls to show them.
+6. **ACT:** Each character does one clear action that matches the spoken line: eyes look at something, hands do something, body reacts. Blinking and breathing never stop.
+7. **CAMERA:** When the voice names a person or part, move in close to it. Fade everything else slightly, but keep people solid.
+8. **CAPTIONS:** Keep them in the lower area, never over a face or the key part.
+9. **CHECK BEFORE RENDERING:** Make one still per line. Fix any see-through, floating, clipped, blocked or flat-looking character. Send the draft first and wait for the user's OK before the high-quality render.
+- See-through look (approved): parts covering what is being explained fade to about 20%, inside parts stay solid and detailed, only the active part glows.
+- Every video gets an English and a Tagalog version. Tagalog voice: ElevenLabs "Ramon" (recorded by the user), 1.1x with natural pauses.
