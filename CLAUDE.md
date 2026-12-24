@@ -173,6 +173,20 @@ Replaces the earlier "real 3D toon model" rules.
 7. Camera never sits still: push in, orbit, tilt, follow. Cut or whip on the key word. Blur the far background.
 8. One short caption at a time, lower middle, white with black outline.
 9. Show a 5-second test first, then a full draft, before any high-quality render.
+10. Crew use real equipment (hands on controls, eyes on sights), and after each use show a first-person shot of what they see. Same world, no unrelated rooms, no empty posing. X-ray/glass on objects only; captions never over a face.
 Still valid from the earlier rules: faces visible and never blocked; one clear action per line; hands on the controls, no floating; see-through (about 20%) only on the machine, never on people; move in close when the voice names a person or part.
 - See-through look (approved): parts covering what is being explained fade to about 20%, inside parts stay solid and detailed, only the active part glows.
 - Every video gets an English and a Tagalog version. Tagalog voice: ElevenLabs "Ramon" (recorded by the user), 1.1x with natural pauses.
+
+## Gravity and movement (user's rules, 24 Dec; apply to every video)
+Keep the same quality, models, characters, camera style, voice, captions and approved shots. Improve motion only; never simplify a model.
+1. WEIGHT: everything heavy starts slowly, stops with a lean or dip, and settles with a small bounce. Nothing moves at a constant robotic speed or stops instantly.
+2. CONTACT: feet, seats, wheels and objects stay touching their surface. Nothing floats, slides or passes through anything.
+3. MOTION THAT MATCHES: wheels, tracks, gears and propellers turn at the speed the thing actually travels. The ground, water, clouds or background moves past to match.
+4. BUMPS AND FORCES: vehicles bounce with their suspension. Water rocks and pushes. Falling things speed up, hit, bounce and settle.
+5. FOLLOW-THROUGH: a moment after the main body moves, loose things follow: hair, scarves, hats, cables, hanging straps, liquids.
+6. PEOPLE: characters stay flat 2D facing the camera, but lean, brace, squash and stretch with every start, stop, bump and hit, and their faces react.
+7. TRACES: show what movement leaves behind, such as dust, footprints, tire marks, splashes, bubbles, smoke and sparks.
+8. IMPACTS: add recoil, flying pieces, a short camera shake and a matching sound, only on real hits.
+9. LIVELINESS: something is always moving, but the key part being explained stays clear and easy to see.
+Order: first a 5-second test of the shot with the most movement; after the user approves it, the full draft; then high quality.
