@@ -161,3 +161,12 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
 - `AQ.` keys are Vertex AI Express Mode and returned "requires billing" for the user's project, so they are not used.
 - The key is an environment variable in the environment settings. The old "Gemini API key" network secret for this host injects a
   Bearer header; delete it once the AIza key works.
+
+## Saved tools for later (not installed; not for videos)
+Reviewed Dec 2026 and saved by the user for when they make a website or app. Neither improves the videos, so don't use them there.
+When the user starts a website, landing page or app, remind them of these and ask before installing.
+- **UI UX Pro Max** (first choice, for the design): https://github.com/nextlevelbuilder/ui-ux-pro-max-skill
+  Searchable layouts, colours, fonts and styles for websites/apps. Keep the LanzoFocus look (warm near-black, glowing line art,
+  one red accent). Its logo tools call outside AI services that may need a key and cost money.
+- **Ponytail** (optional, for the code): https://github.com/DietrichGebert/ponytail
+  Makes the agent write less, simpler code. Only if the code project gets big or messy.
