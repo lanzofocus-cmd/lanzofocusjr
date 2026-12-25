@@ -168,3 +168,4 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
 - Lines and voices are in `projects/<p>/story.json`. From `video/`: `python3 lowpoly/voice.py projects/<p>` then
   `NODE_PATH=$(npm root -g) node lowpoly/render.js projects/<p> <story>` (about 1 min per 10 s); add `1.2,4.5` for preview stills.
 - Christian scripts: verses are quoted exactly from a checked translation with the reference shown; Jesus's other lines are dramatized.
+- These videos are NOT for LanzoFocus Jr (a separate Christian channel, name not decided): no watermark, handle or LanzoFocus branding.
