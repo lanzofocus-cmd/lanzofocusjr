@@ -173,5 +173,6 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   No fixed length: explain the lesson briefly and let it breathe.
 - Voices for the Christian films: YOU = the user's own voice, copied locally and free (`"clone:my_voice.wav"` in story.json, `lowpoly/clone.py`,
   venv `/tmp/cbv`). The reference is the user's English recording ("New recording 39.m4a" from the Drive links they sent, 24 kHz mono, about 11 s); it and
-  `voice_cache/` are not committed. JESUS = ElevenLabs "Brian" (`"eleven:nPczCjzI2devNBz1zQrb"`, 0.88): the usable stock voice closest to the user's
-  example video (Russ is closer but needs a paid plan, error 402). ElevenLabs lines use the user's credits and are cached.
+  `voice_cache/` are not committed. The user approved this voice. JESUS = ElevenLabs "Brian" on the v4 model, read gently, chosen by the user
+  (`["eleven:nPczCjzI2devNBz1zQrb:eleven_v4", 1.0, "gently"]`; a phrase's optional third value changes the tone, e.g. "warmly"). The older
+  multilingual_v2 reading sounded too robotic to them. ElevenLabs lines use the user's credits and are cached.
