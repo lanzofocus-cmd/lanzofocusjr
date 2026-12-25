@@ -171,3 +171,7 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
 - These videos are NOT for LanzoFocus Jr (a separate Christian channel, name not decided): no watermark, handle or LanzoFocus branding.
 - Multi-place films: `projects/lp02_tired_full` + `lowpoly/lp02_tired_full.js` (sets, cuts tied to line/phrase times, titles; moods and sfx in story.json).
   No fixed length: explain the lesson briefly and let it breathe.
+- Voices for the Christian films: YOU = the user's own voice, copied locally and free (`"clone:my_voice.wav"` in story.json, `lowpoly/clone.py`,
+  venv `/tmp/cbv`). The reference is the user's English recording ("New recording 39.m4a" from the Drive links they sent, 24 kHz mono, about 11 s); it and
+  `voice_cache/` are not committed. JESUS = ElevenLabs "Brian" (`"eleven:nPczCjzI2devNBz1zQrb"`, 0.88): the usable stock voice closest to the user's
+  example video (Russ is closer but needs a paid plan, error 402). ElevenLabs lines use the user's credits and are cached.

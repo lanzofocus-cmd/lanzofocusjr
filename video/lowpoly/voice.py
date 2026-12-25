@@ -45,12 +45,26 @@ def eleven(vid, text, speed):
     return np.frombuffer(raw, np.float32).copy()
 
 
+def clone(ref, texts):
+    """Copy of a recorded voice ("clone:<file in the project>" in story.json): free and local, see clone.py (venv /tmp/cbv: pip install chatterbox-tts faster-whisper soundfile "setuptools<81")."""
+    import hashlib, subprocess
+    ref, d = os.path.join(proj, ref), os.path.join(proj, "voice_cache"); path = lambda x: os.path.join(d, hashlib.sha1(f"{ref}|{x}".encode()).hexdigest()[:16] + ".wav")
+    todo = [x for x in texts if not os.path.exists(path(x))]
+    for i in range(len(texts) - 1):  # one-word phrases are said together with the next phrase
+        x, y = texts[i:i + 2]
+        if x in todo and len(x.split()) == 1: todo = [f"{x}|{y}" if z == x else z for z in todo if z != y]
+    if todo: subprocess.run([os.environ.get("CBPY", "/tmp/cbv/bin/python"), os.path.join(HERE, "clone.py"), ref, d, *todo], check=True)
+    return {x: sf.read(path(x), dtype="float32")[0] for x in texts}
+
+
+CLONED = {w: clone(v[0][6:], [p[0] for l in story["lines"] if l["who"] == w for p in l["phrases"]]) for w, v in story["voices"].items() if v[0].startswith("clone:")}
 clips, out, t = [], [], 0.0
 for ln in story["lines"]:
     t = ln.get("at", t + ln.get("gap", 0.4)); start = t; words, ph = [], []
     name, speed = story["voices"][ln["who"]]
     for text, pause in ln["phrases"]:
-        if name.startswith("eleven:"): s = eleven(name[7:], text, speed)
+        if ln["who"] in CLONED: s = CLONED[ln["who"]][text]
+        elif name.startswith("eleven:"): s = eleven(name[7:], text, speed)
         else: s, _ = k.create(text, voice=perform.get_voice(k, name), speed=speed, lang="en-gb" if name.startswith("b") else "en-us")
         s = perform._trim(s, SR); s = s / np.sqrt(np.mean(s[np.abs(s) > .02] ** 2)) * .13; s = np.tanh(s * 1.2) / 1.2
         f = np.linspace(0, 1, 120); s[:120] *= f; s[-120:] *= f[::-1]

@@ -10,3 +10,5 @@ video/lowpoly/three/
 video/projects/lp*/frames/
 video/projects/lp*/preview/
 video/projects/lp*/audio.wav
+video/projects/lp*/my_voice.wav
+video/projects/lp*/voice_cache/

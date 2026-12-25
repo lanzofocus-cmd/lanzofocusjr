@@ -1,8 +1,8 @@
 {
   "tail": 5.2,
   "voices": {
-    "YOU": ["am_puck:0.6,am_michael:0.4", 0.95],
-    "JESUS": ["am_onyx:0.55,am_michael:0.45", 0.88],
+    "YOU": ["clone:my_voice.wav", 1.0],
+    "JESUS": ["eleven:nPczCjzI2devNBz1zQrb", 0.88],
     "ELIJAH": ["bm_george", 0.80],
     "ANGEL": ["af_heart", 0.85]
   },
