@@ -1,0 +1,9 @@
+{
+  "place": "hillside",
+  "end": 10.4,
+  "voices": {"YOU": ["am_puck:0.6,am_michael:0.4", 0.92], "JESUS": ["am_onyx:0.55,am_michael:0.45", 0.88]},
+  "lines": [
+    {"who": "YOU", "at": 0.25, "phrases": [["Jesus...", 0.30], ["why am I always so tired?", 0]]},
+    {"who": "JESUS", "gap": 0.85, "phrases": [["When did you last stop...", 0.12], ["and rest?", 0]]}
+  ]
+}

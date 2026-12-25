@@ -6,3 +6,7 @@ video/output/
 video/logs/
 video/projects/*/motion/
 video/projects/*/intro3d/
+video/lowpoly/three/
+video/projects/lp*/frames/
+video/projects/lp*/preview/
+video/projects/lp*/audio.wav

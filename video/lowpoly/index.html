@@ -1,0 +1,46 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Low-poly story</title>
+<style>@font-face{font-family:Cap;src:url(/fonts/Inter-ExtraBold.otf)}body{margin:0;background:#111}canvas{height:100vh}</style>
+<script type="importmap">{"imports":{"three":"/three/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import * as places from './places.js';
+const name = new URLSearchParams(location.search).get('story'), data = await (await fetch('/project/data.json')).json(), { build } = await import(`./${name}.js`);
+await document.fonts.load('60px Cap');
+const W = 1080, H = 1920, R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+R.setPixelRatio(1); R.setSize(W, H, false); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap;
+const out = Object.assign(document.createElement('canvas'), { width: W, height: H }), x = out.getContext('2d'); document.body.append(out);
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, W / H, .1, 300), place = places[data.place](scene), st = build(scene, data);
+const COL = { YOU: '#ffc13d', JESUS: '#8fb4ff' };
+
+function captions(t) {
+  const l = data.lines.find((l) => t >= l.start - .02 && t < l.end + .35); if (!l) return;
+  // groups of up to 3 words; a group also ends at punctuation
+  const groups = [[]]; l.words.forEach((w) => { groups.at(-1).push(w); if (groups.at(-1).length === 3 || /[.,?!]$/.test(w[0])) groups.push([]); }); if (!groups.at(-1).length) groups.pop();
+  const g = groups.filter((g) => t >= g[0][1] - .02).at(-1) || groups[0];
+  x.textAlign = 'left'; x.lineJoin = 'round'; x.textBaseline = 'alphabetic';
+  let size = 84; const set = () => { x.font = `${size}px Cap`; return g.map((w) => x.measureText(w[0]).width); };
+  let ws = set(); const sp = () => size * .27, total = () => ws.reduce((a, b) => a + b, 0) + sp() * (g.length - 1);
+  while (total() > 900) { size -= 2; ws = set(); }
+  let px = (W - total()) / 2; const y = 1400;
+  const paint = (s, X, Y, c, lw) => { x.lineWidth = lw; x.strokeStyle = 'rgba(18,10,24,.92)'; x.strokeText(s, X, Y); x.fillStyle = c; x.fillText(s, X, Y); };
+  g.forEach((w, i) => {
+    const k = Math.min(1, Math.max(0, (t - w[1] + .02) / .10)); if (k > 0) {
+      const next = g[i + 1], on = t < (next ? next[1] : l.end + .1); x.globalAlpha = k;
+      paint(w[0], px, y + (1 - k) * 16, on ? COL[l.who] : '#ffffff', size * .2); }
+    px += ws[i] + sp();
+  });
+  x.globalAlpha = 1; x.font = '36px Cap'; x.textAlign = 'center'; paint(l.who, W / 2, y - size - 14, COL[l.who], 9);
+}
+window.render = (t) => {
+  const s = st.shots.find((s) => t < s.to) || st.shots.at(-1), k = Math.min(1, (t - s.from) / (s.to - s.from)), L = (a, b) => a.map((v, i) => v + (b[i] - v) * k);
+  place.update(t); st.update(t);
+  cam.fov = s.fov; cam.updateProjectionMatrix(); cam.position.set(...L(s.p0, s.p1)); cam.position.y += Math.sin(t * .8) * .004; cam.lookAt(...L(s.l0, s.l1));
+  R.render(scene, cam); x.drawImage(R.domElement, 0, 0);
+  const v = x.createRadialGradient(W / 2, H * .42, 500, W / 2, H * .5, 1250); v.addColorStop(0, 'rgba(20,8,30,0)'); v.addColorStop(1, 'rgba(20,8,30,.55)'); x.fillStyle = v; x.fillRect(0, 0, W, H);
+  captions(t);
+  x.globalAlpha = .6; x.textAlign = 'left'; x.font = '30px Cap'; x.fillStyle = '#fff'; x.fillText('@lanzofocusjr', 60, 150); x.globalAlpha = 1;
+  const f = Math.min(1, Math.max(0, (t - data.end + .5) / .45)); if (f) { x.fillStyle = `rgba(8,5,14,${f})`; x.fillRect(0, 0, W, H); }
+};
+window.pick = (u, v) => { const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(u, v), cam); return r.intersectObjects(scene.children, true).filter((h) => h.object.isMesh).slice(0, 2).map((h) => [h.distance.toFixed(2), h.object.material.color?.getHexString(), h.point.toArray().map((q) => +q.toFixed(2)), h.object.parent?.parent?.position.toArray()]); };
+window.ready = st.marks;
+</script>

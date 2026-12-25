@@ -161,3 +161,10 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
 - `AQ.` keys are Vertex AI Express Mode and returned "requires billing" for the user's project, so they are not used.
 - The key is an environment variable in the environment settings. The old "Gemini API key" network secret for this host injects a
   Bearer header; delete it once the AIza key works.
+
+## Low-poly 3D story videos (`video/lowpoly/`, projects `lp*`)
+- Characters YOU and JESUS (`characters.js`, built from code), places (`places.js`: hillside), arm/easing helpers (`acting.js`), one
+  `<story>.js` per video with the acting and camera shots. All free and local (three.js in headless Chromium, Kokoro voices).
+- Lines and voices are in `projects/<p>/story.json`. From `video/`: `python3 lowpoly/voice.py projects/<p>` then
+  `NODE_PATH=$(npm root -g) node lowpoly/render.js projects/<p> <story>` (about 1 min per 10 s); add `1.2,4.5` for preview stills.
+- Christian scripts: verses are quoted exactly from a checked translation with the reference shown; Jesus's other lines are dramatized.
