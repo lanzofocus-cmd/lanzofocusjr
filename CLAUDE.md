@@ -176,6 +176,10 @@ Replaces the earlier "real 3D toon model" rules.
 10. Crew use real equipment (hands on controls, eyes on sights), and after each use show a first-person shot of what they see. Same world, no unrelated rooms, no empty posing. X-ray/glass on objects only; captions never over a face.
 Still valid from the earlier rules: faces visible and never blocked; one clear action per line; hands on the controls, no floating; see-through (about 20%) only on the machine, never on people; move in close when the voice names a person or part.
 - See-through look (approved): parts covering what is being explained fade to about 20%, inside parts stay solid and detailed, only the active part glows.
+- English voice for new "Peel It Open" videos (user's choice, 25 Dec 2026): the user's own voice, copied locally and free with
+  Chatterbox Turbo (`ChatterboxTurboTTS`, CPU, `norm_loudness=False`, reference = the user's English recording). Make 2-3 takes per
+  line and check the words with a recogniser. Videos finished or approved before that keep their voice. Tagalog: the user's voice
+  through VoxCPM2 (Chatterbox garbles Tagalog). Never commit or upload the recordings; use the voice only for the user's own videos.
 - Every video gets an English and a Tagalog version. Tagalog voice: ElevenLabs "Ramon" (recorded by the user), 1.1x with natural pauses.
 
 ## Gravity and movement (user's rules, 24 Dec; apply to every video)
