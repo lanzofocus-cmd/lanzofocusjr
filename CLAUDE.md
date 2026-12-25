@@ -163,9 +163,11 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   Bearer header; delete it once the AIza key works.
 
 ## Low-poly 3D story videos (`video/lowpoly/`, projects `lp*`)
-- Characters YOU and JESUS (`characters.js`, built from code), places (`places.js`: hillside), arm/easing helpers (`acting.js`), one
+- Characters YOU and JESUS (`characters.js`, built from code), places (`places.js`: hillside, desert dusk/night/dawn, bible page, bedroom), walk/lie/arm/easing helpers (`acting.js`), one
   `<story>.js` per video with the acting and camera shots. All free and local (three.js in headless Chromium, Kokoro voices).
 - Lines and voices are in `projects/<p>/story.json`. From `video/`: `python3 lowpoly/voice.py projects/<p>` then
   `NODE_PATH=$(npm root -g) node lowpoly/render.js projects/<p> <story>` (about 1 min per 10 s); add `1.2,4.5` for preview stills.
 - Christian scripts: verses are quoted exactly from a checked translation with the reference shown; Jesus's other lines are dramatized.
 - These videos are NOT for LanzoFocus Jr (a separate Christian channel, name not decided): no watermark, handle or LanzoFocus branding.
+- Multi-place films: `projects/lp02_tired_full` + `lowpoly/lp02_tired_full.js` (sets, cuts tied to line/phrase times, titles; moods and sfx in story.json).
+  No fixed length: explain the lesson briefly and let it breathe.

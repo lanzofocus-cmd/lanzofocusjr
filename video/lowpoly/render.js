@@ -16,7 +16,7 @@ const srv = http.createServer((q, r) => {
 (async () => {
   await new Promise((ok) => srv.listen(0, '127.0.0.1', ok));
   const dir = path.join(proj, only ? 'preview' : 'frames'); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
-  const times = only ? only.split(',').map(Number) : Array.from({ length: Math.round(data.end * 30) }, (_, i) => i / 30), n = only ? 1 : 3;
+  const times = only ? only.split(',').map(Number) : Array.from({ length: Math.round(data.end * 30) }, (_, i) => i / 30), n = only && times.length < 9 ? 1 : 3;
   await Promise.all(Array.from({ length: n }, async (_, w) => {
     const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), pg = await b.newPage({ viewport: { width: 540, height: 960 } });
     pg.on('pageerror', (e) => { console.error('PAGE', e.message); process.exit(1); }); pg.on('console', (m) => { if (!w && (m.type() === 'error' || /^arm/.test(m.text()))) console.log(m.text().slice(0, 600)); });

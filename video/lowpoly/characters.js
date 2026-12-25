@@ -319,7 +319,7 @@ export function createCharacter(options = {}) {
       return x > w + 0.004 ? null : [z + d - Math.max(0, over), z - d + Math.max(0, over)];
     };
     const outside = (q) => {
-      let [x, y, z] = q; const ax = x - 0.192, ay = y - 0.295, az = z + 0.006, l = Math.hypot(ax, ay, az), R0 = 0.114;
+      let [x, y, z] = q; const ax = x - 0.192, ay = y - 0.295, az = z + 0.006, l = Math.hypot(ax, ay, az), R0 = 0.126;
       if (l < R0 && y > 0.20) { const k = R0 / l; x = 0.192 + ax * k; y = 0.295 + ay * k; z = -0.006 + az * k; }
       if (Math.abs(z) > 0.045) { const b = surface(x, y); if (b) z = z > 0 ? Math.max(z, b[0] + GAP) : Math.min(z, b[1] - GAP); }
       else for (let n = 0; n < 40; n++) { const b = surface(x, y - GAP); if (!b || z > b[0] || z < b[1]) break; y += 0.003; }
@@ -372,7 +372,7 @@ export function createCharacter(options = {}) {
           const y = q0[i * 3 + 1], k = Math.max(0, 0.25 - y) / 0.44;             // free ends move most
           const x = q0[i * 3], z = q0[i * 3 + 2], side = x > 0 ? 'L' : 'R';
           SP.set(x, y, z).applyMatrix4(armMove[side]);                             // the part over the arm goes with the arm
-          const w = sm(0.17, 0.25, Math.abs(x)) * sm(0.04, 0.16, y);
+          const w = sm(0.11, 0.19, Math.abs(x)) * sm(0.06, 0.20, y);
           pos.setXYZ(i, x + (SP.x - x) * w + lag.x * k, y + (SP.y - y) * w, z + (SP.z - z) * w + Math.sign(z) * Math.abs(lag.z) * k);
         }
         pos.needsUpdate = true; mesh.geometry.computeVertexNormals();

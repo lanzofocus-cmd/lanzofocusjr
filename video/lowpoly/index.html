@@ -9,11 +9,14 @@ await document.fonts.load('60px Cap');
 const W = 1080, H = 1920, R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 R.setPixelRatio(1); R.setSize(W, H, false); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap;
 const out = Object.assign(document.createElement('canvas'), { width: W, height: H }), x = out.getContext('2d'); document.body.append(out);
-const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, W / H, .1, 300), place = places[data.place](scene), st = build(scene, data);
-const COL = { YOU: '#ffc13d', JESUS: '#8fb4ff' };
+const cam = new THREE.PerspectiveCamera(24, W / H, .1, 300);
+let st;
+if (data.place) { const scene = new THREE.Scene(), place = places[data.place](scene), s = build(scene, data); st = { ...s, sets: { main: { scene, update: (t) => { place.update(t); s.update(t); } } }, shots: s.shots.map((q) => ({ ...q, set: 'main' })) }; }
+else st = build(data, places);                          // { sets: { name: { scene, update } }, shots: [{ from, to, set, ... }], titles }
+const COL = { YOU: '#ffc13d', JESUS: '#8fb4ff', ELIJAH: '#e8a06a', ANGEL: '#ffe9b0' };
 
 function captions(t) {
-  const l = data.lines.find((l) => t >= l.start - .02 && t < l.end + .35); if (!l) return;
+  const l = data.lines.filter((l) => t >= l.start - .02 && t < l.end + .35).at(-1); if (!l || l.verse) return;
   // groups of up to 3 words; a group also ends at punctuation
   const groups = [[]]; l.words.forEach((w) => { groups.at(-1).push(w); if (groups.at(-1).length === 3 || /[.,?!]$/.test(w[0])) groups.push([]); }); if (!groups.at(-1).length) groups.pop();
   const g = groups.filter((g) => t >= g[0][1] - .02).at(-1) || groups[0];
@@ -31,15 +34,21 @@ function captions(t) {
   });
   x.globalAlpha = 1; x.font = '36px Cap'; x.textAlign = 'center'; paint(l.who, W / 2, y - size - 14, COL[l.who], 9);
 }
+function titles(t) {
+  for (const q of st.titles || []) { if (t < q.from || t > q.to) continue;
+    const k = Math.min(1, (t - q.from) / (q.fade || .01), (q.to - t) / .3); x.globalAlpha = Math.max(0, k); x.textAlign = 'center'; x.lineJoin = 'round'; x.font = `${q.size}px Cap`;
+    q.lines.forEach((l, i) => { const y = q.y + i * q.size * 1.16; x.lineWidth = q.size * .22; x.strokeStyle = 'rgba(18,10,24,.92)'; x.strokeText(l, W / 2, y); x.fillStyle = (q.gold || []).includes(i) ? '#ffc13d' : '#fff'; x.fillText(l, W / 2, y); }); x.globalAlpha = 1; }
+}
 window.render = (t) => {
   const s = st.shots.find((s) => t < s.to) || st.shots.at(-1), k = Math.min(1, (t - s.from) / (s.to - s.from)), L = (a, b) => a.map((v, i) => v + (b[i] - v) * k);
-  place.update(t); st.update(t);
+  const { scene, update } = st.sets[s.set]; update(t, s);
   cam.fov = s.fov; cam.updateProjectionMatrix(); cam.position.set(...L(s.p0, s.p1)); cam.position.y += Math.sin(t * .8) * .004; cam.lookAt(...L(s.l0, s.l1));
   R.render(scene, cam); x.drawImage(R.domElement, 0, 0);
   const v = x.createRadialGradient(W / 2, H * .42, 500, W / 2, H * .5, 1250); v.addColorStop(0, 'rgba(20,8,30,0)'); v.addColorStop(1, 'rgba(20,8,30,.55)'); x.fillStyle = v; x.fillRect(0, 0, W, H);
-  captions(t);
+  captions(t); titles(t);
+  if (s.fadeIn) { const f = 1 - Math.min(1, (t - s.from) / s.fadeIn); if (f > 0) { x.fillStyle = `rgba(10,6,20,${f})`; x.fillRect(0, 0, W, H); } }
   const f = Math.min(1, Math.max(0, (t - data.end + .5) / .45)); if (f) { x.fillStyle = `rgba(8,5,14,${f})`; x.fillRect(0, 0, W, H); }
 };
-window.pick = (u, v) => { const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(u, v), cam); return r.intersectObjects(scene.children, true).filter((h) => h.object.isMesh).slice(0, 2).map((h) => [h.distance.toFixed(2), h.object.material.color?.getHexString(), h.point.toArray().map((q) => +q.toFixed(2)), h.object.parent?.parent?.position.toArray()]); };
-window.ready = st.marks;
+window.pick = (u, v) => { const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(u, v), cam); return r.intersectObjects(st.sets[(st.shots.at(-1)).set].scene.children, true).filter((h) => h.object.isMesh).slice(0, 2).map((h) => [h.distance.toFixed(2), h.object.material.color?.getHexString(), h.point.toArray().map((q) => +q.toFixed(2)), h.object.parent?.parent?.position.toArray()]); };
+window.ready = st.marks || {};
 </script>

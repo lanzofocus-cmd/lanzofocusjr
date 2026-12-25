@@ -1,0 +1,37 @@
+{
+  "tail": 5.2,
+  "voices": {
+    "YOU": ["am_puck:0.6,am_michael:0.4", 0.95],
+    "JESUS": ["am_onyx:0.55,am_michael:0.45", 0.88],
+    "ELIJAH": ["bm_george", 0.80],
+    "ANGEL": ["af_heart", 0.85]
+  },
+  "lines": [
+    {"who": "YOU", "at": 0.2, "phrases": [["Jesus...", 0.3], ["why am I always so tired?", 0]]},
+    {"who": "JESUS", "gap": 0.8, "phrases": [["When did you last stop...", 0.12], ["and rest?", 0]]},
+    {"who": "YOU", "gap": 0.9, "phrases": [["I can't stop.", 0.35], ["If I stop, I'll fall behind.", 0]]},
+    {"who": "JESUS", "gap": 0.9, "phrases": [["Let me tell you about Elijah.", 0]]},
+    {"who": "JESUS", "gap": 0.8, "phrases": [["He worked so hard.", 0.45], ["Then he got scared,", 0.2], ["and ran into the desert.", 0]]},
+    {"who": "ELIJAH", "gap": 1.3, "phrases": [["It is enough.", 0]]},
+    {"who": "YOU", "gap": 1.3, "phrases": [["So God told him to try harder?", 0]]},
+    {"who": "JESUS", "gap": 0.8, "phrases": [["No.", 0.8], ["God let him sleep.", 0]]},
+    {"who": "JESUS", "gap": 1.3, "phrases": [["Then an angel touched him.", 0]]},
+    {"who": "ANGEL", "gap": 0.6, "phrases": [["Arise, and eat.", 0]]},
+    {"who": "JESUS", "gap": 0.9, "phrases": [["There was warm bread,", 0.25], ["and a jar of water.", 0]]},
+    {"who": "JESUS", "gap": 0.8, "phrases": [["He ate. He drank.", 0.6], ["And he slept again.", 0]]},
+    {"who": "YOU", "gap": 1.2, "phrases": [["Wait...", 0.3], ["God gave him a snack and a nap?", 0]]},
+    {"who": "JESUS", "gap": 0.7, "phrases": [["Yes.", 0.6], ["And then he was strong enough to keep going.", 0]]},
+    {"who": "JESUS", "gap": 1.1, "phrases": [["Needing rest is not failing.", 0.5], ["You were made to need it.", 0]]},
+    {"who": "JESUS", "gap": 1.5, "verse": true, "phrases": [["Come to me,", 0.35], ["all you who labor and are heavily burdened,", 0.35], ["and I will give you rest.", 0]]},
+    {"who": "YOU", "gap": 1.5, "phrases": [["So what do I do tonight?", 0]]},
+    {"who": "JESUS", "gap": 0.9, "phrases": [["Put the phone down.", 1.0], ["Tell me what feels heavy.", 1.1], ["Then close your eyes.", 0]]},
+    {"who": "JESUS", "gap": 1.5, "phrases": [["I will still be here in the morning.", 0]]}
+  ],
+  "moods": [[0, "warm"], [4, "desert"], [6, "warm"], [7, "desert"], [9, "warm"], [15, "verse"], [17, "night"]],
+  "sfx": [
+    {"type": "wind", "from": [4, 0, -0.4], "to": [6, 0, -0.3]}, {"type": "crickets", "from": [7, 1, -0.4], "to": [12, 0, -0.4]},
+    {"type": "shimmer", "at": [8, 0, 0.1]}, {"type": "fire", "from": [8, 0, 0], "to": [12, 0, -0.4]},
+    {"type": "page", "at": [15, 0, -0.85]}, {"type": "crickets", "from": [17, 0, -0.5], "to": "end"},
+    {"type": "tap", "at": [17, 1, -0.15]}, {"type": "click", "at": [17, 2, 1.25]}, {"type": "bell", "at": [18, 0, 2.4]}
+  ]
+}
