@@ -196,7 +196,8 @@ export function createCharacter(options = {}) {
     add(el, [[-0.215, 0.050, 0.053], [-0.12, 0.057, 0.060], [-0.015, 0.053, 0.056], [0.032, 0.036, 0.038]], M.hoodie);
     add(el, [[-0.240, 0.040, 0.043], [-0.232, 0.045, 0.048], [-0.198, 0.045, 0.048], [-0.190, 0.040, 0.043]], M.trim); // cuff
     } else {
-      add(sh, [[-0.280, 0.040, 0.042], [-0.250, 0.056, 0.062], [-0.12, 0.060, 0.065], [-0.02, 0.066, 0.074], [0.030, 0.058, 0.066], [0.058, 0.036, 0.046]], M.robe);
+      add(sh, [[-0.280, 0.040, 0.042], [-0.250, 0.056, 0.062], [-0.12, 0.060, 0.065], [-0.085, 0.062, 0.068]], M.robe);
+      add(sh, [[-0.085, 0.062, 0.068], [-0.02, 0.066, 0.074], [0.030, 0.058, 0.066], [0.058, 0.036, 0.046]], M.shawl);   // under the shawl, same colour so nothing shows through
       add(el, [[-0.240, 0.026, 0.032], [0.02, 0.036, 0.040]], M.skin);
       const sl = joint('sleeve' + side, el, 0, 0, 0);     // wide sleeve, swings late
       add(sl, [[-0.196, 0.066, 0.094, -0.016], [-0.176, 0.066, 0.093, -0.015], [-0.09, 0.060, 0.076, -0.007], [-0.01, 0.056, 0.063], [0.034, 0.038, 0.042]], M.robe);
@@ -372,7 +373,7 @@ export function createCharacter(options = {}) {
           const y = q0[i * 3 + 1], k = Math.max(0, 0.25 - y) / 0.44;             // free ends move most
           const x = q0[i * 3], z = q0[i * 3 + 2], side = x > 0 ? 'L' : 'R';
           SP.set(x, y, z).applyMatrix4(armMove[side]);                             // the part over the arm goes with the arm
-          const w = sm(0.11, 0.19, Math.abs(x)) * sm(0.06, 0.20, y);
+          const w = sm(0.165, 0.235, Math.abs(x)) * sm(0.06, 0.20, y);
           pos.setXYZ(i, x + (SP.x - x) * w + lag.x * k, y + (SP.y - y) * w, z + (SP.z - z) * w + Math.sign(z) * Math.abs(lag.z) * k);
         }
         pos.needsUpdate = true; mesh.geometry.computeVertexNormals();

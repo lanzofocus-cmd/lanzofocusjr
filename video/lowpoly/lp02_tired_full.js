@@ -54,7 +54,7 @@ export function build(data, places) {
     const scene = new THREE.Scene(), place = places.desert(scene, 'dusk'), e = createCharacter(ELIJAH); scene.add(e.root);
     e.root.position.set(.10, 0, .02); e.pose(0, () => sit(e, 0, .175, .47, 0, .15)); const lap = handsOnLap(e, .92, .10);
     sets.dusk = { scene, update(t, shot) { place.update(t); const m = mouth('ELIJAH', t);
-      if (shot.run) { const d = (t - shot.from) * shot.run; e.root.rotation.set(0, shot.yaw, 0); e.root.position.set(shot.start[0] + Math.sin(shot.yaw) * d, 0, shot.start[1] + Math.cos(shot.yaw) * d); e.pose(t, () => { walk(e, d, { stride: .74, lean: .26, arms: .6, drop: .05 }); e.joints.head.rotation.x -= .16; e.joints.head.rotation.y += .5 * bump(shot.from + .5, shot.from + 1.5, t); }); }
+      if (shot.run) { const d = (t - shot.from) * shot.run; e.root.rotation.set(0, shot.yaw, 0); e.root.position.set(shot.start[0] + Math.sin(shot.yaw) * d, 0, shot.start[1] + Math.cos(shot.yaw) * d); e.root.position.y = place.height(e.root.position.x, e.root.position.z); e.pose(t, () => { walk(e, d, { stride: .74, lean: .26, arms: .6, drop: .05 }); e.joints.head.rotation.x -= .16; e.joints.head.rotation.y += (shot.back ? 1.15 : .5) * bump(shot.from + .3, shot.from + 1.4, t); }); }
       else { e.root.rotation.set(0, .18, 0); e.root.position.set(.10, 0, .02); const k = ease(S(5) - .9, S(5) + .2, t), g = ease(E(5) - .1, E(5) + .7, t);
         e.pose(t, () => { sit(e, t, .175, .47, .3 * k - .5 * g, .15); e.joints.head.rotation.x += .22 - .42 * k + .62 * g - m * .03; setArm(e, 'L', lap.L); setArm(e, 'R', lap.R); }); closeEyes(e, .95 * g); }
       e.talk(m); } };
@@ -122,14 +122,15 @@ export function build(data, places) {
   const wide = (x) => cam([-.10, 1.40, 8.0], [-.06, 1.34, 7.2], [-.02, 1.05, 0], [-.02, 1.02, 0], x), jc = (x) => cam([-.72, 1.42, 3.0], [-.68, 1.42, 2.7], [.36, 1.36, 0], [.36, 1.37, 0], x), yc = (x) => cam([.62, 1.22, 3.1], [.55, 1.22, 2.75], [-.36, .92, 0], [-.36, .94, 0], x);
   const cuts = [
     [0, 'hill', wide()], [S(1) - .45, 'hill', jc()], [S(2) - .5, 'hill', yc()], [S(3) - .5, 'hill', cam([-.35, 1.40, 3.9], [-.45, 1.40, 3.5], [.30, 1.26, 0], [.32, 1.28, 0])],
-    [S(4) - .35, 'dusk', cam([-.5, 1.5, 9.5], [-.3, 1.3, 9.0], [.25, 1.15, 0], [.1, 1.15, 0], { run: 1.35, yaw: -1.0, start: [1.75, -2.6], fadeIn: .3 })],
-    [P(4, 1) - .2, 'dusk', cam([-.95, 1.0, 5.0], [-1.2, .95, 5.4], [.45, .98, 0], [-.30, .98, 0], { run: 1.9, yaw: -.55, start: [1.35, -1.5] })],
+    [S(4) - .35, 'dusk', cam([-.5, 1.5, 9.5], [-.3, 1.3, 9.0], [.25, 1.15, 0], [.1, 1.15, 0], { run: 1.35, yaw: -1.0, start: [1.75, -2.6] })],
+    [P(4, 1) - .2, 'dusk', cam([-.95, 1.0, 5.0], [-1.2, .95, 5.4], [.45, .98, 0], [-.30, .98, 0], { run: 1.6, yaw: -.62, start: [1.35, -1.5] })],
+    [P(4, 2) - .12, 'dusk', cam([.1, 1.7, 6.6], [.05, 1.6, 6.0], [.15, 1.0, 0], [-.05, .95, -1], { run: 2.1, yaw: Math.PI + .2, start: [.75, 1.1], back: 1 })],
     [E(4) + .25, 'dusk', cam([.9, .95, 5.6], [.75, .85, 4.9], [-.02, .62, 0], [.0, .55, 0])], [S(5) - .35, 'dusk', cam([.62, .80, 3.4], [.56, .76, 3.0], [.10, .56, 0], [.10, .55, 0])],
-    [S(6) - .55, 'hill', yc()], [S(7) - .45, 'hill', jc()], [P(7, 1) - .35, 'night', cam([.4, 1.7, 7.6], [.3, 1.5, 6.7], [-.05, 1.0, 0], [-.05, .88, 0], { noAngel: true, fadeIn: .3 })],
+    [S(6) - .55, 'hill', yc()], [S(7) - .45, 'hill', jc()], [P(7, 1) - .35, 'night', cam([.4, 1.7, 7.6], [.3, 1.5, 6.7], [-.05, 1.0, 0], [-.05, .88, 0], { noAngel: true })],
     [S(8) - .55, 'night', cam([.55, 1.25, 5.8], [.45, 1.15, 5.2], [-.10, .72, 0], [-.10, .68, 0])], [S(9) - .25, 'night', cam([.30, 1.05, 3.6], [.26, 1.0, 3.3], [-.22, .74, 0], [-.22, .72, 0])],
     [S(10) - .4, 'night', cam([-.75, 1.35, 2.7], [-.62, 1.20, 2.35], [-.44, .02, .60], [-.36, .02, .62])], [S(11) - .45, 'night', cam([.55, .90, 4.1], [.48, .86, 3.7], [-.02, .50, 0], [-.02, .50, 0], { eat: true, noAngel: true })],
     [P(11, 1) - .3, 'night', cam([.2, 1.5, 6.4], [.1, 1.9, 7.4], [-.05, .85, 0], [-.05, 1.15, 0], { noAngel: true })],
-    [S(12) - .5, 'hill', yc()], [S(13) - .4, 'hill', jc()], [P(13, 1) - .3, 'dawn', cam([-.2, 1.1, 7.6], [-.3, 1.2, 8.2], [.1, 1.15, 0], [-.05, 1.2, 0], { yaw: -.35, start: [1.0, -2.6], fadeIn: .25 })],
+    [S(12) - .5, 'hill', yc()], [S(13) - .4, 'hill', jc()], [P(13, 1) - .3, 'dawn', cam([-.2, 1.1, 7.6], [-.3, 1.2, 8.2], [.1, 1.15, 0], [-.05, 1.2, 0], { yaw: -.35, start: [1.0, -2.6] })],
     [S(14) - .5, 'hill', jc()], [P(14, 1) - 1.3, 'hill', cam([.30, 1.40, 6.4], [.22, 1.34, 5.6], [.03, .96, 0], [.03, .98, 0])],
     [S(15) - 1.05, 'book', cam([.15, 3.15, 2.5], [.36, 2.75, 1.95], [.20, 0, .10], [.385, 0, .14], { fadeIn: .3, fov: 26 })],
     [S(16) - .75, 'hill', yc({ fadeIn: .3 })], [S(17) - .5, 'room', cam([-.35, 1.35, 5.0], [-.55, 1.25, 4.3], [-.95, .80, 0], [-.98, .78, 0], { fadeIn: .3 })], [P(17, 1) - .05, 'room', cam([-.42, 1.18, 3.5], [-.50, 1.16, 3.0], [-.86, .88, 0], [-.86, .90, 0])],
