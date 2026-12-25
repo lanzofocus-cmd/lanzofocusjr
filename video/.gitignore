@@ -7,3 +7,4 @@ voice_samples/
 logs/
 queue_*.txt
 queue_*.txt.done
+tts/my_voice.*
