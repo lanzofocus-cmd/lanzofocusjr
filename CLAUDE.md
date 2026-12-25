@@ -1,7 +1,11 @@
 # LanzoFocus video projects
 
 ## Voiceover
-- Use the **free local Kokoro voice `af_heart`** (female, American) for every video. No Higgsfield credits.
+- **English videos: the user's own voice** (chosen by ear, Dec 2026; replaces the voices named elsewhere in this file). Free and
+  local with Chatterbox Turbo: `<chatterbox env>/bin/python tts/speak.py projects/<name> me 1.0`; setup at the top of `tts/me.py`.
+  Read its "CHECK BY EAR" lines. The recording is personal and this repo is public: never commit it, link it or send it to a voice service.
+- Chatterbox can't do Tagalog (tested, words came out garbled): keep the existing Tagalog voice or the user's real recordings.
+- Backup only: the free local Kokoro voice `af_heart` (female, American). No Higgsfield credits.
   - `python3 tts/speak.py projects/<name> af_heart 0.92` writes `voiceover.mp3` and exact `timings.json`.
   - First time in a fresh container: `pip install kokoro-onnx soundfile` and download the two model files
     listed at the top of `tts/speak.py` (from GitHub releases, ~350 MB, not committed).

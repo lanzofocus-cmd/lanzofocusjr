@@ -4,6 +4,7 @@
 Usage: python3 tts/speak.py projects/<name> [voice] [speed] [natural]
   natural = phrase-by-phrase delivery (tts/perform.py) + narrator mastering (tts/master.py). The house voice is
   "af_alloy:0.65,af_heart:0.35" (blends are written name:weight,name:weight) at speed ~1.25-1.4 for Shorts.
+  voice "me" = the user's own copied voice, English only: setup at the top of tts/me.py.
 Voices each entry of LINES in <project>/scenes.py separately, joins them with pauses, and writes
 <project>/voiceover.mp3 and <project>/timings.json (exact line timings, so make_timings.py is not needed).
 
@@ -15,7 +16,6 @@ Model files (download once, ~350 MB):
 import importlib.util, json, os, subprocess, sys
 import numpy as np
 import soundfile as sf
-from kokoro_onnx import Kokoro
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import perform, master
 
@@ -34,7 +34,12 @@ lines = getattr(mod, "SPOKEN", mod.LINES)
 INTRO = getattr(mod, "INTRO", INTRO)
 SILENT = getattr(mod, "SILENT_SECONDS", 3.2)
 
-k = Kokoro(os.path.join(HERE, "kokoro-v1.0.onnx"), os.path.join(HERE, "voices-v1.0.bin"))
+if voice == "me":   # the user's own voice (tts/me.py)
+    from me import Me
+    k = Me()
+else:
+    from kokoro_onnx import Kokoro
+    k = Kokoro(os.path.join(HERE, "kokoro-v1.0.onnx"), os.path.join(HERE, "voices-v1.0.bin"))
 lang = "en-gb" if voice.startswith("b") else "en-us"
 sr = 24000
 audio, segs, t = [], [], 0.0
