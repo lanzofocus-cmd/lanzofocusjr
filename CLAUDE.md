@@ -173,3 +173,10 @@ When the user starts a website, landing page or app, remind them of these and as
   one red accent). Its logo tools call outside AI services that may need a key and cost money.
 - **Ponytail** (optional, for the code): https://github.com/DietrichGebert/ponytail
   Makes the agent write less, simpler code. Only if the code project gets big or messy.
+
+## Skills added from ECC (`.claude/skills/`)
+Two text-only skills copied from https://github.com/affaan-m/ECC (MIT, commit 88e768f). The full plugin (329 skills, 72 agents,
+automatic hooks) was deliberately not installed. They mention other ECC skills that aren't here: ignore those mentions.
+- `short-video-distribution`: checks a finished 9:16 video, writes a caption per platform, posts only after the user's clear yes.
+- `blender-motion-state-inspection`: finds sliding feet, twisted limbs or wrong facing in the Blender intro.
+The rules in this file win if they disagree with a skill.
