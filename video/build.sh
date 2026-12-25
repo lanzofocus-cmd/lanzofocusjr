@@ -54,8 +54,11 @@ J="$PROJ/timings.json"
 END=$(python3 -c "import json;print(json.load(open('$J'))['end'])")
 INTRO_MS=$(python3 -c "import json;print(int(json.load(open('$J'))['intro']*1000))")
 FADE=$(python3 -c "print($END-2.5)")
+# The music levels here were set for voice files at about -29 LUFS. The user's own voice (tts/me.py) is saved much louder,
+# so bring it to -26: still 3 dB more voice against the music than before ("a little louder"). Old files are untouched.
+VOGAIN=$(ffmpeg -nostats -i "$PROJ/voiceover.mp3" -af ebur128 -f null - 2>&1 | awk '/^ +I:/{v=$2} END{print (v > -20) ? -26 - v : 0}')
 ffmpeg -v error -y -i "$TMP/silent.mp4" -i "$PROJ/voiceover.mp3" $LOOP -i "$TRACK" -i "$TMP/hookfx.wav" -filter_complex "\
-[1:a]adelay=$INTRO_MS|$INTRO_MS,aresample=44100,aformat=channel_layouts=stereo,apad,atrim=0:$END,asplit=2[vo][sc];\
+[1:a]volume=${VOGAIN}dB,adelay=$INTRO_MS|$INTRO_MS,aresample=44100,aformat=channel_layouts=stereo,apad,atrim=0:$END,asplit=2[vo][sc];\
 [2:a]aresample=44100,aformat=channel_layouts=stereo,atrim=0:$END,volume=$MUVOL,afade=t=in:d=$FADEIN,afade=t=out:st=$FADE:d=2.5[mu];\
 [mu][sc]sidechaincompress=threshold=0.04:ratio=2.5:attack=20:release=400[duck];\
 [3:a]aresample=44100,aformat=channel_layouts=stereo,volume=0.6,atrim=0:$END[hx];\

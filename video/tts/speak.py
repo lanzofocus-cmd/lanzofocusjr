@@ -106,6 +106,13 @@ elif NATURAL:
 else:
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", wav, "-b:a", "160k", os.path.join(proj, "voiceover.mp3")], check=True)
 os.remove(wav)
+if voice == "me":   # the user asked for their voice a little louder: one fixed gain to -13 LUFS, then a limiter
+    mp3 = os.path.join(proj, "voiceover.mp3"); tmp = os.path.join(proj, "voiceover.loud.mp3")
+    log = subprocess.run(["ffmpeg", "-nostats", "-i", mp3, "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True).stderr
+    now = float([l.split()[1] for l in log.splitlines() if l.strip().startswith("I:")][-1])
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", mp3, "-af", f"volume={-13 - now:.2f}dB,alimiter=limit=0.84:level=false",
+                    "-b:a", "192k", tmp], check=True)
+    os.replace(tmp, mp3)
 json.dump({"intro": INTRO, "segments": segs, "end": round(INTRO + t + 2.8, 2)},
           open(os.path.join(proj, "timings.json"), "w"), indent=1)
 for l, sg in zip(lines, segs):
