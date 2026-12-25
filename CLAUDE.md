@@ -163,9 +163,12 @@ Hand-written scenes (older videos) also work: SCENES is any list of `f(d, t, dur
   Bearer header; delete it once the AIza key works.
 
 ## Saved tools for later (not installed; not for videos)
-Reviewed Dec 2026 and saved by the user for when they make a website or app. Neither improves the videos, so don't use them there.
+Reviewed Dec 2026 and saved by the user for when they make a website or app. None of them improves the videos, so don't use them there.
 When the user starts a website, landing page or app, remind them of these and ask before installing.
-- **UI UX Pro Max** (first choice, for the design): https://github.com/nextlevelbuilder/ui-ux-pro-max-skill
+- **Hallmark** (first choice, for a website or landing page): https://github.com/Nutlope/hallmark
+  Builds pages that don't look AI-made and checks them in a real browser. Put the LanzoFocus look in a `design.md` first so it
+  follows it. Optional AI images need a Together AI key and may cost money. Don't combine it with UI UX Pro Max.
+- **UI UX Pro Max** (backup, for apps or style ideas): https://github.com/nextlevelbuilder/ui-ux-pro-max-skill
   Searchable layouts, colours, fonts and styles for websites/apps. Keep the LanzoFocus look (warm near-black, glowing line art,
   one red accent). Its logo tools call outside AI services that may need a key and cost money.
 - **Ponytail** (optional, for the code): https://github.com/DietrichGebert/ponytail
