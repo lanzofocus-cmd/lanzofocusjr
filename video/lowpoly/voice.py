@@ -32,12 +32,26 @@ def word_times(s, text):
     return np.maximum.accumulate(t)
 
 
+def eleven(vid, text, speed):
+    """ElevenLabs voice ("eleven:<voice id>" in story.json, uses plan credits). Cached in <project>/voice_cache, so each line is paid for once."""
+    import hashlib, subprocess, urllib.request
+    d = os.path.join(proj, "voice_cache"); os.makedirs(d, exist_ok=True)
+    f = os.path.join(d, hashlib.sha1(f"{vid}|{text}|{speed}".encode()).hexdigest()[:16] + ".mp3")
+    if not os.path.exists(f):
+        body = {"text": text, "model_id": "eleven_multilingual_v2", "voice_settings": {"stability": .5, "similarity_boost": .8, "style": .15, "speed": speed}}
+        rq = urllib.request.Request(f"https://api.elevenlabs.io/v1/text-to-speech/{vid}?output_format=mp3_44100_128", json.dumps(body).encode(), {"Content-Type": "application/json", "xi-api-key": "set-by-proxy"})
+        data = urllib.request.urlopen(rq, timeout=90).read(); open(f, "wb").write(data)
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", f, "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"], capture_output=True, check=True).stdout
+    return np.frombuffer(raw, np.float32).copy()
+
+
 clips, out, t = [], [], 0.0
 for ln in story["lines"]:
     t = ln.get("at", t + ln.get("gap", 0.4)); start = t; words, ph = [], []
     name, speed = story["voices"][ln["who"]]
     for text, pause in ln["phrases"]:
-        s, _ = k.create(text, voice=perform.get_voice(k, name), speed=speed, lang="en-gb" if name.startswith("b") else "en-us")
+        if name.startswith("eleven:"): s = eleven(name[7:], text, speed)
+        else: s, _ = k.create(text, voice=perform.get_voice(k, name), speed=speed, lang="en-gb" if name.startswith("b") else "en-us")
         s = perform._trim(s, SR); s = s / np.sqrt(np.mean(s[np.abs(s) > .02] ** 2)) * .13; s = np.tanh(s * 1.2) / 1.2
         f = np.linspace(0, 1, 120); s[:120] *= f; s[-120:] *= f[::-1]
         clips.append((t, s)); ph.append(round(t, 3)); words += [[x, round(t + float(o), 3)] for x, o in zip(text.split(), word_times(s, text))]
