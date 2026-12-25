@@ -66,7 +66,9 @@ elif name == "twofaced":  # play the real song from its own timeline so its drop
     start = max(0.0, D - K)
     track = song[at(start):]
     pre = max(0.0, K - D)
-    if pre: track = np.concatenate([np.zeros((at(pre), 2), np.float32), track])
+    if pre:  # the drop comes later than in the song: open on the strong section, then fall into the quiet intro
+        head = strong(at(pre)); fo = min(at(0.35), len(head)); head[-fo:] *= np.linspace(1, 0, fo)[:, None]
+        track = np.concatenate([head, track])
     track[:at(0.05)] *= np.linspace(0, 1, at(0.05))[:, None]
     if len(track) < total:  # song ended: keep the strong section going
         xf = at(0.06); more = strong(total - len(track) + xf)

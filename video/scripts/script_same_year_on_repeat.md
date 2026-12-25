@@ -1,4 +1,4 @@
-# The Same Year on Repeat (script draft, not approved yet)
+# The Same Year on Repeat (script draft, approved Dec 25, 2026; made as video 390 (projects/s05_same_year))
 
 **Title:** You Lived One Day, 365 Times
 **Format:** 9:16, about 55-60 s, voice starts on frame 0, male voice (`am_michael` mix), talks to "you".

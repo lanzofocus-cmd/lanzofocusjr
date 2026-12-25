@@ -13,7 +13,7 @@ FORMAT=$(python3 -c "import ast;t=ast.parse(open('$PROJ/scenes.py').read());prin
 if [ "$FORMAT" = "9:16" ]; then export LF_VERTICAL=1; fi
 # optional MOTION = "<story>" in scenes.py: motion/<story>.js draws full frames into <project>/motion/frames
 MOTION=$(python3 -c "import ast;t=ast.parse(open('$PROJ/scenes.py').read());print(([n.value.value for n in t.body if isinstance(n,ast.Assign) and isinstance(n.targets[0],ast.Name) and n.targets[0].id=='MOTION']+[''])[0])")
-if [ -n "$MOTION" ]; then
+if [ -n "$MOTION" ] && [ -z "${AUDIO_ONLY:-}" ]; then
   python3 motion/prep.py "$PROJ"
   NODE_PATH=$(npm root -g) node motion/render.js "$PROJ" "$MOTION"
 fi
@@ -48,7 +48,13 @@ print(f'{g[a][0]-0.3:.2f},{g[b+1][0]-0.4:.2f}' if a is not None else '')")
 else
   TRACK=assets/music.m4a; LOOP="-stream_loop -1"; FADEIN=1.5
 fi
+# optional MUSIC_VOL = 0.4 in scenes.py: how loud the song sits under the voice
+MUVOL=$(python3 -c "import ast;t=ast.parse(open('$PROJ/scenes.py').read());print(([n.value.value for n in t.body if isinstance(n,ast.Assign) and getattr(n.targets[0],'id','')=='MUSIC_VOL']+[$MUVOL])[0])")
+if [ -n "${AUDIO_ONLY:-}" ]; then   # AUDIO_ONLY=1 ./build.sh ...: keep the finished picture, remix only the sound
+  ffmpeg -v error -y -i "output/$OUTNAME" -map 0:v -c copy "$TMP/silent.mp4"
+else
 python3 render.py "$PROJ/timings.json" "$TMP/silent.mp4" "$PROJ/scenes.py" "$TMP/beats.json" "$TMP/cuts.json"
+fi
 python3 tools_hookfx.py "$PROJ" "$TMP/hookfx.wav"
 J="$PROJ/timings.json"
 END=$(python3 -c "import json;print(json.load(open('$J'))['end'])")

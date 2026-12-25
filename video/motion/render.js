@@ -23,15 +23,16 @@ const server = http.createServer((req, res) => {
   await new Promise(ok => server.listen(0, '127.0.0.1', ok));
   const url = `http://127.0.0.1:${server.address().port}/index.html`;
   fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true });
+  const first = data.fromStart ? 0 : Math.floor((data.drop - .3) * 30);   // stories without a 3D intro draw every frame
   const times = only ? only.split(',').map(Number)
-    : Array.from({ length: Math.ceil(data.end * 30) - Math.floor((data.drop - .3) * 30) }, (_, i) => (Math.floor((data.drop - .3) * 30) + i) / 30);
+    : Array.from({ length: Math.ceil(data.end * 30) - first }, (_, i) => (first + i) / 30);
   const workers = only ? 1 : 3, browsers = [];
   await Promise.all(Array.from({ length: workers }, async (_, w) => {
     const browser = await chromium.launch(); browsers.push(browser);
     const page = await browser.newPage({ viewport: { width: 1080, height: 1920 } });
     page.on('pageerror', e => { console.error('PAGE', e.message); process.exit(1); });
     await page.goto(url);
-    await page.addScriptTag({ url: '/engine.js' }); await page.addScriptTag({ url: `/${story}.js` });
+    await page.addScriptTag({ url: '/engine.js' }); await page.addScriptTag({ url: '/common.js' }); await page.addScriptTag({ url: `/${story}.js` });
     await page.evaluate(d => window.init(d), data);
     for (let i = w; i < times.length; i += workers) {
       const b64 = await page.evaluate(T => { window.render(T); return document.getElementById('c').toDataURL('image/jpeg', .97); }, times[i]);
